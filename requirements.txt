@@ -1,0 +1,16 @@
+# Aplicacion Dash
+dash>=2.9
+dash-bootstrap-components
+plotly
+pandas
+
+# Analisis y generacion de datos
+numpy
+matplotlib
+seaborn
+scipy
+
+# Ejecucion de documentos Quarto con Python
+jupyter
+ipykernel
+PyYAML

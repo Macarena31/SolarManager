@@ -1,0 +1,52 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter y Quarto (archivos generados)
+.ipynb_checkpoints/
+.quarto/
+.jupyter_cache/
+*_cache/
+*_files/
+/01_analisis_exploratorio.html
+/02_caracterizacion_tecnica.html
+
+# Configuracion local del editor y del sistema
+.positron/
+.vscode/
+.Rproj.user/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Credenciales y configuracion privada
+.env
+.env.*
+!.env.example
+
+# Bases de datos locales de la aplicacion
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+
+# Datos reales: conservar localmente, documentar su origen
+/datos_originales/*
+!/datos_originales/.gitkeep
+/datos_procesados/*
+!/datos_procesados/.gitkeep
+
+# Los datos sinteticos, scripts, .qmd, assets y documentacion
+# se incluyen en Git (no se ignoran).
