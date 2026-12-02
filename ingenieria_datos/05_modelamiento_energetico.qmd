@@ -1,0 +1,615 @@
+
+---
+title: "Solar Manager - Modelamiento energético"
+jupyter: python3
+format: html
+---
+
+## 1. Preparación de los datos
+
+```{python}
+import pandas as pd
+import numpy as np
+import requests
+from pathlib import Path
+
+SEMILLA = 42
+FECHA_INICIO = pd.Timestamp("2025-12-01")
+FECHA_FIN = pd.Timestamp("2026-11-30")
+FECHA_REFERENCIA = pd.Timestamp("2026-12-01")
+
+rng = np.random.default_rng(SEMILLA)
+
+BASE = Path.cwd()
+
+if (BASE / "ingenieria_datos").is_dir():
+    BASE = BASE / "ingenieria_datos"
+
+CARPETA = BASE / "datos_sinteticos"
+
+instalaciones = pd.read_csv(
+    CARPETA / "instalaciones.csv", parse_dates=["fecha_instalacion"]
+)
+
+mantenimientos = pd.read_csv(CARPETA / "mantenimientos.csv", parse_dates=["fecha"])
+
+print("Instalaciones:", len(instalaciones))
+```
+
+## 2. Obtención de datos meteorológicos
+
+Se utilizan datos meteorológicos históricos
+del modelo ECMWF IFS, obtenidos mediante
+Open-Meteo.
+
+Fuente: https://open-meteo.com/en/docs/historical-weather-api
+
+### 2.1. Función de consulta
+
+```{python}
+URL = "https://archive-api.open-meteo.com/v1/archive"
+
+VARIABLES = [
+    "shortwave_radiation",
+    "global_tilted_irradiance",
+    "temperature_2m",
+    "precipitation",
+    "wind_speed_10m",
+    "relative_humidity_2m",
+    "cloud_cover",
+]
+
+
+def obtener_meteorologia(fila):
+
+    azimut_api = fila.azimut_grados - 180
+
+    parametros = {
+        "latitude": fila.lat,
+        "longitude": fila.lon,
+        "start_date": FECHA_INICIO.strftime("%Y-%m-%d"),
+        "end_date": FECHA_REFERENCIA.strftime("%Y-%m-%d"),
+        "hourly": ",".join(VARIABLES),
+        "models": "ecmwf_ifs",
+        "tilt": fila.inclinacion_grados,
+        "azimuth": azimut_api,
+        "wind_speed_unit": "ms",
+        "timezone": "GMT",
+    }
+
+    respuesta = requests.get(URL, params=parametros, timeout=120)
+
+    respuesta.raise_for_status()
+
+    datos = respuesta.json()
+
+    df = pd.DataFrame(datos["hourly"])
+
+    df["fecha_hora_utc"] = pd.to_datetime(df.pop("time"), utc=True)
+
+    df["fecha"] = (
+        (df["fecha_hora_utc"] - pd.Timedelta(minutes=30))
+        .dt.tz_convert("America/Santiago")
+        .dt.tz_localize(None)
+        .dt.normalize()
+    )
+
+    df = df[df["fecha"].between(FECHA_INICIO, FECHA_FIN)].copy()
+
+    df["id_instalacion"] = fila.id_instalacion
+
+    return df
+```
+
+### 2.2. Prueba de descarga
+
+```{python}
+primera = next(instalaciones.itertuples(index=False))
+
+prueba = obtener_meteorologia(primera)
+
+print("Dimensiones:", prueba.shape)
+
+print("Valores faltantes:")
+print(prueba.isna().sum())
+
+prueba.head()
+```
+
+
+### 2.3. Descarga meteorológica completa
+
+Se descargan los registros meteorológicos horarios
+para las 50 instalaciones. Cada consulta se almacena
+localmente para evitar descargas repetidas.
+
+```{python}
+import time
+
+CACHE = BASE / "datos_procesados" / "meteorologia"
+CACHE.mkdir(parents=True, exist_ok=True)
+
+prueba.to_parquet(CACHE / f"{primera.id_instalacion}.parquet", index=False)
+
+registros = []
+
+for i, fila in enumerate(instalaciones.itertuples(index=False), start=1):
+    ruta = CACHE / f"{fila.id_instalacion}.parquet"
+
+    if ruta.exists():
+        datos = pd.read_parquet(ruta)
+        origen = "Guardado"
+
+    else:
+        datos = obtener_meteorologia(fila)
+
+        assert len(datos) == 8760
+        assert datos[VARIABLES].notna().all().all()
+
+        datos.to_parquet(ruta, index=False)
+
+        origen = "Descargado"
+
+        time.sleep(4)
+
+    registros.append(datos)
+
+    print(f"{i}/50 | {fila.id_instalacion} | {origen} | {len(datos)} horas")
+
+meteorologia = pd.concat(registros, ignore_index=True)
+
+print("Dimensiones:", meteorologia.shape)
+```
+
+
+### 2.4. Validación de los datos meteorológicos
+
+Se verifica la cobertura temporal, la ausencia de
+registros duplicados y la disponibilidad de las
+variables meteorológicas requeridas.
+
+```{python}
+assert len(meteorologia) == 50 * 8760
+
+assert meteorologia["id_instalacion"].nunique() == 50
+
+assert meteorologia[VARIABLES].notna().all().all()
+
+assert not meteorologia.duplicated(["id_instalacion", "fecha_hora_utc"]).any()
+
+assert meteorologia.groupby("id_instalacion")["fecha"].nunique().eq(365).all()
+
+print("Validaciones correctas")
+print("Registros horarios:", len(meteorologia))
+print("Instalaciones:", meteorologia["id_instalacion"].nunique())
+print("Valores faltantes:", meteorologia.isna().sum().sum())
+
+display(meteorologia[VARIABLES].describe().round(2))
+```
+
+Los datos corresponden a estimaciones meteorológicas
+históricas y no a mediciones realizadas directamente
+en cada instalación.
+
+
+## 3. Modelamiento de la producción esperada
+
+Se estima la producción energética horaria bajo
+condiciones normales de funcionamiento, considerando
+las características técnicas de cada instalación
+y las condiciones meteorológicas históricas.
+
+### 3.1. Producción energética horaria
+
+```{python}
+energia = meteorologia.merge(
+    instalaciones[
+        [
+            "id_instalacion",
+            "potencia_dc_kwp",
+            "potencia_ac_kw",
+            "coef_temp_potencia",
+            "eficiencia_eu_pct",
+        ]
+    ],
+    on="id_instalacion",
+    validate="many_to_one",
+)
+
+# Temperatura estimada del módulo: modelo Faiman
+energia["temperatura_modulo_c"] = energia["temperature_2m"] + energia[
+    "global_tilted_irradiance"
+] / (25 + 6.84 * energia["wind_speed_10m"])
+
+# Factor de corrección por temperatura
+energia["factor_temperatura"] = 1 + energia["coef_temp_potencia"] * (
+    energia["temperatura_modulo_c"] - 25
+)
+
+# Potencia continua estimada: modelo PVWatts
+energia["potencia_dc_estimada_kw"] = (
+    energia["potencia_dc_kwp"]
+    * energia["global_tilted_irradiance"]
+    / 1000
+    * energia["factor_temperatura"]
+).clip(lower=0)
+
+# Pérdidas normales adicionales: 5%
+FACTOR_PERDIDAS = 0.95
+
+# Conversión DC a AC
+energia["potencia_ac_estimada_kw"] = np.minimum(
+    energia["potencia_dc_estimada_kw"]
+    * energia["eficiencia_eu_pct"]
+    / 100
+    * FACTOR_PERDIDAS,
+    energia["potencia_ac_kw"],
+)
+
+# Energía para intervalos de una hora
+energia["energia_esperada_kwh"] = energia["potencia_ac_estimada_kw"] * 1
+
+energia[
+    [
+        "id_instalacion",
+        "fecha_hora_utc",
+        "temperatura_modulo_c",
+        "potencia_dc_estimada_kw",
+        "potencia_ac_estimada_kw",
+        "energia_esperada_kwh",
+    ]
+].describe().round(3)
+```
+
+Se utiliza la eficiencia europea del inversor
+como aproximación constante de conversión.
+
+Se supone un 5% de pérdidas normales adicionales
+por cableado y otros efectos no modelados.
+El viento a 10 metros se utiliza como aproximación
+del viento sobre los módulos.
+
+Fuentes:
+
+- https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.temperature.faiman.html
+- https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.pvsystem.pvwatts_dc.html
+
+
+
+### 3.2. Producción energética diaria
+
+```{python}
+energia_diaria = energia.groupby(["id_instalacion", "fecha"], as_index=False).agg(
+    energia_esperada_kwh=("energia_esperada_kwh", "sum"),
+    irradiacion_horizontal=("shortwave_radiation", "sum"),
+    irradiacion_panel=("global_tilted_irradiance", "sum"),
+    temperatura_media_c=("temperature_2m", "mean"),
+    temperatura_maxima_c=("temperature_2m", "max"),
+    temperatura_modulo_max_c=("temperatura_modulo_c", "max"),
+    precipitacion_mm=("precipitation", "sum"),
+    viento_medio_ms=("wind_speed_10m", "mean"),
+    humedad_media_pct=("relative_humidity_2m", "mean"),
+    nubosidad_media_pct=("cloud_cover", "mean"),
+)
+
+energia_diaria["irradiacion_horizontal_kwh_m2"] = (
+    energia_diaria.pop("irradiacion_horizontal") / 1000
+)
+
+energia_diaria["irradiacion_panel_kwh_m2"] = (
+    energia_diaria.pop("irradiacion_panel") / 1000
+)
+
+assert len(energia_diaria) == 18250
+assert energia_diaria["energia_esperada_kwh"].ge(0).all()
+
+print("Dimensiones:", energia_diaria.shape)
+
+energia_diaria.head(10)
+```
+
+
+## 4. Generación de incidentes
+
+Se generan incidentes históricos vinculados con
+los mantenimientos correctivos y nuevos incidentes
+pendientes de resolución.
+
+Las fechas y pérdidas energéticas corresponden
+a supuestos de simulación.
+
+```{python}
+rng_incidentes = np.random.default_rng(SEMILLA + 10)
+
+registros = []
+
+# Factores de generación durante los incidentes
+factores = {
+    "Pérdida de comunicación WiFi": 1.00,
+    "Bajo rendimiento energético": 1.00,
+    "Sobretemperatura del inversor": 0.65,
+    "Generación intermitente": 0.50,
+    "Interrupción total de generación": 0.00,
+}
+
+# Incidentes históricos ya solucionados
+correctivos = mantenimientos[mantenimientos["tipo_mantenimiento"] == "Correctivo"]
+
+for fila in correctivos.itertuples(index=False):
+    duracion = int(rng_incidentes.integers(3, 15))
+
+    registros.append(
+        {
+            "id_instalacion": fila.id_instalacion,
+            "fecha_inicio": fila.fecha - pd.Timedelta(days=duracion),
+            "fecha_resolucion": fila.fecha,
+            "tipo_incidente": fila.motivo,
+            "diagnostico": fila.diagnostico,
+            "estado": "Resuelto",
+            "id_mantenimiento": fila.id_mantenimiento,
+            "factor_generacion": factores[fila.motivo],
+            "nota": fila.nota_tecnica,
+        }
+    )
+
+# Selección de instalaciones para incidentes activos
+ultima_intervencion = mantenimientos.groupby("id_instalacion")["fecha"].max()
+
+candidatos = instalaciones[
+    instalaciones["id_instalacion"]
+    .map(ultima_intervencion)
+    .fillna(instalaciones["fecha_instalacion"])
+    .lt(FECHA_REFERENCIA - pd.Timedelta(days=15))
+]
+
+seleccionados = rng_incidentes.choice(
+    candidatos["id_instalacion"], size=6, replace=False
+)
+
+problemas_activos = [
+    "Pérdida de comunicación WiFi",
+    "Pérdida de comunicación WiFi",
+    "Generación intermitente",
+    "Generación intermitente",
+    "Sobretemperatura del inversor",
+    "Interrupción total de generación",
+]
+
+for id_instalacion, problema in zip(seleccionados, problemas_activos):
+    dias = int(rng_incidentes.integers(2, 15))
+
+    registros.append(
+        {
+            "id_instalacion": id_instalacion,
+            "fecha_inicio": FECHA_REFERENCIA - pd.Timedelta(days=dias),
+            "fecha_resolucion": pd.NaT,
+            "tipo_incidente": problema,
+            "diagnostico": "Pendiente de inspección técnica",
+            "estado": "Abierto",
+            "id_mantenimiento": None,
+            "factor_generacion": factores[problema],
+            "nota": "Se requiere evaluación del técnico.",
+        }
+    )
+
+incidentes = pd.DataFrame(registros)
+
+incidentes = incidentes.sort_values(["fecha_inicio", "id_instalacion"]).reset_index(
+    drop=True
+)
+
+incidentes.insert(
+    0, "id_incidente", [f"INC{i:04d}" for i in range(1, len(incidentes) + 1)]
+)
+
+display(incidentes)
+display(incidentes["estado"].value_counts())
+```
+
+
+## 5. Simulación de la producción observada
+
+Se simula la producción energética incorporando
+ensuciamiento acumulado, degradación de los módulos,
+intervenciones técnicas e incidentes operacionales.
+
+```{python}
+rng_produccion = np.random.default_rng(SEMILLA + 20)
+
+tasas_suciedad = {
+    1: 0.0018,
+    2: 0.0018,
+    3: 0.0010,
+    4: 0.0010,
+    5: 0.0010,
+    6: 0.0008,
+    7: 0.0008,
+    8: 0.0008,
+    9: 0.0015,
+    10: 0.0015,
+    11: 0.0015,
+    12: 0.0018,
+}
+
+registros = []
+
+for fila in instalaciones.itertuples(index=False):
+    identificador = fila.id_instalacion
+
+    datos = energia_diaria[
+        energia_diaria["id_instalacion"] == identificador
+    ].sort_values("fecha")
+
+    limpiezas = mantenimientos[
+        (mantenimientos["id_instalacion"] == identificador)
+        & mantenimientos["limpieza_paneles"]
+    ]["fecha"]
+
+    fallas = incidentes[incidentes["id_instalacion"] == identificador]
+
+    # Condición inicial de ensuciamiento
+    anteriores = limpiezas[limpiezas < FECHA_INICIO]
+
+    ultima_limpieza = (
+        anteriores.max() if len(anteriores) > 0 else fila.fecha_instalacion
+    )
+
+    dias_iniciales = (FECHA_INICIO - ultima_limpieza).days
+
+    suciedad = min(dias_iniciales * 0.001, 0.12)
+
+    for dia in datos.itertuples(index=False):
+        fecha = dia.fecha
+
+        # Limpieza realizada por el técnico
+        if fecha in limpiezas.values:
+            suciedad = 0.0
+
+        else:
+            suciedad = min(suciedad + tasas_suciedad[fecha.month], 0.25)
+
+        # Degradación por antigüedad
+        edad = (fecha - fila.fecha_instalacion).days / 365.25
+
+        factor_degradacion = 0.995**edad
+
+        # Incidentes activos durante el día
+        activos = fallas[
+            (fallas["fecha_inicio"] <= fecha)
+            & (fallas["fecha_resolucion"].isna() | (fallas["fecha_resolucion"] > fecha))
+        ]
+
+        factor_falla = activos["factor_generacion"].min() if len(activos) > 0 else 1.0
+
+        sin_comunicacion = (
+            activos["tipo_incidente"].eq("Pérdida de comunicación WiFi").any()
+        )
+
+        ruido = rng_produccion.uniform(0.98, 1.02)
+
+        produccion = (
+            dia.energia_esperada_kwh
+            * (1 - suciedad)
+            * factor_degradacion
+            * factor_falla
+            * ruido
+        )
+
+        registro = dia._asdict()
+
+        registro.update(
+            {
+                "suciedad_pct": suciedad * 100,
+                "degradacion_pct": (1 - factor_degradacion) * 100,
+                "factor_falla": factor_falla,
+                "energia_simulada_kwh": produccion,
+                "energia_observada_kwh": np.nan if sin_comunicacion else produccion,
+                "estado_comunicacion": "Sin comunicación"
+                if sin_comunicacion
+                else "Operativo",
+            }
+        )
+
+        registros.append(registro)
+
+        # Efecto de la lluvia para el día siguiente
+        if dia.precipitacion_mm >= 5:
+            suciedad *= 0.25
+
+monitoreo = pd.DataFrame(registros)
+
+monitoreo["rendimiento_pct"] = (
+    monitoreo["energia_observada_kwh"]
+    / monitoreo["energia_esperada_kwh"].replace(0, np.nan)
+    * 100
+)
+
+monitoreo["perdida_pct"] = (100 - monitoreo["rendimiento_pct"]).clip(lower=0)
+
+monitoreo.head(10)
+```
+
+El modelo representa las pérdidas operacionales
+mediante factores multiplicativos. Los incidentes
+de comunicación generan registros faltantes sin
+interrumpir necesariamente la producción eléctrica.
+
+
+### 5.1. Validación de la producción simulada
+
+```{python}
+assert len(monitoreo) == 18250
+
+assert monitoreo["suciedad_pct"].between(0, 25).all()
+
+assert monitoreo["energia_simulada_kwh"].ge(0).all()
+
+assert monitoreo["energia_observada_kwh"].dropna().ge(0).all()
+
+assert (
+    monitoreo["energia_observada_kwh"]
+    .isna()
+    .eq(monitoreo["estado_comunicacion"] == "Sin comunicación")
+    .all()
+)
+
+print("Validaciones correctas")
+print("Registros:", len(monitoreo))
+
+print("Registros sin comunicación:", monitoreo["energia_observada_kwh"].isna().sum())
+
+print("Pérdida promedio (%):", monitoreo["perdida_pct"].mean().round(2))
+
+display(
+    monitoreo[
+        [
+            "energia_esperada_kwh",
+            "energia_observada_kwh",
+            "suciedad_pct",
+            "degradacion_pct",
+            "perdida_pct",
+        ]
+    ]
+    .describe()
+    .round(2)
+)
+```
+
+
+## 6. Exportación de los datos
+
+Se exportan los registros meteorológicos diarios,
+el monitoreo energético y los incidentes simulados.
+
+Los parámetros internos de simulación se almacenan
+por separado para evaluar posteriormente la
+detección de anomalías.
+
+```{python}
+meteorologia_diaria = energia_diaria.drop(
+    columns=["energia_esperada_kwh", "temperatura_modulo_max_c"]
+)
+
+columnas_simulacion = [
+    "suciedad_pct",
+    "degradacion_pct",
+    "factor_falla",
+    "energia_simulada_kwh",
+]
+
+control_simulacion = monitoreo[["id_instalacion", "fecha"] + columnas_simulacion].copy()
+
+monitoreo_exportar = monitoreo.drop(columns=columnas_simulacion)
+
+archivos = {
+    "meteorologia.csv": meteorologia_diaria,
+    "monitoreo.csv": monitoreo_exportar,
+    "incidentes.csv": incidentes,
+    "control_simulacion.csv": control_simulacion,
+}
+
+for nombre, datos in archivos.items():
+    datos.to_csv(CARPETA / nombre, index=False, encoding="utf-8-sig")
+
+    print(f"{nombre}: {datos.shape}")
+```

@@ -1,0 +1,283 @@
+﻿id_evento,id_instalacion,fecha,categoria,titulo,detalle,id_origen,id_cliente
+EVT00001,INST003,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0090,CLI003
+EVT00002,INST003,2026-12-01,Comunicación,Mantención vencida,Teléfono: Cliente acepta coordinar una visita.,CONT0036,CLI003
+EVT00003,INST004,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0091,CLI004
+EVT00004,INST004,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente acepta coordinar una visita.,CONT0037,CLI004
+EVT00005,INST005,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0092,CLI005
+EVT00006,INST005,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente acepta coordinar una visita.,CONT0038,CLI005
+EVT00007,INST006,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0093,CLI006
+EVT00008,INST006,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente no desea realizar una visita.,CONT0039,CLI006
+EVT00009,INST007,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0094,CLI007
+EVT00010,INST008,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0095,CLI008
+EVT00011,INST008,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente solicita atención más adelante.,CONT0040,CLI008
+EVT00012,INST009,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0096,CLI009
+EVT00013,INST009,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente solicita atención más adelante.,CONT0041,CLI009
+EVT00014,INST010,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0097,CLI010
+EVT00015,INST010,2026-12-01,Comunicación,Mantención vencida,Teléfono: Contacto realizado sin respuesta.,CONT0042,CLI010
+EVT00016,INST011,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0098,CLI011
+EVT00017,INST012,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0099,CLI012
+EVT00018,INST012,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente acepta coordinar una visita.,CONT0043,CLI012
+EVT00019,INST013,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0100,CLI013
+EVT00020,INST013,2026-12-01,Comunicación,Mantención vencida,Teléfono: Contacto realizado sin respuesta.,CONT0044,CLI013
+EVT00021,INST015,2026-12-01,Comunicación,Interrupción de generación,WhatsApp: Cliente no desea realizar una visita.,CONT0045,CLI015
+EVT00022,INST018,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0101,CLI018
+EVT00023,INST018,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Contacto realizado sin respuesta.,CONT0046,CLI018
+EVT00024,INST019,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0102,CLI019
+EVT00025,INST019,2026-12-01,Comunicación,Bajo rendimiento,Teléfono: Cliente solicita atención más adelante.,CONT0047,CLI019
+EVT00026,INST021,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0103,CLI021
+EVT00027,INST026,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0104,CLI026
+EVT00028,INST027,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0105,CLI027
+EVT00029,INST027,2026-12-01,Comunicación,Mantención vencida,Correo: Contacto realizado sin respuesta.,CONT0048,CLI027
+EVT00030,INST028,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0106,CLI028
+EVT00031,INST028,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente acepta coordinar una visita.,CONT0049,CLI028
+EVT00032,INST029,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0107,CLI029
+EVT00033,INST029,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente no desea realizar una visita.,CONT0050,CLI029
+EVT00034,INST030,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0108,CLI030
+EVT00035,INST030,2026-12-01,Comunicación,Mantención vencida,Correo: Contacto realizado sin respuesta.,CONT0051,CLI030
+EVT00036,INST032,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0109,CLI032
+EVT00037,INST033,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0110,CLI033
+EVT00038,INST035,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0111,CLI035
+EVT00039,INST035,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente acepta coordinar una visita.,CONT0052,CLI035
+EVT00040,INST038,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0112,CLI038
+EVT00041,INST038,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente acepta coordinar una visita.,CONT0053,CLI038
+EVT00042,INST039,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0113,CLI039
+EVT00043,INST039,2026-12-01,Comunicación,Mantención vencida,WhatsApp: Cliente acepta coordinar una visita.,CONT0054,CLI039
+EVT00044,INST040,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0114,CLI040
+EVT00045,INST040,2026-12-01,Comunicación,Mantención vencida,Teléfono: Cliente acepta coordinar una visita.,CONT0055,CLI040
+EVT00046,INST044,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0115,CLI044
+EVT00047,INST044,2026-12-01,Comunicación,Bajo rendimiento,Teléfono: Cliente no desea realizar una visita.,CONT0056,CLI044
+EVT00048,INST044,2026-12-01,Comunicación,Mantención vencida,Correo: Cliente acepta coordinar una visita.,CONT0057,CLI044
+EVT00049,INST046,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0116,CLI046
+EVT00050,INST046,2026-12-01,Comunicación,Sin comunicación,WhatsApp: Contacto realizado sin respuesta.,CONT0058,CLI046
+EVT00051,INST047,2026-12-01,Alerta,Mantención vencida,Alerta detectada. Prioridad: Media,ALT0117,CLI047
+EVT00052,INST024,2026-11-29,Incidente,Generación intermitente,Inicio del incidente simulado.,INC0014,CLI024
+EVT00053,INST042,2026-11-27,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0035,CLI042
+EVT00054,INST042,2026-11-27,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0035,CLI042
+EVT00055,INST015,2026-11-26,Incidente,Interrupción total de generación,Inicio del incidente simulado.,INC0013,CLI015
+EVT00056,INST015,2026-11-26,Alerta,Interrupción de generación,Alerta detectada. Prioridad: Alta,ALT0089,CLI015
+EVT00057,INST019,2026-11-25,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0088,CLI019
+EVT00058,INST050,2026-11-24,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0034,CLI050
+EVT00059,INST050,2026-11-24,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0034,CLI050
+EVT00060,INST019,2026-11-23,Incidente,Sobretemperatura del inversor,Inicio del incidente simulado.,INC0012,CLI019
+EVT00061,INST046,2026-11-23,Alerta,Sin comunicación,Alerta detectada. Prioridad: Alta,ALT0087,CLI046
+EVT00062,INST046,2026-11-22,Incidente,Pérdida de comunicación WiFi,Inicio del incidente simulado.,INC0011,CLI046
+EVT00063,INST025,2026-11-20,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0033,CLI025
+EVT00064,INST025,2026-11-20,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0033,CLI025
+EVT00065,INST044,2026-11-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0086,CLI044
+EVT00066,INST011,2026-11-18,Alerta,Sin comunicación,Alerta detectada. Prioridad: Alta,ALT0085,CLI011
+EVT00067,INST044,2026-11-18,Incidente,Generación intermitente,Inicio del incidente simulado.,INC0010,CLI044
+EVT00068,INST011,2026-11-17,Incidente,Pérdida de comunicación WiFi,Inicio del incidente simulado.,INC0009,CLI011
+EVT00069,INST014,2026-11-09,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0032,CLI014
+EVT00070,INST014,2026-11-09,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0032,CLI014
+EVT00071,INST049,2026-11-03,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0031,CLI049
+EVT00072,INST049,2026-11-03,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0031,CLI049
+EVT00073,INST024,2026-10-25,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0030,CLI024
+EVT00074,INST024,2026-10-25,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0030,CLI024
+EVT00075,INST015,2026-10-13,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0029,CLI015
+EVT00076,INST015,2026-10-13,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0029,CLI015
+EVT00077,INST041,2026-10-10,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0028,CLI041
+EVT00078,INST041,2026-10-10,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0028,CLI041
+EVT00079,INST022,2026-10-09,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0027,CLI022
+EVT00080,INST022,2026-10-09,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0027,CLI022
+EVT00081,INST012,2026-10-05,Mantenimiento,Correctivo,Revisión y corrección de conexiones. Se recomienda monitorear posibles recurrencias.,MANT0026,CLI012
+EVT00082,INST012,2026-10-05,Resolución,Generación intermitente resuelto,Conexión eléctrica deficiente. Se recomienda monitorear posibles recurrencias.,INC0008,CLI012
+EVT00083,INST012,2026-10-05,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0026,CLI012
+EVT00084,INST012,2026-10-04,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0084,CLI012
+EVT00085,INST012,2026-10-02,Incidente,Generación intermitente,Inicio del incidente simulado.,INC0008,CLI012
+EVT00086,INST017,2026-09-23,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0025,CLI017
+EVT00087,INST017,2026-09-23,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0025,CLI017
+EVT00088,INST018,2026-09-08,Mantenimiento,Correctivo,Reconfiguración de la conexión WiFi. Comunicación restablecida.,MANT0024,CLI018
+EVT00089,INST018,2026-09-08,Resolución,Pérdida de comunicación WiFi resuelto,Desconexión del módulo de monitoreo. Comunicación restablecida.,INC0007,CLI018
+EVT00090,INST018,2026-09-08,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0024,CLI018
+EVT00091,INST031,2026-09-05,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0022,CLI031
+EVT00092,INST031,2026-09-05,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0022,CLI031
+EVT00093,INST036,2026-09-05,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0023,CLI036
+EVT00094,INST036,2026-09-05,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0023,CLI036
+EVT00095,INST018,2026-08-28,Alerta,Sin comunicación,Alerta detectada. Prioridad: Alta,ALT0083,CLI018
+EVT00096,INST018,2026-08-27,Incidente,Pérdida de comunicación WiFi,Inicio del incidente simulado.,INC0007,CLI018
+EVT00097,INST023,2026-07-18,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0021,CLI023
+EVT00098,INST023,2026-07-18,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0021,CLI023
+EVT00099,INST043,2026-07-17,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0020,CLI043
+EVT00100,INST043,2026-07-17,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0020,CLI043
+EVT00101,INST021,2026-07-12,Mantenimiento,Correctivo,Limpieza de paneles fotovoltaicos. Se recomienda revisar periódicamente la suciedad.,MANT0019,CLI021
+EVT00102,INST021,2026-07-12,Resolución,Bajo rendimiento energético resuelto,Acumulación de suciedad en módulos. Se recomienda revisar periódicamente la suciedad.,INC0006,CLI021
+EVT00103,INST021,2026-07-12,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0019,CLI021
+EVT00104,INST021,2026-07-03,Incidente,Bajo rendimiento energético,Inicio del incidente simulado.,INC0006,CLI021
+EVT00105,INST034,2026-06-25,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0018,CLI034
+EVT00106,INST034,2026-06-25,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0018,CLI034
+EVT00107,INST020,2026-06-07,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0017,CLI020
+EVT00108,INST020,2026-06-07,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0017,CLI020
+EVT00109,INST037,2026-05-18,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0016,CLI037
+EVT00110,INST037,2026-05-18,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0016,CLI037
+EVT00111,INST048,2026-05-04,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0015,CLI048
+EVT00112,INST048,2026-05-04,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0015,CLI048
+EVT00113,INST005,2026-04-23,Mantenimiento,Correctivo,Limpieza y revisión de ventilación. Funcionamiento normal después de la intervención.,MANT0014,CLI005
+EVT00114,INST005,2026-04-23,Resolución,Sobretemperatura del inversor resuelto,Ventilación obstruida. Funcionamiento normal después de la intervención.,INC0005,CLI005
+EVT00115,INST005,2026-04-23,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0014,CLI005
+EVT00116,INST005,2026-04-17,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0082,CLI005
+EVT00117,INST005,2026-04-15,Incidente,Sobretemperatura del inversor,Inicio del incidente simulado.,INC0005,CLI005
+EVT00118,INST001,2026-04-06,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0013,CLI001
+EVT00119,INST001,2026-04-06,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0013,CLI001
+EVT00120,INST045,2026-03-26,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0012,CLI045
+EVT00121,INST045,2026-03-26,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0012,CLI045
+EVT00122,INST002,2026-03-22,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0011,CLI002
+EVT00123,INST002,2026-03-22,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0011,CLI002
+EVT00124,INST042,2026-03-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0081,CLI042
+EVT00125,INST050,2026-03-09,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0080,CLI050
+EVT00126,INST011,2026-03-08,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0079,CLI011
+EVT00127,INST011,2026-03-04,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0077,CLI011
+EVT00128,INST022,2026-03-04,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0078,CLI022
+EVT00129,INST026,2026-03-02,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0075,CLI026
+EVT00130,INST028,2026-03-02,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0076,CLI028
+EVT00131,INST012,2026-02-28,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0073,CLI012
+EVT00132,INST050,2026-02-28,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0074,CLI050
+EVT00133,INST010,2026-02-27,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0071,CLI010
+EVT00134,INST042,2026-02-27,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0072,CLI042
+EVT00135,INST036,2026-02-26,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0070,CLI036
+EVT00136,INST049,2026-02-25,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0069,CLI049
+EVT00137,INST022,2026-02-23,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0068,CLI022
+EVT00138,INST008,2026-02-22,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0066,CLI008
+EVT00139,INST017,2026-02-22,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0067,CLI017
+EVT00140,INST036,2026-02-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0065,CLI036
+EVT00141,INST027,2026-02-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0064,CLI027
+EVT00142,INST017,2026-02-18,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0062,CLI017
+EVT00143,INST043,2026-02-18,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0063,CLI043
+EVT00144,INST003,2026-02-17,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0060,CLI003
+EVT00145,INST041,2026-02-17,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0061,CLI041
+EVT00146,INST026,2026-02-16,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0058,CLI026
+EVT00147,INST034,2026-02-16,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0059,CLI034
+EVT00148,INST005,2026-02-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0054,CLI005
+EVT00149,INST006,2026-02-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0055,CLI006
+EVT00150,INST027,2026-02-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0056,CLI027
+EVT00151,INST028,2026-02-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0057,CLI028
+EVT00152,INST025,2026-02-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0051,CLI025
+EVT00153,INST032,2026-02-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0052,CLI032
+EVT00154,INST046,2026-02-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0053,CLI046
+EVT00155,INST014,2026-02-13,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0049,CLI014
+EVT00156,INST044,2026-02-13,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0050,CLI044
+EVT00157,INST045,2026-02-12,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0047,CLI045
+EVT00158,INST048,2026-02-12,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0048,CLI048
+EVT00159,INST004,2026-02-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0042,CLI004
+EVT00160,INST006,2026-02-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0043,CLI006
+EVT00161,INST020,2026-02-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0044,CLI020
+EVT00162,INST023,2026-02-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0045,CLI023
+EVT00163,INST047,2026-02-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0046,CLI047
+EVT00164,INST003,2026-02-10,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0040,CLI003
+EVT00165,INST025,2026-02-10,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0041,CLI025
+EVT00166,INST008,2026-02-09,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0036,CLI008
+EVT00167,INST016,2026-02-09,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0010,CLI016
+EVT00168,INST016,2026-02-09,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0010,CLI016
+EVT00169,INST030,2026-02-09,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0037,CLI030
+EVT00170,INST033,2026-02-09,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0038,CLI033
+EVT00171,INST046,2026-02-09,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0039,CLI046
+EVT00172,INST047,2026-02-07,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0035,CLI047
+EVT00173,INST041,2026-02-05,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0034,CLI041
+EVT00174,INST043,2026-02-04,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0033,CLI043
+EVT00175,INST031,2026-01-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0032,CLI031
+EVT00176,INST029,2026-01-18,Mantenimiento,Correctivo,Limpieza y revisión de ventilación. Funcionamiento normal después de la intervención.,MANT0009,CLI029
+EVT00177,INST029,2026-01-18,Resolución,Sobretemperatura del inversor resuelto,Ventilación obstruida. Funcionamiento normal después de la intervención.,INC0004,CLI029
+EVT00178,INST029,2026-01-18,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0009,CLI029
+EVT00179,INST029,2026-01-09,Incidente,Sobretemperatura del inversor,Inicio del incidente simulado.,INC0004,CLI029
+EVT00180,INST039,2025-12-31,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0031,CLI039
+EVT00181,INST019,2025-12-27,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0029,CLI019
+EVT00182,INST038,2025-12-27,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0030,CLI038
+EVT00183,INST009,2025-12-25,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0028,CLI009
+EVT00184,INST001,2025-12-24,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0026,CLI001
+EVT00185,INST018,2025-12-24,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0027,CLI018
+EVT00186,INST019,2025-12-23,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0023,CLI019
+EVT00187,INST024,2025-12-23,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0024,CLI024
+EVT00188,INST037,2025-12-23,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0025,CLI037
+EVT00189,INST038,2025-12-22,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0021,CLI038
+EVT00190,INST040,2025-12-22,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0022,CLI040
+EVT00191,INST002,2025-12-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0017,CLI002
+EVT00192,INST007,2025-12-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0018,CLI007
+EVT00193,INST013,2025-12-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0019,CLI013
+EVT00194,INST015,2025-12-21,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0020,CLI015
+EVT00195,INST009,2025-12-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0013,CLI009
+EVT00196,INST016,2025-12-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0014,CLI016
+EVT00197,INST029,2025-12-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0015,CLI029
+EVT00198,INST035,2025-12-20,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0016,CLI035
+EVT00199,INST021,2025-12-19,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0012,CLI021
+EVT00200,INST047,2025-12-19,Mantenimiento,Correctivo,Reconfiguración de la conexión WiFi. Comunicación restablecida.,MANT0008,CLI047
+EVT00201,INST047,2025-12-19,Resolución,Pérdida de comunicación WiFi resuelto,Desconexión del módulo de monitoreo. Comunicación restablecida.,INC0003,CLI047
+EVT00202,INST047,2025-12-19,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0008,CLI047
+EVT00203,INST029,2025-12-16,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0011,CLI029
+EVT00204,INST035,2025-12-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0008,CLI035
+EVT00205,INST038,2025-12-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0009,CLI038
+EVT00206,INST040,2025-12-15,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0010,CLI040
+EVT00207,INST001,2025-12-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0004,CLI001
+EVT00208,INST009,2025-12-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0005,CLI009
+EVT00209,INST015,2025-12-14,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0006,CLI015
+EVT00210,INST047,2025-12-14,Alerta,Sin comunicación,Alerta detectada. Prioridad: Alta,ALT0007,CLI047
+EVT00211,INST047,2025-12-13,Incidente,Pérdida de comunicación WiFi,Inicio del incidente simulado.,INC0003,CLI047
+EVT00212,INST013,2025-12-12,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0002,CLI013
+EVT00213,INST029,2025-12-12,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0003,CLI029
+EVT00214,INST040,2025-12-11,Alerta,Bajo rendimiento,Alerta detectada. Prioridad: Media,ALT0001,CLI040
+EVT00215,INST042,2025-12-09,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0007,CLI042
+EVT00216,INST042,2025-12-09,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0007,CLI042
+EVT00217,INST050,2025-12-06,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0006,CLI050
+EVT00218,INST050,2025-12-06,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0006,CLI050
+EVT00219,INST049,2025-11-27,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST049,CLI049
+EVT00220,INST011,2025-11-26,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST011,CLI011
+EVT00221,INST010,2025-11-23,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0005,CLI010
+EVT00222,INST010,2025-11-23,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0005,CLI010
+EVT00223,INST027,2025-11-22,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST027,CLI027
+EVT00224,INST008,2025-11-17,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST008,CLI008
+EVT00225,INST041,2025-11-09,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST041,CLI041
+EVT00226,INST022,2025-10-30,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST022,CLI022
+EVT00227,INST028,2025-10-30,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST028,CLI028
+EVT00228,INST026,2025-10-19,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST026,CLI026
+EVT00229,INST012,2025-10-01,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST012,CLI012
+EVT00230,INST031,2025-10-01,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0004,CLI031
+EVT00231,INST031,2025-10-01,Comunicación,Coordinación de mantenimiento,WhatsApp: Cliente confirma disponibilidad. Intervención realizada.,CONT0004,CLI031
+EVT00232,INST017,2025-09-30,Mantenimiento,Preventivo,"Limpieza de módulos, inspección de conexiones y revisión del inversor. Sistema operativo. Continuar monitoreo.",MANT0003,CLI017
+EVT00233,INST017,2025-09-30,Comunicación,Coordinación de mantenimiento,Teléfono: Cliente confirma disponibilidad. Intervención realizada.,CONT0003,CLI017
+EVT00234,INST036,2025-09-22,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST036,CLI036
+EVT00235,INST039,2025-08-20,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST039,CLI039
+EVT00236,INST044,2025-08-14,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST044,CLI044
+EVT00237,INST043,2025-08-12,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST043,CLI043
+EVT00238,INST019,2025-08-09,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST019,CLI019
+EVT00239,INST003,2025-07-27,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST003,CLI003
+EVT00240,INST034,2025-07-12,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST034,CLI034
+EVT00241,INST040,2025-06-02,Mantenimiento,Correctivo,Limpieza de paneles fotovoltaicos. Se recomienda revisar periódicamente la suciedad.,MANT0002,CLI040
+EVT00242,INST040,2025-06-02,Resolución,Bajo rendimiento energético resuelto,Acumulación de suciedad en módulos. Se recomienda revisar periódicamente la suciedad.,INC0002,CLI040
+EVT00243,INST040,2025-06-02,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0002,CLI040
+EVT00244,INST040,2025-05-23,Incidente,Bajo rendimiento energético,Inicio del incidente simulado.,INC0002,CLI040
+EVT00245,INST048,2025-05-21,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST048,CLI048
+EVT00246,INST037,2025-05-20,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST037,CLI037
+EVT00247,INST030,2025-05-15,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST030,CLI030
+EVT00248,INST038,2025-05-12,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST038,CLI038
+EVT00249,INST047,2025-04-29,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST047,CLI047
+EVT00250,INST018,2025-04-19,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST018,CLI018
+EVT00251,INST001,2025-04-11,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST001,CLI001
+EVT00252,INST005,2025-04-11,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST005,CLI005
+EVT00253,INST045,2025-04-02,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST045,CLI045
+EVT00254,INST024,2025-03-25,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST024,CLI024
+EVT00255,INST006,2025-03-22,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST006,CLI006
+EVT00256,INST025,2025-03-20,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST025,CLI025
+EVT00257,INST046,2025-03-15,Mantenimiento,Correctivo,Revisión y corrección de conexiones. Se recomienda monitorear posibles recurrencias.,MANT0001,CLI046
+EVT00258,INST046,2025-03-15,Resolución,Generación intermitente resuelto,Conexión eléctrica deficiente. Se recomienda monitorear posibles recurrencias.,INC0001,CLI046
+EVT00259,INST046,2025-03-15,Comunicación,Coordinación de mantenimiento,Correo: Cliente confirma disponibilidad. Intervención realizada.,CONT0001,CLI046
+EVT00260,INST020,2025-03-07,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST020,CLI020
+EVT00261,INST046,2025-03-01,Incidente,Generación intermitente,Inicio del incidente simulado.,INC0001,CLI046
+EVT00262,INST016,2025-02-21,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST016,CLI016
+EVT00263,INST033,2025-02-17,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST033,CLI033
+EVT00264,INST029,2025-02-14,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST029,CLI029
+EVT00265,INST009,2025-01-09,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST009,CLI009
+EVT00266,INST050,2024-12-26,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST050,CLI050
+EVT00267,INST042,2024-12-17,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST042,CLI042
+EVT00268,INST014,2024-12-09,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST014,CLI014
+EVT00269,INST002,2024-11-22,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST002,CLI002
+EVT00270,INST035,2024-11-16,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST035,CLI035
+EVT00271,INST015,2024-11-13,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST015,CLI015
+EVT00272,INST046,2024-11-07,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST046,CLI046
+EVT00273,INST021,2024-11-05,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST021,CLI021
+EVT00274,INST031,2024-10-15,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST031,CLI031
+EVT00275,INST013,2024-10-08,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST013,CLI013
+EVT00276,INST017,2024-10-08,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST017,CLI017
+EVT00277,INST023,2024-09-18,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST023,CLI023
+EVT00278,INST004,2024-06-29,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST004,CLI004
+EVT00279,INST040,2024-05-18,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST040,CLI040
+EVT00280,INST010,2024-04-23,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST010,CLI010
+EVT00281,INST007,2024-03-02,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST007,CLI007
+EVT00282,INST032,2024-01-14,Instalación,Puesta en marcha,Instalación fotovoltaica incorporada al sistema.,INST032,CLI032

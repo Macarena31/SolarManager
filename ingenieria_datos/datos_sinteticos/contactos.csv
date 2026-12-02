@@ -1,0 +1,59 @@
+﻿id_contacto,id_cliente,id_instalacion,fecha,canal,motivo,respuesta,nota,id_mantenimiento,id_alerta
+CONT0001,CLI046,INST046,2025-03-15,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0001,
+CONT0002,CLI040,INST040,2025-06-02,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0002,
+CONT0003,CLI017,INST017,2025-09-30,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0003,
+CONT0004,CLI031,INST031,2025-10-01,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0004,
+CONT0005,CLI010,INST010,2025-11-23,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0005,
+CONT0006,CLI050,INST050,2025-12-06,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0006,
+CONT0007,CLI042,INST042,2025-12-09,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0007,
+CONT0008,CLI047,INST047,2025-12-19,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0008,
+CONT0009,CLI029,INST029,2026-01-18,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0009,
+CONT0010,CLI016,INST016,2026-02-09,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0010,
+CONT0011,CLI002,INST002,2026-03-22,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0011,
+CONT0012,CLI045,INST045,2026-03-26,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0012,
+CONT0013,CLI001,INST001,2026-04-06,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0013,
+CONT0014,CLI005,INST005,2026-04-23,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0014,
+CONT0015,CLI048,INST048,2026-05-04,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0015,
+CONT0016,CLI037,INST037,2026-05-18,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0016,
+CONT0017,CLI020,INST020,2026-06-07,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0017,
+CONT0018,CLI034,INST034,2026-06-25,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0018,
+CONT0019,CLI021,INST021,2026-07-12,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0019,
+CONT0020,CLI043,INST043,2026-07-17,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0020,
+CONT0021,CLI023,INST023,2026-07-18,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0021,
+CONT0022,CLI031,INST031,2026-09-05,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0022,
+CONT0023,CLI036,INST036,2026-09-05,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0023,
+CONT0024,CLI018,INST018,2026-09-08,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0024,
+CONT0025,CLI017,INST017,2026-09-23,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0025,
+CONT0026,CLI012,INST012,2026-10-05,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0026,
+CONT0027,CLI022,INST022,2026-10-09,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0027,
+CONT0028,CLI041,INST041,2026-10-10,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0028,
+CONT0029,CLI015,INST015,2026-10-13,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0029,
+CONT0030,CLI024,INST024,2026-10-25,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0030,
+CONT0031,CLI049,INST049,2026-11-03,WhatsApp,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0031,
+CONT0032,CLI014,INST014,2026-11-09,Teléfono,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0032,
+CONT0033,CLI025,INST025,2026-11-20,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0033,
+CONT0034,CLI050,INST050,2026-11-24,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0034,
+CONT0035,CLI042,INST042,2026-11-27,Correo,Coordinación de mantenimiento,Aceptada,Cliente confirma disponibilidad. Intervención realizada.,MANT0035,
+CONT0036,CLI003,INST003,2026-12-01,Teléfono,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0090
+CONT0037,CLI004,INST004,2026-12-01,WhatsApp,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0091
+CONT0038,CLI005,INST005,2026-12-01,Correo,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0092
+CONT0039,CLI006,INST006,2026-12-01,WhatsApp,Mantención vencida,Rechazada,Cliente no desea realizar una visita.,,ALT0093
+CONT0040,CLI008,INST008,2026-12-01,WhatsApp,Mantención vencida,Postergada,Cliente solicita atención más adelante.,,ALT0095
+CONT0041,CLI009,INST009,2026-12-01,WhatsApp,Mantención vencida,Postergada,Cliente solicita atención más adelante.,,ALT0096
+CONT0042,CLI010,INST010,2026-12-01,Teléfono,Mantención vencida,Sin respuesta,Contacto realizado sin respuesta.,,ALT0097
+CONT0043,CLI012,INST012,2026-12-01,Correo,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0099
+CONT0044,CLI013,INST013,2026-12-01,Teléfono,Mantención vencida,Sin respuesta,Contacto realizado sin respuesta.,,ALT0100
+CONT0045,CLI015,INST015,2026-12-01,WhatsApp,Interrupción de generación,Rechazada,Cliente no desea realizar una visita.,,ALT0089
+CONT0046,CLI018,INST018,2026-12-01,WhatsApp,Mantención vencida,Sin respuesta,Contacto realizado sin respuesta.,,ALT0101
+CONT0047,CLI019,INST019,2026-12-01,Teléfono,Bajo rendimiento,Postergada,Cliente solicita atención más adelante.,,ALT0088
+CONT0048,CLI027,INST027,2026-12-01,Correo,Mantención vencida,Sin respuesta,Contacto realizado sin respuesta.,,ALT0105
+CONT0049,CLI028,INST028,2026-12-01,Correo,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0106
+CONT0050,CLI029,INST029,2026-12-01,Correo,Mantención vencida,Rechazada,Cliente no desea realizar una visita.,,ALT0107
+CONT0051,CLI030,INST030,2026-12-01,Correo,Mantención vencida,Sin respuesta,Contacto realizado sin respuesta.,,ALT0108
+CONT0052,CLI035,INST035,2026-12-01,WhatsApp,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0111
+CONT0053,CLI038,INST038,2026-12-01,Correo,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0112
+CONT0054,CLI039,INST039,2026-12-01,WhatsApp,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0113
+CONT0055,CLI040,INST040,2026-12-01,Teléfono,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0114
+CONT0056,CLI044,INST044,2026-12-01,Teléfono,Bajo rendimiento,Rechazada,Cliente no desea realizar una visita.,,ALT0086
+CONT0057,CLI044,INST044,2026-12-01,Correo,Mantención vencida,Aceptada,Cliente acepta coordinar una visita.,,ALT0115
+CONT0058,CLI046,INST046,2026-12-01,WhatsApp,Sin comunicación,Sin respuesta,Contacto realizado sin respuesta.,,ALT0087

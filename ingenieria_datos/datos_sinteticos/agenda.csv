@@ -1,0 +1,49 @@
+﻿id_visita,id_cliente,id_instalacion,fecha,hora,duracion_min,motivo,estado,id_mantenimiento,id_alerta,nota
+VIS0001,CLI046,INST046,2025-03-15,09:00,90,Generación intermitente,Realizada,MANT0001,,Se recomienda monitorear posibles recurrencias.
+VIS0002,CLI040,INST040,2025-06-02,09:00,90,Bajo rendimiento energético,Realizada,MANT0002,,Se recomienda revisar periódicamente la suciedad.
+VIS0003,CLI017,INST017,2025-09-30,09:00,90,Mantenimiento periódico,Realizada,MANT0003,,Sistema operativo. Continuar monitoreo.
+VIS0004,CLI031,INST031,2025-10-01,09:00,90,Mantenimiento periódico,Realizada,MANT0004,,Sistema operativo. Continuar monitoreo.
+VIS0005,CLI010,INST010,2025-11-23,09:00,90,Mantenimiento periódico,Realizada,MANT0005,,Sistema operativo. Continuar monitoreo.
+VIS0006,CLI050,INST050,2025-12-06,09:00,90,Mantenimiento periódico,Realizada,MANT0006,,Sistema operativo. Continuar monitoreo.
+VIS0007,CLI042,INST042,2025-12-09,09:00,90,Mantenimiento periódico,Realizada,MANT0007,,Sistema operativo. Continuar monitoreo.
+VIS0008,CLI047,INST047,2025-12-19,09:00,90,Pérdida de comunicación WiFi,Realizada,MANT0008,,Comunicación restablecida.
+VIS0009,CLI029,INST029,2026-01-18,09:00,90,Sobretemperatura del inversor,Realizada,MANT0009,,Funcionamiento normal después de la intervención.
+VIS0010,CLI016,INST016,2026-02-09,09:00,90,Mantenimiento periódico,Realizada,MANT0010,,Sistema operativo. Continuar monitoreo.
+VIS0011,CLI002,INST002,2026-03-22,09:00,90,Mantenimiento periódico,Realizada,MANT0011,,Sistema operativo. Continuar monitoreo.
+VIS0012,CLI045,INST045,2026-03-26,09:00,90,Mantenimiento periódico,Realizada,MANT0012,,Sistema operativo. Continuar monitoreo.
+VIS0013,CLI001,INST001,2026-04-06,09:00,90,Mantenimiento periódico,Realizada,MANT0013,,Sistema operativo. Continuar monitoreo.
+VIS0014,CLI005,INST005,2026-04-23,09:00,90,Sobretemperatura del inversor,Realizada,MANT0014,,Funcionamiento normal después de la intervención.
+VIS0015,CLI048,INST048,2026-05-04,09:00,90,Mantenimiento periódico,Realizada,MANT0015,,Sistema operativo. Continuar monitoreo.
+VIS0016,CLI037,INST037,2026-05-18,09:00,90,Mantenimiento periódico,Realizada,MANT0016,,Sistema operativo. Continuar monitoreo.
+VIS0017,CLI020,INST020,2026-06-07,09:00,90,Mantenimiento periódico,Realizada,MANT0017,,Sistema operativo. Continuar monitoreo.
+VIS0018,CLI034,INST034,2026-06-25,09:00,90,Mantenimiento periódico,Realizada,MANT0018,,Sistema operativo. Continuar monitoreo.
+VIS0019,CLI021,INST021,2026-07-12,09:00,90,Bajo rendimiento energético,Realizada,MANT0019,,Se recomienda revisar periódicamente la suciedad.
+VIS0020,CLI043,INST043,2026-07-17,09:00,90,Mantenimiento periódico,Realizada,MANT0020,,Sistema operativo. Continuar monitoreo.
+VIS0021,CLI023,INST023,2026-07-18,09:00,90,Mantenimiento periódico,Realizada,MANT0021,,Sistema operativo. Continuar monitoreo.
+VIS0022,CLI031,INST031,2026-09-05,09:00,90,Mantenimiento periódico,Realizada,MANT0022,,Sistema operativo. Continuar monitoreo.
+VIS0023,CLI036,INST036,2026-09-05,11:00,90,Mantenimiento periódico,Realizada,MANT0023,,Sistema operativo. Continuar monitoreo.
+VIS0024,CLI018,INST018,2026-09-08,09:00,90,Pérdida de comunicación WiFi,Realizada,MANT0024,,Comunicación restablecida.
+VIS0025,CLI017,INST017,2026-09-23,09:00,90,Mantenimiento periódico,Realizada,MANT0025,,Sistema operativo. Continuar monitoreo.
+VIS0026,CLI012,INST012,2026-10-05,09:00,90,Generación intermitente,Realizada,MANT0026,,Se recomienda monitorear posibles recurrencias.
+VIS0027,CLI022,INST022,2026-10-09,09:00,90,Mantenimiento periódico,Realizada,MANT0027,,Sistema operativo. Continuar monitoreo.
+VIS0028,CLI041,INST041,2026-10-10,09:00,90,Mantenimiento periódico,Realizada,MANT0028,,Sistema operativo. Continuar monitoreo.
+VIS0029,CLI015,INST015,2026-10-13,09:00,90,Mantenimiento periódico,Realizada,MANT0029,,Sistema operativo. Continuar monitoreo.
+VIS0030,CLI024,INST024,2026-10-25,09:00,90,Mantenimiento periódico,Realizada,MANT0030,,Sistema operativo. Continuar monitoreo.
+VIS0031,CLI049,INST049,2026-11-03,09:00,90,Mantenimiento periódico,Realizada,MANT0031,,Sistema operativo. Continuar monitoreo.
+VIS0032,CLI014,INST014,2026-11-09,09:00,90,Mantenimiento periódico,Realizada,MANT0032,,Sistema operativo. Continuar monitoreo.
+VIS0033,CLI025,INST025,2026-11-20,09:00,90,Mantenimiento periódico,Realizada,MANT0033,,Sistema operativo. Continuar monitoreo.
+VIS0034,CLI050,INST050,2026-11-24,09:00,90,Mantenimiento periódico,Realizada,MANT0034,,Sistema operativo. Continuar monitoreo.
+VIS0035,CLI042,INST042,2026-11-27,09:00,90,Mantenimiento periódico,Realizada,MANT0035,,Sistema operativo. Continuar monitoreo.
+VIS0036,CLI003,INST003,2026-12-02,09:00,90,Mantención vencida,Confirmada,,ALT0090,Cliente acepta coordinar una visita.
+VIS0037,CLI004,INST004,2026-12-02,11:00,90,Mantención vencida,Confirmada,,ALT0091,Cliente acepta coordinar una visita.
+VIS0038,CLI005,INST005,2026-12-02,14:00,90,Mantención vencida,Confirmada,,ALT0092,Cliente acepta coordinar una visita.
+VIS0039,CLI012,INST012,2026-12-02,16:00,90,Mantención vencida,Confirmada,,ALT0099,Cliente acepta coordinar una visita.
+VIS0040,CLI028,INST028,2026-12-03,09:00,90,Mantención vencida,Confirmada,,ALT0106,Cliente acepta coordinar una visita.
+VIS0041,CLI035,INST035,2026-12-03,11:00,90,Mantención vencida,Confirmada,,ALT0111,Cliente acepta coordinar una visita.
+VIS0042,CLI038,INST038,2026-12-03,14:00,90,Mantención vencida,Confirmada,,ALT0112,Cliente acepta coordinar una visita.
+VIS0043,CLI039,INST039,2026-12-03,16:00,90,Mantención vencida,Confirmada,,ALT0113,Cliente acepta coordinar una visita.
+VIS0044,CLI040,INST040,2026-12-04,09:00,90,Mantención vencida,Confirmada,,ALT0114,Cliente acepta coordinar una visita.
+VIS0045,CLI044,INST044,2026-12-04,11:00,90,Mantención vencida,Confirmada,,ALT0115,Cliente acepta coordinar una visita.
+VIS0046,CLI008,INST008,2026-12-04,14:00,90,Mantención vencida,Cancelada,,ALT0095,Cliente solicita atención más adelante.
+VIS0047,CLI009,INST009,2026-12-04,16:00,90,Mantención vencida,Cancelada,,ALT0096,Cliente solicita atención más adelante.
+VIS0048,CLI019,INST019,2026-12-07,09:00,90,Bajo rendimiento,Cancelada,,ALT0088,Cliente solicita atención más adelante.

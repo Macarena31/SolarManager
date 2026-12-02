@@ -1,0 +1,285 @@
+
+---
+title: "Solar Manager - Historial de mantenimiento"
+jupyter: python3
+format: html
+---
+
+## 1. Preparación de los datos
+
+```{python}
+import pandas as pd
+import numpy as np
+from pathlib import Path
+
+SEMILLA = 42
+FECHA_REFERENCIA = pd.Timestamp("2026-12-01")
+
+rng = np.random.default_rng(SEMILLA)
+
+BASE = Path.cwd()
+
+if (BASE / "ingenieria_datos").is_dir():
+    BASE = BASE / "ingenieria_datos"
+
+CARPETA = BASE / "datos_sinteticos"
+
+instalaciones = pd.read_csv(
+    CARPETA / "instalaciones.csv", parse_dates=["fecha_instalacion"]
+)
+
+clientes = pd.read_csv(CARPETA / "clientes.csv")
+
+base = clientes.merge(
+    instalaciones[["id_instalacion", "fecha_instalacion", "antiguedad_meses"]],
+    on="id_instalacion",
+    validate="one_to_one",
+)
+
+print("Clientes:", len(base))
+```
+
+## 2. Perfiles de mantenimiento
+
+Se asignan perfiles de comportamiento sintéticos
+para representar diferentes niveles de cumplimiento
+del mantenimiento preventivo anual.
+
+```{python}
+perfiles = (
+    ["Responsable"] * 15
+    + ["Irregular"] * 15
+    + ["Reactivo"] * 10
+    + ["Sin mantenimiento"] * 10
+)
+
+rng.shuffle(perfiles)
+
+base["perfil_mantenimiento"] = perfiles
+
+base["perfil_mantenimiento"].value_counts()
+```
+
+
+## 3. Generación del historial de mantenimiento
+
+Se simulan intervenciones técnicas según el perfil
+de cada cliente, respetando la fecha de instalación
+y la fecha de referencia del proyecto.
+
+```{python}
+registros = []
+
+correctivos = [
+    (
+        "Pérdida de comunicación WiFi",
+        "Desconexión del módulo de monitoreo",
+        "Reconfiguración de la conexión WiFi",
+        "Comunicación restablecida.",
+        False,
+    ),
+    (
+        "Bajo rendimiento energético",
+        "Acumulación de suciedad en módulos",
+        "Limpieza de paneles fotovoltaicos",
+        "Se recomienda revisar periódicamente la suciedad.",
+        True,
+    ),
+    (
+        "Sobretemperatura del inversor",
+        "Ventilación obstruida",
+        "Limpieza y revisión de ventilación",
+        "Funcionamiento normal después de la intervención.",
+        False,
+    ),
+    (
+        "Generación intermitente",
+        "Conexión eléctrica deficiente",
+        "Revisión y corrección de conexiones",
+        "Se recomienda monitorear posibles recurrencias.",
+        False,
+    ),
+]
+
+
+def registrar(fila, fecha, tipo, motivo, diagnostico, trabajos, nota, limpieza):
+
+    registros.append(
+        {
+            "id_cliente": fila.id_cliente,
+            "id_instalacion": fila.id_instalacion,
+            "fecha": fecha,
+            "tipo_mantenimiento": tipo,
+            "motivo": motivo,
+            "diagnostico": diagnostico,
+            "trabajos_realizados": trabajos,
+            "nota_tecnica": nota,
+            "limpieza_paneles": limpieza,
+            "estado": "Realizado",
+        }
+    )
+
+
+for fila in base.itertuples(index=False):
+    perfil = fila.perfil_mantenimiento
+    fecha = fila.fecha_instalacion
+
+    if perfil in ["Responsable", "Irregular"]:
+        while True:
+            if perfil == "Responsable":
+                fecha += pd.DateOffset(months=12)
+                fecha -= pd.Timedelta(days=int(rng.integers(0, 31)))
+            else:
+                fecha += pd.DateOffset(months=int(rng.integers(15, 25)))
+
+            if fecha >= FECHA_REFERENCIA:
+                break
+
+            registrar(
+                fila,
+                fecha,
+                "Preventivo",
+                "Mantenimiento periódico",
+                "Inspección preventiva del sistema",
+                "Limpieza de módulos, inspección de conexiones y revisión del inversor",
+                "Sistema operativo. Continuar monitoreo.",
+                True,
+            )
+
+    elif perfil == "Reactivo":
+        if rng.random() < 0.7:
+            dias = (FECHA_REFERENCIA - fila.fecha_instalacion).days
+
+            fecha = fila.fecha_instalacion + pd.Timedelta(
+                days=int(rng.integers(90, dias))
+            )
+
+            evento = correctivos[rng.integers(len(correctivos))]
+
+            registrar(fila, fecha, "Correctivo", *evento)
+
+mantenimientos = pd.DataFrame(registros)
+
+mantenimientos = mantenimientos.sort_values(["fecha", "id_cliente"]).reset_index(
+    drop=True
+)
+
+mantenimientos.insert(
+    0, "id_mantenimiento", [f"MANT{i:04d}" for i in range(1, len(mantenimientos) + 1)]
+)
+
+mantenimientos.head(10)
+```
+
+Las frecuencias, diagnósticos y notas corresponden
+a escenarios sintéticos. Las intervenciones serán
+utilizadas posteriormente para modelar cambios
+en el rendimiento energético.
+
+
+### 3.1. Resumen de intervenciones
+
+```{python}
+print("Total de mantenimientos:", len(mantenimientos))
+
+print("Clientes con mantenimiento:", mantenimientos["id_cliente"].nunique())
+
+print("Clientes sin mantenimiento:", len(base) - mantenimientos["id_cliente"].nunique())
+
+display(mantenimientos["tipo_mantenimiento"].value_counts())
+```
+
+
+## 4. Estado actual de mantenimiento
+
+```{python}
+estado_mantenimiento = base[
+    ["id_cliente", "id_instalacion", "fecha_instalacion", "perfil_mantenimiento"]
+].copy()
+
+ultima = mantenimientos.groupby("id_cliente")["fecha"].max()
+
+preventiva = (
+    mantenimientos[mantenimientos["tipo_mantenimiento"] == "Preventivo"]
+    .groupby("id_cliente")["fecha"]
+    .max()
+)
+
+limpieza = (
+    mantenimientos[mantenimientos["limpieza_paneles"]]
+    .groupby("id_cliente")["fecha"]
+    .max()
+)
+
+estado_mantenimiento["ultima_mantencion"] = estado_mantenimiento["id_cliente"].map(
+    ultima
+)
+
+estado_mantenimiento["ultima_preventiva"] = estado_mantenimiento["id_cliente"].map(
+    preventiva
+)
+
+estado_mantenimiento["ultima_limpieza"] = estado_mantenimiento["id_cliente"].map(
+    limpieza
+)
+
+fecha_base = estado_mantenimiento["ultima_preventiva"].fillna(
+    estado_mantenimiento["fecha_instalacion"]
+)
+
+estado_mantenimiento["proxima_preventiva"] = fecha_base + pd.DateOffset(months=12)
+
+estado_mantenimiento["dias_para_mantencion"] = (
+    estado_mantenimiento["proxima_preventiva"] - FECHA_REFERENCIA
+).dt.days
+
+dias = estado_mantenimiento["dias_para_mantencion"]
+
+estado_mantenimiento["estado_preventivo"] = np.select(
+    [dias < 0, dias <= 30], ["Vencido", "Próximo a vencer"], default="Al día"
+)
+
+estado_mantenimiento["fecha_referencia"] = FECHA_REFERENCIA
+
+display(estado_mantenimiento["estado_preventivo"].value_counts())
+
+estado_mantenimiento.head(10)
+```
+
+Se considera próximo a vencer un mantenimiento
+cuyo vencimiento ocurre dentro de los siguientes
+30 días. Este umbral es configurable.
+
+
+## 5. Validación y exportación
+
+```{python}
+control = mantenimientos.merge(
+    base[["id_cliente", "id_instalacion", "fecha_instalacion"]],
+    on=["id_cliente", "id_instalacion"],
+    validate="many_to_one",
+)
+
+assert len(control) == len(mantenimientos)
+
+assert mantenimientos["id_mantenimiento"].is_unique
+
+assert (control["fecha"] >= control["fecha_instalacion"]).all()
+
+assert (control["fecha"] < FECHA_REFERENCIA).all()
+
+assert len(estado_mantenimiento) == len(clientes)
+
+assert estado_mantenimiento["id_cliente"].is_unique
+
+mantenimientos.to_csv(CARPETA / "mantenimientos.csv", index=False, encoding="utf-8-sig")
+
+estado_mantenimiento.to_csv(
+    CARPETA / "estado_mantenimiento.csv", index=False, encoding="utf-8-sig"
+)
+
+print("Validaciones correctas")
+print("Mantenimientos:", mantenimientos.shape)
+print("Estado de mantenimiento:", estado_mantenimiento.shape)
+print("Archivos exportados correctamente")
+```

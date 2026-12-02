@@ -1,0 +1,15 @@
+﻿id_incidente,id_instalacion,fecha_inicio,fecha_resolucion,tipo_incidente,diagnostico,estado,id_mantenimiento,factor_generacion,nota
+INC0001,INST046,2025-03-01,2025-03-15,Generación intermitente,Conexión eléctrica deficiente,Resuelto,MANT0001,0.5,Se recomienda monitorear posibles recurrencias.
+INC0002,INST040,2025-05-23,2025-06-02,Bajo rendimiento energético,Acumulación de suciedad en módulos,Resuelto,MANT0002,1.0,Se recomienda revisar periódicamente la suciedad.
+INC0003,INST047,2025-12-13,2025-12-19,Pérdida de comunicación WiFi,Desconexión del módulo de monitoreo,Resuelto,MANT0008,1.0,Comunicación restablecida.
+INC0004,INST029,2026-01-09,2026-01-18,Sobretemperatura del inversor,Ventilación obstruida,Resuelto,MANT0009,0.65,Funcionamiento normal después de la intervención.
+INC0005,INST005,2026-04-15,2026-04-23,Sobretemperatura del inversor,Ventilación obstruida,Resuelto,MANT0014,0.65,Funcionamiento normal después de la intervención.
+INC0006,INST021,2026-07-03,2026-07-12,Bajo rendimiento energético,Acumulación de suciedad en módulos,Resuelto,MANT0019,1.0,Se recomienda revisar periódicamente la suciedad.
+INC0007,INST018,2026-08-27,2026-09-08,Pérdida de comunicación WiFi,Desconexión del módulo de monitoreo,Resuelto,MANT0024,1.0,Comunicación restablecida.
+INC0008,INST012,2026-10-02,2026-10-05,Generación intermitente,Conexión eléctrica deficiente,Resuelto,MANT0026,0.5,Se recomienda monitorear posibles recurrencias.
+INC0009,INST011,2026-11-17,,Pérdida de comunicación WiFi,Pendiente de inspección técnica,Abierto,,1.0,Se requiere evaluación del técnico.
+INC0010,INST044,2026-11-18,,Generación intermitente,Pendiente de inspección técnica,Abierto,,0.5,Se requiere evaluación del técnico.
+INC0011,INST046,2026-11-22,,Pérdida de comunicación WiFi,Pendiente de inspección técnica,Abierto,,1.0,Se requiere evaluación del técnico.
+INC0012,INST019,2026-11-23,,Sobretemperatura del inversor,Pendiente de inspección técnica,Abierto,,0.65,Se requiere evaluación del técnico.
+INC0013,INST015,2026-11-26,,Interrupción total de generación,Pendiente de inspección técnica,Abierto,,0.0,Se requiere evaluación del técnico.
+INC0014,INST024,2026-11-29,,Generación intermitente,Pendiente de inspección técnica,Abierto,,0.5,Se requiere evaluación del técnico.

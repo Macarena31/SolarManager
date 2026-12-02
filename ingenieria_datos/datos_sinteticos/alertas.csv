@@ -1,0 +1,118 @@
+﻿id_alerta,id_instalacion,fecha_inicio,fecha_deteccion,fecha_cierre,tipo_alerta,origen,prioridad,estado,descripcion,id_cliente
+ALT0001,INST040,2025-12-09,2025-12-11,2025-12-12,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI040
+ALT0002,INST013,2025-12-10,2025-12-12,2025-12-13,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI013
+ALT0003,INST029,2025-12-10,2025-12-12,2025-12-13,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI029
+ALT0004,INST001,2025-12-12,2025-12-14,2025-12-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 5 días consecutivos.,CLI001
+ALT0005,INST009,2025-12-12,2025-12-14,2025-12-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 5 días consecutivos.,CLI009
+ALT0006,INST015,2025-12-12,2025-12-14,2025-12-18,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 6 días consecutivos.,CLI015
+ALT0007,INST047,2025-12-13,2025-12-14,2025-12-19,Sin comunicación,Monitoreo energético,Alta,No vigente,Sin comunicación: 6 días consecutivos.,CLI047
+ALT0008,INST035,2025-12-13,2025-12-15,2025-12-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI035
+ALT0009,INST038,2025-12-13,2025-12-15,2025-12-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI038
+ALT0010,INST040,2025-12-13,2025-12-15,2025-12-19,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 6 días consecutivos.,CLI040
+ALT0011,INST029,2025-12-14,2025-12-16,2025-12-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI029
+ALT0012,INST021,2025-12-17,2025-12-19,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 94 días consecutivos.,CLI021
+ALT0013,INST009,2025-12-18,2025-12-20,2025-12-22,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI009
+ALT0014,INST016,2025-12-18,2025-12-20,2026-02-09,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 53 días consecutivos.,CLI016
+ALT0015,INST029,2025-12-18,2025-12-20,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 124 días consecutivos.,CLI029
+ALT0016,INST035,2025-12-18,2025-12-20,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 93 días consecutivos.,CLI035
+ALT0017,INST002,2025-12-19,2025-12-21,2026-03-22,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 93 días consecutivos.,CLI002
+ALT0018,INST007,2025-12-19,2025-12-21,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 123 días consecutivos.,CLI007
+ALT0019,INST013,2025-12-19,2025-12-21,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 92 días consecutivos.,CLI013
+ALT0020,INST015,2025-12-19,2025-12-21,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 123 días consecutivos.,CLI015
+ALT0021,INST038,2025-12-20,2025-12-22,2025-12-24,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI038
+ALT0022,INST040,2025-12-20,2025-12-22,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 91 días consecutivos.,CLI040
+ALT0023,INST019,2025-12-21,2025-12-23,2025-12-24,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI019
+ALT0024,INST024,2025-12-21,2025-12-23,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 121 días consecutivos.,CLI024
+ALT0025,INST037,2025-12-21,2025-12-23,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 121 días consecutivos.,CLI037
+ALT0026,INST001,2025-12-22,2025-12-24,2026-04-06,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 105 días consecutivos.,CLI001
+ALT0027,INST018,2025-12-22,2025-12-24,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 120 días consecutivos.,CLI018
+ALT0028,INST009,2025-12-23,2025-12-25,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 88 días consecutivos.,CLI009
+ALT0029,INST019,2025-12-25,2025-12-27,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 86 días consecutivos.,CLI019
+ALT0030,INST038,2025-12-25,2025-12-27,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 117 días consecutivos.,CLI038
+ALT0031,INST039,2025-12-29,2025-12-31,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 82 días consecutivos.,CLI039
+ALT0032,INST031,2026-01-19,2026-01-21,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 92 días consecutivos.,CLI031
+ALT0033,INST043,2026-02-02,2026-02-04,2026-02-06,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI043
+ALT0034,INST041,2026-02-03,2026-02-05,2026-02-06,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI041
+ALT0035,INST047,2026-02-05,2026-02-07,2026-02-08,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI047
+ALT0036,INST008,2026-02-07,2026-02-09,2026-02-10,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI008
+ALT0037,INST030,2026-02-07,2026-02-09,2026-05-07,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 89 días consecutivos.,CLI030
+ALT0038,INST033,2026-02-07,2026-02-09,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 42 días consecutivos.,CLI033
+ALT0039,INST046,2026-02-07,2026-02-09,2026-02-11,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI046
+ALT0040,INST003,2026-02-08,2026-02-10,2026-02-12,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI003
+ALT0041,INST025,2026-02-08,2026-02-10,2026-02-11,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI025
+ALT0042,INST004,2026-02-09,2026-02-11,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 40 días consecutivos.,CLI004
+ALT0043,INST006,2026-02-09,2026-02-11,2026-02-12,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI006
+ALT0044,INST020,2026-02-09,2026-02-11,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 40 días consecutivos.,CLI020
+ALT0045,INST023,2026-02-09,2026-02-11,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 40 días consecutivos.,CLI023
+ALT0046,INST047,2026-02-09,2026-02-11,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 40 días consecutivos.,CLI047
+ALT0047,INST045,2026-02-10,2026-02-12,2026-03-26,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 44 días consecutivos.,CLI045
+ALT0048,INST048,2026-02-10,2026-02-12,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 39 días consecutivos.,CLI048
+ALT0049,INST014,2026-02-11,2026-02-13,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 38 días consecutivos.,CLI014
+ALT0050,INST044,2026-02-11,2026-02-13,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 38 días consecutivos.,CLI044
+ALT0051,INST025,2026-02-12,2026-02-14,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 37 días consecutivos.,CLI025
+ALT0052,INST032,2026-02-12,2026-02-14,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 37 días consecutivos.,CLI032
+ALT0053,INST046,2026-02-12,2026-02-14,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 37 días consecutivos.,CLI046
+ALT0054,INST005,2026-02-13,2026-02-15,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 36 días consecutivos.,CLI005
+ALT0055,INST006,2026-02-13,2026-02-15,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 36 días consecutivos.,CLI006
+ALT0056,INST027,2026-02-13,2026-02-15,2026-02-17,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI027
+ALT0057,INST028,2026-02-13,2026-02-15,2026-02-16,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI028
+ALT0058,INST026,2026-02-14,2026-02-16,2026-02-19,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 5 días consecutivos.,CLI026
+ALT0059,INST034,2026-02-14,2026-02-16,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 35 días consecutivos.,CLI034
+ALT0060,INST003,2026-02-15,2026-02-17,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 34 días consecutivos.,CLI003
+ALT0061,INST041,2026-02-15,2026-02-17,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 65 días consecutivos.,CLI041
+ALT0062,INST017,2026-02-16,2026-02-18,2026-02-19,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI017
+ALT0063,INST043,2026-02-16,2026-02-18,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 33 días consecutivos.,CLI043
+ALT0064,INST027,2026-02-18,2026-02-20,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 31 días consecutivos.,CLI027
+ALT0065,INST036,2026-02-19,2026-02-21,2026-02-23,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI036
+ALT0066,INST008,2026-02-20,2026-02-22,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 29 días consecutivos.,CLI008
+ALT0067,INST017,2026-02-20,2026-02-22,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 29 días consecutivos.,CLI017
+ALT0068,INST022,2026-02-21,2026-02-23,2026-02-25,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 4 días consecutivos.,CLI022
+ALT0069,INST049,2026-02-23,2026-02-25,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 57 días consecutivos.,CLI049
+ALT0070,INST036,2026-02-24,2026-02-26,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 25 días consecutivos.,CLI036
+ALT0071,INST010,2026-02-25,2026-02-27,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 24 días consecutivos.,CLI010
+ALT0072,INST042,2026-02-25,2026-02-27,2026-03-10,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 13 días consecutivos.,CLI042
+ALT0073,INST012,2026-02-26,2026-02-28,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 54 días consecutivos.,CLI012
+ALT0074,INST050,2026-02-26,2026-02-28,2026-03-04,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 6 días consecutivos.,CLI050
+ALT0075,INST026,2026-02-28,2026-03-02,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 52 días consecutivos.,CLI026
+ALT0076,INST028,2026-02-28,2026-03-02,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 21 días consecutivos.,CLI028
+ALT0077,INST011,2026-03-02,2026-03-04,2026-03-05,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI011
+ALT0078,INST022,2026-03-02,2026-03-04,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 19 días consecutivos.,CLI022
+ALT0079,INST011,2026-03-06,2026-03-08,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 15 días consecutivos.,CLI011
+ALT0080,INST050,2026-03-07,2026-03-09,2026-03-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 14 días consecutivos.,CLI050
+ALT0081,INST042,2026-03-13,2026-03-15,2026-04-21,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 39 días consecutivos.,CLI042
+ALT0082,INST005,2026-04-15,2026-04-17,2026-04-23,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 8 días consecutivos.,CLI005
+ALT0083,INST018,2026-08-27,2026-08-28,2026-09-08,Sin comunicación,Monitoreo energético,Alta,No vigente,Sin comunicación: 12 días consecutivos.,CLI018
+ALT0084,INST012,2026-10-02,2026-10-04,2026-10-05,Bajo rendimiento,Monitoreo energético,Media,No vigente,Bajo rendimiento: 3 días consecutivos.,CLI012
+ALT0085,INST011,2026-11-17,2026-11-18,,Sin comunicación,Monitoreo energético,Alta,Activa,Sin comunicación: 14 días consecutivos.,CLI011
+ALT0086,INST044,2026-11-18,2026-11-20,,Bajo rendimiento,Monitoreo energético,Media,Activa,Bajo rendimiento: 13 días consecutivos.,CLI044
+ALT0087,INST046,2026-11-22,2026-11-23,,Sin comunicación,Monitoreo energético,Alta,Activa,Sin comunicación: 9 días consecutivos.,CLI046
+ALT0088,INST019,2026-11-23,2026-11-25,,Bajo rendimiento,Monitoreo energético,Media,Activa,Bajo rendimiento: 8 días consecutivos.,CLI019
+ALT0089,INST015,2026-11-26,2026-11-26,,Interrupción de generación,Monitoreo energético,Alta,Activa,Interrupción de generación: 5 días consecutivos.,CLI015
+ALT0090,INST003,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 27/07/2026,CLI003
+ALT0091,INST004,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 29/06/2025,CLI004
+ALT0092,INST005,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 11/04/2026,CLI005
+ALT0093,INST006,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 22/03/2026,CLI006
+ALT0094,INST007,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 02/03/2025,CLI007
+ALT0095,INST008,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 17/11/2026,CLI008
+ALT0096,INST009,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 09/01/2026,CLI009
+ALT0097,INST010,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 23/11/2026,CLI010
+ALT0098,INST011,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 26/11/2026,CLI011
+ALT0099,INST012,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 01/10/2026,CLI012
+ALT0100,INST013,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 08/10/2025,CLI013
+ALT0101,INST018,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 19/04/2026,CLI018
+ALT0102,INST019,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 09/08/2026,CLI019
+ALT0103,INST021,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 05/11/2025,CLI021
+ALT0104,INST026,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 19/10/2026,CLI026
+ALT0105,INST027,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 22/11/2026,CLI027
+ALT0106,INST028,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 30/10/2026,CLI028
+ALT0107,INST029,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 14/02/2026,CLI029
+ALT0108,INST030,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 15/05/2026,CLI030
+ALT0109,INST032,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 14/01/2025,CLI032
+ALT0110,INST033,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 17/02/2026,CLI033
+ALT0111,INST035,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 16/11/2025,CLI035
+ALT0112,INST038,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 12/05/2026,CLI038
+ALT0113,INST039,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 20/08/2026,CLI039
+ALT0114,INST040,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 18/05/2025,CLI040
+ALT0115,INST044,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 14/08/2026,CLI044
+ALT0116,INST046,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 07/11/2025,CLI046
+ALT0117,INST047,2026-12-01,2026-12-01,,Mantención vencida,Mantenimiento preventivo,Media,Activa,Fecha preventiva: 29/04/2026,CLI047
