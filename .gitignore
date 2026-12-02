@@ -16,8 +16,7 @@ __pycache__/
 .jupyter_cache/
 *_cache/
 *_files/
-/01_analisis_exploratorio.html
-/02_caracterizacion_tecnica.html
+ingenieria_datos/*.html
 
 # Configuracion local del editor y del sistema
 .positron/
@@ -42,11 +41,15 @@ desktop.ini
 *.sqlite*-wal
 *.sqlite*-shm
 
-# Datos reales: conservar localmente, documentar su origen
-/datos_originales/*
-!/datos_originales/.gitkeep
-/datos_procesados/*
-!/datos_procesados/.gitkeep
+# Datos originales y procesados
+/ingenieria_datos/datos_originales/*
+!/ingenieria_datos/datos_originales/.gitkeep
 
-# Los datos sinteticos, scripts, .qmd, assets y documentacion
-# se incluyen en Git (no se ignoran).
+/ingenieria_datos/datos_procesados/*
+!/ingenieria_datos/datos_procesados/.gitkeep
+
+# Documentacion bibliografica de uso local
+/ingenieria_datos/documentacion/**/*.pdf
+
+# Datos sinteticos, scripts y archivos QMD
+# Se incluyen en Git.

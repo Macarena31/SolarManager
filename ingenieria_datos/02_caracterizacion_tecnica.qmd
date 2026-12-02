@@ -1,0 +1,471 @@
+
+---
+title: "Caracterización técnica de instalaciones fotovoltaicas"
+subtitle: "Solar Manager"
+format: html
+jupyter: python3
+---
+
+
+## 1. Introducción
+
+El presente documento tiene como objetivo establecer
+las características técnicas necesarias para generar
+instalaciones fotovoltaicas residenciales sintéticas.
+
+Se utilizarán fuentes oficiales y especificaciones
+de equipos comerciales para definir parámetros
+realistas y coherentes con el análisis exploratorio
+realizado previamente.
+
+
+
+## 2. Características de una instalación fotovoltaica
+
+### 2.1. Potencia fotovoltaica
+
+Una instalación fotovoltaica está compuesta por
+módulos solares que convierten la radiación solar
+en electricidad y un inversor que transforma la
+corriente continua en corriente alterna.
+
+La potencia nominal total de los módulos se
+calcula mediante:
+
+$$
+P_{DC} = \frac{N \cdot P_{modulo}}{1000}
+$$
+
+Donde:
+
+- $N$: cantidad de módulos fotovoltaicos.
+- $P_{modulo}$: potencia nominal unitaria en Wp.
+- $P_{DC}$: potencia nominal total en kWp.
+
+La potencia de los módulos debe distinguirse de
+la potencia nominal del inversor y de la energía
+producida durante un período determinado.
+
+**Fuente:** Superintendencia de Electricidad y
+Combustibles (2023). Manual de usuario del
+trámite TE4 digital.
+
+
+
+### 2.2. Selección y caracterización de los módulos fotovoltaicos
+
+Para la generación de instalaciones fotovoltaicas
+sintéticas se seleccionan tres modelos comerciales
+de módulos monocristalinos de distintos fabricantes,
+presentes en el mercado chileno.
+
+La selección se fundamenta en los siguientes criterios:
+
+- Presencia comercial en Chile.
+- Disponibilidad de fichas técnicas del fabricante.
+- Disponibilidad de documentación de mantenimiento.
+- Diferencias en potencia nominal y comportamiento térmico.
+
+#### Modelos seleccionados
+
+| Fabricante | Modelo | Potencia nominal (Wp) |
+|---|---|---:|
+| Canadian Solar | CS6W-550MS | 550 |
+| Trina Solar | TSM-500DE18M(II) | 500 |
+| Jinko Solar | JKM585N-72HL4-BDV | 585 |
+
+La presencia comercial de estos modelos en Chile
+se fundamenta en la documentación técnica publicada
+por RUUF, empresa dedicada a instalaciones
+fotovoltaicas residenciales.
+
+#### Especificaciones técnicas
+
+| Característica | Canadian Solar | Trina Solar | Jinko Solar |
+|---|---:|---:|---:|
+| Potencia nominal (Wp) | 550 | 500 | 585 |
+| Eficiencia (%) | 21,5 | 20,9 | 22,65 |
+| Voltaje de operación (V) | 41,7 | 42,8 | 44,02 |
+| Corriente de operación (A) | 13,20 | 11,69 | 13,29 |
+| Voltaje de circuito abierto (V) | 49,6 | 51,7 | 52,70 |
+| Corriente de cortocircuito (A) | 14,00 | 12,28 | 14,01 |
+| Coeficiente térmico de potencia (%/°C) | -0,34 | -0,36 | -0,29 |
+
+Las potencias nominales corresponden a condiciones
+estándar de ensayo (STC), que consideran una
+irradiancia de 1000 W/m², una temperatura de celda
+de 25 °C y un espectro solar AM 1,5.
+
+#### Justificación de la selección
+
+La incorporación de tres modelos permite representar
+la heterogeneidad tecnológica de una cartera de
+clientes residenciales.
+
+Las diferencias en potencia nominal unitaria
+influyen en la cantidad de módulos necesarios
+por instalación, mientras que los coeficientes
+térmicos permiten representar diferencias en el
+comportamiento energético ante variaciones de
+temperatura.
+
+Se considera un único modelo de módulo por
+instalación, como supuesto de simplificación.
+
+No se dispone de información sobre la participación
+de mercado de cada modelo en la Región de Valparaíso.
+Por lo tanto, su distribución en la cartera sintética
+constituirá un supuesto de simulación.
+
+Para el modelo bifacial de Jinko Solar no se
+considerará la ganancia energética posterior,
+como simplificación del montaje sobre techumbre.
+
+#### Fuentes
+
+- [RUUF. Documentación técnica de paneles solares.](https://ruuf.cl/garantias-y-soporte/productos-paneles-ficha-tecnica)
+
+- [Canadian Solar. Ficha técnica HiKu6 CS6W-MS, página 2.](https://soty.ams3.digitaloceanspaces.com/publico/copy67305_hiku6-cs6w-ms-525-550w-pdf_ezuspsckzpdaxqk.pdf)
+
+- [Trina Solar. Ficha técnica Vertex TSM-DE18M(II), página 2.](https://framerusercontent.com/assets/GmVaNFZaqjVtPSWUoIEPmQw6r8.pdf)
+
+- [Jinko Solar. Ficha técnica Tiger Neo JKM585N-72HL4-BDV, página 2.](https://framerusercontent.com/assets/0A7x0aD2W9d2ZScxm7ZwtLJaxI.pdf)
+
+
+### 2.3. Operación y mantenimiento de los módulos fotovoltaicos
+
+El rendimiento de los módulos fotovoltaicos puede
+verse afectado por condiciones ambientales,
+ensuciamiento, sombreado y deterioro de sus
+componentes.
+
+A partir de los manuales de los fabricantes y
+la guía de operación y mantenimiento del Ministerio
+de Energía de Chile, se identifican las siguientes
+actividades.
+
+#### Actividades de mantenimiento
+
+| Actividad | Objetivo |
+|---|---|
+| Limpieza de módulos | Eliminar polvo y otros residuos acumulados. |
+| Inspección visual | Identificar daños físicos y deterioro. |
+| Revisión del cableado | Detectar daños y problemas de conexión. |
+| Revisión de fijaciones | Comprobar la estabilidad de los módulos. |
+| Revisión del entorno | Identificar obstáculos que produzcan sombras. |
+| Evaluación del rendimiento | Detectar disminuciones anormales de producción. |
+
+#### Efecto del ensuciamiento
+
+Urrejola et al. (2016) estudiaron el comportamiento
+de diferentes tecnologías fotovoltaicas durante
+24 meses en Santiago de Chile.
+
+Para los módulos monocristalinos se reportaron
+las siguientes magnitudes de disminución diaria
+del índice de rendimiento (PR) por ensuciamiento.
+
+| Estación | 2014 (%/día) | 2015 (%/día) |
+|---|---:|---:|
+| Verano | 0,20 | 0,13 |
+| Otoño | 0,15 | 0,43 |
+| Invierno | No reportado | 0,31 |
+| Primavera | 0,28 | 0,15 |
+
+Fuente: Urrejola et al. (2016), tabla 2, página 344.
+
+Los autores también observaron recuperaciones del
+rendimiento asociadas a eventos de limpieza y
+precipitaciones.
+
+#### Implicancias para Solar Manager
+
+Se considerarán tres categorías de mantenimiento:
+
+- Preventivo: inspecciones periódicas de la instalación.
+- Limpieza: intervención según las condiciones de
+  ensuciamiento y rendimiento.
+- Correctivo: intervención ante fallas o daños detectados.
+
+Como supuesto inicial de simulación, se establece
+una periodicidad preventiva de seis meses,
+configurable por el técnico.
+
+Los resultados experimentales sobre ensuciamiento
+se utilizarán como referencia para simular pérdidas
+progresivas de rendimiento y recuperaciones
+posteriores a las intervenciones.
+
+Se reconoce que el estudio fue realizado en Santiago
+y no corresponde a los modelos comerciales
+seleccionados ni a las condiciones ambientales
+específicas de la Región de Valparaíso.
+
+#### Fuentes
+
+- [Ministerio de Energía de Chile. Guía de operación y mantenimiento de sistemas fotovoltaicos.](https://energia.gob.cl/documentos/guia-de-operacion-y-mantenimiento-de-sistemas-fotovoltaicos)
+
+- [Urrejola et al. (2016). Effect of soiling and sunlight exposure on the performance ratio of photovoltaic technologies in Santiago, Chile. Energy Conversion and Management, 114, 338-347.](https://doi.org/10.1016/j.enconman.2016.02.016)
+
+
+### 2.4. Selección y caracterización de los inversores
+
+Para las instalaciones fotovoltaicas sintéticas
+se seleccionan inversores monofásicos conectados
+a la red del fabricante Solis.
+
+La selección se fundamenta en la disponibilidad
+de equipos residenciales en el catálogo chileno
+del fabricante, sus especificaciones técnicas
+y sus capacidades de monitoreo energético.
+
+#### Familias seleccionadas
+
+| Familia | Potencias nominales AC (kW) |
+|---|---|
+| S6-GR1P-M | 0,7; 1; 1,5; 2; 2,5; 3; 3,6 |
+| S6-GR1P-S | 2,5; 3; 3,6; 4; 4,6; 5; 6 |
+| S5-GR1P | 7; 8; 9; 10 |
+
+#### Especificaciones técnicas
+
+| Característica | S6 Mini | S6-S | S5 |
+|---|---:|---:|---:|
+| Eficiencia europea (%) | 95,3–96,8 | 96,5–97,1 | 97,1 |
+| Voltaje máximo DC (V) | 550 | 550 | 600 |
+| Número de MPPT | 1 | 2 | 3 |
+| Protección | IP66 | IP66 | IP66 |
+| Frecuencia de red (Hz) | 50/60 | 50/60 | 50/60 |
+| Monitoreo Wi-Fi | Opcional | Opcional | Opcional |
+
+#### Justificación de la selección
+
+La incorporación de distintas capacidades de
+inversores permite representar la variabilidad
+de las potencias identificadas en el análisis
+exploratorio.
+
+La eficiencia del inversor se utilizará como
+referencia para modelar la conversión de corriente
+continua a corriente alterna.
+
+Se supone que las instalaciones sintéticas
+disponen de sistemas de monitoreo remoto,
+permitiendo registrar su producción energética.
+
+La asignación definitiva de los inversores deberá
+considerar la compatibilidad eléctrica con los
+módulos fotovoltaicos seleccionados.
+
+#### Fuentes
+
+- [Solis Chile. Catálogo de inversores residenciales.](https://www.solisinverters.com/cl/residential-grid-tied-inverter.html)
+
+- [Solis. Ficha técnica S6-GR1P(0.7-3.6)K-M, versión 2.0, página 2.](https://www.solisinverters.com/uploads/file/S6-GR1P%280%2C7-3%2C6%29K-CL-Flyer-V2%2C0.pdf)
+
+- [Solis. Ficha técnica S6-GR1P(2.5-6)K-S, versión 2.0, página 2.](https://www.solisinverters.com/uploads/file/S6-GR1P%282.5-6%29K-ND-CL-Flyer-V2%2C0.pdf)
+
+- [Solis. Ficha técnica S5-GR1P(7-10)K, versión 2.0, página 2.](https://www.solisinverters.com/uploads/file/S5-GR1P%287-10%29K-CL-Flyer-V2%2C0.pdf)
+
+
+### 2.5. Operación y mantenimiento de los inversores fotovoltaicos
+
+De acuerdo con el manual del fabricante Solis,
+los inversores de la serie S6 no requieren
+mantenimiento regular específico. Sin embargo,
+la limpieza del disipador térmico contribuye
+a una adecuada disipación del calor.
+
+#### Actividades de mantenimiento
+
+| Actividad | Objetivo |
+|---|---|
+| Inspección visual | Identificar daños externos. |
+| Limpieza del disipador | Favorecer la disipación térmica. |
+| Revisión de ventilación | Prevenir sobretemperaturas. |
+| Inspección eléctrica | Identificar problemas de conexión. |
+| Revisión de alarmas | Diagnosticar incidentes operacionales. |
+| Revisión de comunicación | Comprobar la disponibilidad del monitoreo. |
+
+#### Incidentes operacionales
+
+A partir de la documentación técnica del fabricante
+se seleccionan los siguientes incidentes como
+referencia para la simulación.
+
+| Código | Descripción |
+|---|---|
+| OV-TEM | Sobretemperatura del inversor. |
+| OV-G-V | Sobretensión de red. |
+| UN-G-V | Tensión de red insuficiente. |
+| NO-Grid | Ausencia de red eléctrica. |
+| OV-DC | Sobretensión de entrada DC. |
+
+Adicionalmente, se consideran interrupciones
+en la comunicación con el sistema de monitoreo.
+
+#### Implicancias para Solar Manager
+
+Los incidentes operacionales permitirán generar
+escenarios sintéticos de reducción o interrupción
+de la producción energética.
+
+Las pérdidas de comunicación se representarán
+mediante datos faltantes y no mediante valores
+de producción iguales a cero.
+
+No se dispone de estadísticas sobre la frecuencia
+de ocurrencia de estos incidentes en instalaciones
+residenciales de la región. Por lo tanto, sus
+probabilidades y duraciones constituirán parámetros
+de simulación debidamente documentados.
+
+#### Fuentes
+
+- [Solis (2024). User Manual S6-GR1P-S, versión 1.1, secciones 7 y 8, páginas 40-45.](https://sinsolar.net/wp-content/uploads/2024/10/Solis_Manual_S6-GR1P25-6K-S_FN_EUR_V1120240429.pdf)
+
+- [Solis Latinoamérica (2025). Guía de alarmas en inversores interconectados a la red.](https://solislatam.freshdesk.com/en/support/solutions/articles/151000216429-gu%C3%ADa-de-alarmas-en-inversores-interconectados-a-la-red)
+
+- [Solis Latinoamérica (2025). Guía de resolución de problemas del datalogger.](https://solislatam.freshdesk.com/en/support/solutions/articles/151000217590-gu%C3%ADa-de-resoluci%C3%B3n-de-problemas-del-solis-datalogger)
+
+
+### 2.6. Configuración de las instalaciones sintéticas
+
+De acuerdo con la Instrucción Técnica RGR
+N.º 02/2024 de la SEC, la potencia de una
+instalación fotovoltaica conectada a la red
+se determina como la menor entre la potencia
+nominal de los módulos y la potencia nominal
+de los inversores a 30 °C.
+
+$$
+P_{instalacion} = \min(P_{DC}, P_{AC})
+$$
+
+#### Potencia de referencia
+
+Se utilizará la distribución empírica obtenida
+en el análisis exploratorio, correspondiente
+a 2246 registros de instalaciones residenciales
+ubicadas en las nueve comunas seleccionadas.
+
+| Estadístico | Potencia (kW) |
+|---|---:|
+| Mínimo | 0,46 |
+| Primer cuartil | 2,67 |
+| Mediana | 4,16 |
+| Media | 4,29 |
+| Tercer cuartil | 5,50 |
+| Máximo | 10,53 |
+
+La potencia registrada en la base original se
+utilizará como referencia para generar
+configuraciones fotovoltaicas sintéticas.
+
+#### Procedimiento de generación
+
+1. Seleccionar conjuntamente una comuna y una
+   potencia desde la distribución empírica.
+
+2. Seleccionar un modelo de módulo fotovoltaico.
+
+3. Evaluar diferentes cantidades enteras de módulos.
+
+4. Evaluar los modelos de inversores disponibles.
+
+5. Seleccionar una configuración eléctricamente
+   compatible cuya potencia se aproxime a la
+   potencia de referencia.
+
+6. Registrar la diferencia entre la potencia
+   de referencia y la potencia sintética.
+
+#### Supuestos y limitaciones
+
+- Instalaciones residenciales conectadas a la red.
+- Un único modelo de módulo por instalación.
+- Un inversor por instalación.
+- Ausencia de sistemas de almacenamiento.
+- Disponibilidad de monitoreo remoto.
+- Selección simulada de marcas y modelos.
+
+No se ha confirmado mediante un diccionario de
+datos que la variable potencia_kw de la base
+original corresponda exactamente a la definición
+normativa presentada.
+
+Por lo tanto, su utilización como potencia objetivo
+constituye un supuesto metodológico.
+
+Las configuraciones corresponden a simulaciones
+académicas y no a diseños eléctricos certificados.
+
+#### Fuente
+
+- [SEC. Instrucción Técnica RGR N.º 02/2024, página 11.](https://www.sec.cl/sitio-web/wp-content/uploads/2025/07/RGR_N_02-2024_V11_destacada_REX_33038-1.pdf)
+
+
+
+### 2.7. Orientación e inclinación de los módulos fotovoltaicos
+
+La orientación e inclinación de los módulos
+fotovoltaicos influyen en la radiación solar
+recibida y, por consiguiente, en la producción
+energética de la instalación.
+
+Como referencia técnica se utiliza el itemizado
+del Ministerio de Vivienda y Urbanismo para
+proyectos fotovoltaicos residenciales y la guía
+de evaluación de sistemas fotovoltaicos del
+Ministerio de Energía.
+
+Para la generación de instalaciones sintéticas
+se consideran las siguientes configuraciones.
+
+| Variable | Valores posibles |
+|---|---|
+| Orientación | Noroeste, norte, noreste |
+| Azimut (°) | 315, 0, 45 |
+| Inclinación (°) | 20, 30, 40 |
+| Estructura | Fija sobre techumbre |
+
+El azimut se mide desde el norte geográfico
+en sentido horario.
+
+#### Pérdidas asociadas a la configuración
+
+La tabla 7 de la guía del Ministerio de Energía
+presenta estimaciones de pérdidas de generación
+respecto de una configuración de referencia
+orientada al norte con una inclinación de 30°.
+
+| Inclinación | Noroeste (%) | Norte (%) | Noreste (%) |
+|---|---:|---:|---:|
+| 20° | 3,3 | 0,7 | 4,5 |
+| 30° | 3,3 | 0,0 | 5,0 |
+| 40° | 5,2 | 1,7 | 7,3 |
+
+Estas estimaciones se presentan como referencia
+para las regiones de Coquimbo, Valparaíso y
+Metropolitana, aunque las simulaciones originales
+fueron realizadas utilizando datos de Santiago.
+
+Los valores seleccionados constituyen escenarios
+de simulación y no representan una distribución
+empírica de las características de las techumbres
+residenciales de la Región de Valparaíso.
+
+Las pérdidas indicadas corresponden a diferencias
+de generación anual y no necesariamente diaria.
+
+Si el modelo energético incorpora directamente
+la orientación e inclinación en el cálculo de
+la radiación incidente, estas pérdidas no se
+aplicarán nuevamente.
+
+#### Fuentes
+
+- [MINVU. Itemizado técnico para proyectos de sistemas solares fotovoltaicos. Versión V.2_2018, apartado D.3, página 6.](https://www.minvu.gob.cl/wp-content/uploads/2025/08/IT_SFV_ON-GRID_V2_ENE-2019_MINVU.pdf)
+
+- [Ministerio de Energía. Guía de evaluación de edificios para la instalación de sistemas fotovoltaicos. Páginas 30-31, tabla 7.](https://www.sec.cl/sitio-web/wp-content/uploads/2019/07/GUIA_EVALUACION_SISTEMA_FV.pdf)
+

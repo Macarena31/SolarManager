@@ -1,0 +1,609 @@
+
+---
+title: "Solar Manager"
+subtitle: "Análisis exploratorio de instalaciones fotovoltaicas en Chile"
+lang: es
+format: html
+jupyter: python3
+---
+
+## 1. Carga de datos originales
+
+```{python}
+import pandas as pd
+
+import pandas as pd
+
+df = pd.read_csv("datos_originales/se_netbilling(in).csv", sep=";", decimal=",")
+
+df.head()
+```
+
+## 2. Dimensiones de la base de datos
+
+```{python}
+df.shape
+```
+
+## 3. Variables disponibles
+
+```{python}
+df.info()
+```
+
+## 4. Nombres de las columnas
+
+```{python}
+df.columns.tolist()
+```
+
+
+## 5. Calidad de los datos
+
+Antes de realizar el análisis estadístico, se examina
+la presencia de valores faltantes en la base de datos original.
+
+```{python}
+faltantes = pd.DataFrame(
+    {"Cantidad": df.isna().sum(), "Porcentaje": df.isna().mean() * 100}
+)
+
+faltantes.round(2)
+```
+
+
+## 6. Selección de la población de estudio
+
+Para Solar Manager se consideran exclusivamente
+instalaciones solares fotovoltaicas de uso habitacional
+ubicadas en la Región de Valparaíso.
+
+```{python}
+residencial = df[
+    (df["region"].str.strip() == "V")
+    & (df["tecnologia"].str.strip().str.upper() == "SOLAR FOTOVOLTAICA")
+    & (df["destino_propiedad"].str.strip().str.upper() == "HABITACIONAL")
+].copy()
+
+residencial.shape
+```
+
+
+## 7. Estadística descriptiva de la potencia
+
+Se estudia la distribución inicial de la potencia
+registrada en las instalaciones seleccionadas.
+
+```{python}
+residencial["potencia_kw"].describe()
+```
+
+
+## 7. Valores faltantes después del filtrado
+
+Se examina la presencia de valores faltantes en los
+registros seleccionados, con el propósito de evaluar
+la calidad de los datos que se utilizarán para
+fundamentar la generación de datos sintéticos.
+
+```{python}
+faltantes_residencial = pd.DataFrame(
+    {
+        "Cantidad": residencial.isna().sum(),
+        "Porcentaje": residencial.isna().mean() * 100,
+    }
+)
+
+faltantes_residencial.round(2)
+```
+
+Se identificaron 44 valores faltantes en la variable capacidad de empalme, equivalentes al 0,94 % de los registros seleccionados. Se decide conservar estas observaciones, ya que la ausencia de esta información no impide analizar la potencia fotovoltaica instalada, variable de interés principal para la generación de datos sintéticos.
+
+
+## 8. Revisión de registros duplicados
+
+Se verifica la existencia de registros completamente
+idénticos con el propósito de identificar posibles
+redundancias en la base de datos.
+
+```{python}
+residencial.duplicated().sum()
+```
+
+Se identificaron 702 registros repetidos, equivalentes
+al 14,96 % de los registros seleccionados.
+
+### 8.1. Exploración de registros duplicados
+
+Se agrupan los registros idénticos para examinar
+sus características y frecuencia de repetición.
+
+```{python}
+grupos_duplicados = (
+    residencial.groupby(list(residencial.columns), dropna=False)
+    .size()
+    .reset_index(name="repeticiones")
+)
+
+grupos_duplicados = grupos_duplicados[grupos_duplicados["repeticiones"] > 1]
+
+grupos_duplicados.sort_values("repeticiones", ascending=False).head(10)
+```
+
+Se observan grupos de registros con características
+idénticas, destacando coincidencias en la potencia,
+fecha de ingreso, comuna e instalador.
+
+### 8.2. Eliminación de registros duplicados
+
+Como criterio de depuración, se decide conservar
+una única observación por cada grupo de registros
+idénticos.
+
+```{python}
+residencial_limpio = residencial.drop_duplicates().copy()
+
+residencial_limpio.shape
+```
+
+Tras la eliminación de 702 registros repetidos,
+se obtiene una base de datos de 3.990 observaciones.
+
+Se reconoce como limitación la ausencia de un
+identificador único por instalación, por lo que
+no es posible descartar que algunos registros
+eliminados correspondan a instalaciones diferentes.
+
+
+## 9. Revisión de valores inválidos y atípicos
+
+### 9.1. Identificación de valores inválidos
+
+Se examinan los registros con potencia menor o igual
+a cero, debido a que estos valores no son compatibles
+con la caracterización de instalaciones fotovoltaicas
+operativas.
+
+```{python}
+potencias_invalidas = residencial_limpio[residencial_limpio["potencia_kw"] <= 0]
+
+potencias_invalidas
+```
+
+
+Se identificaron tres registros con potencia igual a
+cero, equivalentes al 0,075 % de la base depurada.
+Se decide excluir estas observaciones, ya que el
+estudio busca caracterizar instalaciones fotovoltaicas
+con potencia instalada positiva.
+
+```{python}
+residencial_limpio = residencial_limpio[residencial_limpio["potencia_kw"] > 0].copy()
+
+residencial_limpio.shape
+```
+
+
+
+### 9.2. Identificación de valores atípicos
+
+Se utiliza un diagrama de caja para examinar la
+distribución de la potencia instalada e identificar
+observaciones potencialmente atípicas.
+
+#### Visualización de la distribución
+
+```{python}
+import matplotlib.pyplot as plt
+
+plt.figure(figsize=(6, 5))
+plt.boxplot(residencial_limpio["potencia_kw"])
+plt.ylabel("Potencia (kW)")
+plt.title("Distribución de la potencia fotovoltaica")
+plt.grid(axis="y", alpha=0.3)
+plt.xticks([])
+plt.show()
+```
+
+El diagrama de caja evidencia una distribución con
+asimetría positiva, caracterizada por una concentración
+de observaciones en potencias bajas y la presencia
+de valores extremos superiores que alcanzan los 300 kW.
+
+#### Cálculo de los límites de Tukey
+
+Para identificar posibles valores atípicos se utiliza
+el criterio de 1,5 veces el rango intercuartílico (RIC).
+
+$$
+RIC = Q_3-Q_1
+$$
+
+$$
+L_{\text{inferior}} = Q_1-1.5\,RIC
+$$
+
+$$
+L_{\text{superior}} = Q_3+1.5\,RIC
+$$
+
+```{python}
+Q1 = residencial_limpio["potencia_kw"].quantile(0.25)
+Q3 = residencial_limpio["potencia_kw"].quantile(0.75)
+
+RIC = Q3 - Q1
+
+limite_inferior = Q1 - 1.5 * RIC
+limite_superior = Q3 + 1.5 * RIC
+
+print("Primer cuartil:", Q1)
+print("Tercer cuartil:", Q3)
+print("Rango intercuartílico:", RIC)
+print("Límite inferior:", limite_inferior)
+print("Límite superior:", limite_superior)
+```
+
+El 50 % central de las observaciones presenta potencias
+entre 2,75 y 6 kW, con un rango intercuartílico de 3,25 kW.
+
+Se obtiene un límite inferior de -2,125 kW y un límite
+superior de 10,875 kW. Dado que todas las potencias
+son positivas, solo se identifican valores atípicos
+superiores.
+
+#### Cuantificación de valores atípicos
+
+```{python}
+atipicos = residencial_limpio[residencial_limpio["potencia_kw"] > limite_superior]
+
+print("Cantidad:", len(atipicos))
+print("Porcentaje:", round(len(atipicos) / len(residencial_limpio) * 100, 2))
+```
+
+Se identificaron 67 observaciones atípicas,
+equivalentes al 1,68 % de la base depurada.
+
+#### Exploración de valores extremos
+
+```{python}
+atipicos[["comuna", "potencia_kw", "capacidad_empalme"]].sort_values(
+    "potencia_kw", ascending=False
+).head(15)
+```
+
+Entre los valores extremos destacan registros de
+300 kW en Cabildo, 299,93 kW en Zapallar y 160 kW
+en Valparaíso.
+
+Si bien estos registros se encuentran clasificados
+como habitacionales, sus potencias se alejan
+considerablemente del comportamiento habitual
+de las observaciones.
+
+La identificación de valores atípicos no implica
+necesariamente la existencia de errores en los datos.
+Por ello, su tratamiento se determinará en función
+del alcance del proyecto.
+
+
+### 9.3. Delimitación de las instalaciones de estudio
+
+Dado que Solar Manager se orienta a instalaciones
+fotovoltaicas residenciales de pequeña potencia,
+se decide restringir el análisis a las observaciones
+con potencias comprendidas dentro de los límites
+establecidos mediante el criterio de Tukey.
+
+```{python}
+residencial_modelo = residencial_limpio[
+    residencial_limpio["potencia_kw"] <= limite_superior
+].copy()
+
+residencial_modelo.shape
+```
+
+La base resultante contiene 3.920 observaciones,
+equivalentes al 98,32 % de la base depurada.
+
+Esta exclusión responde a una decisión metodológica
+asociada al alcance del proyecto y no implica que
+las observaciones excluidas sean erróneas.
+El límite de 10,875 kW corresponde a un criterio
+estadístico y no a una restricción técnica o normativa.
+
+
+## 10. Análisis estadístico descriptivo
+
+Se realiza un análisis descriptivo de las instalaciones
+fotovoltaicas seleccionadas, con el objetivo de
+caracterizar su potencia y distribución geográfica.
+
+
+### 10.1. Análisis univariado de la potencia
+
+#### Medidas descriptivas
+
+Se calculan medidas de tendencia central, dispersión
+y posición para caracterizar la distribución de la
+potencia fotovoltaica.
+
+```{python}
+residencial_modelo["potencia_kw"].describe().round(2)
+```
+
+La potencia media es de 4,38 kW, con una mediana
+de 4,34 kW y una desviación estándar de 2,29 kW.
+
+El 50 % central de las observaciones presenta
+potencias entre 2,75 y 6 kW. Las potencias
+seleccionadas varían entre 0,46 y 10,72 kW.
+
+#### Coeficiente de asimetría
+
+```{python}
+round(residencial_modelo["potencia_kw"].skew(), 4)
+```
+
+El coeficiente de asimetría es de 0,3895, lo que
+indica una ligera asimetría positiva en la
+distribución de las potencias seleccionadas.
+
+#### Histograma de la potencia
+
+```{python}
+plt.figure(figsize=(9, 5))
+
+plt.hist(
+    residencial_modelo["potencia_kw"], bins=20, color="steelblue", edgecolor="white"
+)
+
+plt.axvline(
+    residencial_modelo["potencia_kw"].mean(), color="red", linestyle="--", label="Media"
+)
+
+plt.axvline(
+    residencial_modelo["potencia_kw"].median(),
+    color="black",
+    linestyle=":",
+    label="Mediana",
+)
+
+plt.xlabel("Potencia (kW)")
+plt.ylabel("Frecuencia absoluta")
+plt.title("Distribución de la potencia fotovoltaica")
+plt.legend()
+plt.grid(axis="y", alpha=0.2)
+plt.show()
+```
+
+El histograma evidencia una distribución irregular, con varios picos de frecuencia y una mayor concentración de observaciones alrededor de los 5 kW. También se observan concentraciones importantes alrededor de los 3 y 8 kW.
+
+La cercanía entre la media y la mediana, junto con el coeficiente de asimetría obtenido, indica una ligera asimetría positiva. Sin embargo, la presencia de múltiples picos sugiere que una distribución normal podría no representar adecuadamente el comportamiento empírico de las potencias seleccionadas.
+
+
+#### Potencias más frecuentes
+
+Se identifican los valores de potencia con mayor
+frecuencia de aparición, con el propósito de
+examinar las concentraciones observadas en el
+histograma.
+
+```{python}
+residencial_modelo["potencia_kw"].value_counts().head(15)
+```
+Las potencias de mayor frecuencia corresponden a 5, 8 y 3 kW, con 472, 364 y 261 observaciones, respectivamente. En conjunto, estos tres valores representan aproximadamente el 28 % de los registros seleccionados.
+
+La concentración en determinados valores de potencia sugiere que el muestreo a partir de la distribución empírica constituye una alternativa adecuada para la generación de datos sintéticos, permitiendo conservar los patrones de frecuencia observados.
+
+
+### 10.2. Distribución geográfica de las instalaciones
+
+Se analiza la frecuencia absoluta y relativa de los
+registros por comuna, con el objetivo de caracterizar
+su distribución geográfica.
+
+```{python}
+frecuencia_comunas = pd.DataFrame(
+    {
+        "Frecuencia absoluta": residencial_modelo["comuna"].value_counts(),
+        "Frecuencia relativa (%)": residencial_modelo["comuna"].value_counts(
+            normalize=True
+        )
+        * 100,
+    }
+)
+
+frecuencia_comunas.round(2).head(15)
+```
+
+#### Visualización de frecuencias por comuna
+
+```{python}
+plt.figure(figsize=(9, 6))
+
+frecuencia_comunas["Frecuencia absoluta"].head(15).sort_values().plot(
+    kind="barh", color="steelblue"
+)
+
+plt.xlabel("Frecuencia absoluta")
+plt.ylabel("Comuna")
+plt.title("15 comunas con mayor cantidad de registros")
+plt.grid(axis="x", alpha=0.2)
+plt.show()
+```
+
+Quilpué presenta la mayor frecuencia de registros,
+con 456 observaciones (11,63 %), seguida de Viña
+del Mar, Valparaíso y Villa Alemana.
+
+En conjunto, estas cuatro comunas concentran
+aproximadamente el 38 % de las observaciones
+seleccionadas.
+
+La distribución geográfica observada se utilizará
+como referencia para la asignación de comunas
+a los clientes sintéticos.
+
+
+### 10.3. Análisis bivariado: comuna y potencia
+
+Se compara la distribución de las potencias
+fotovoltaicas entre las diez comunas con mayor
+frecuencia de registros, con el propósito de
+identificar posibles diferencias en su tendencia
+central, dispersión y distribución.
+
+```{python}
+import seaborn as sns
+
+comunas_principales = frecuencia_comunas.head(10).index
+
+datos_comunas = residencial_modelo[
+    residencial_modelo["comuna"].isin(comunas_principales)
+]
+
+plt.figure(figsize=(10, 6))
+
+sns.boxplot(
+    data=datos_comunas,
+    x="potencia_kw",
+    y="comuna",
+    order=comunas_principales,
+    color="steelblue",
+)
+
+plt.xlabel("Potencia (kW)")
+plt.ylabel("Comuna")
+plt.title("Distribución de la potencia por comuna")
+plt.grid(axis="x", alpha=0.2)
+plt.tight_layout()
+plt.show()
+```
+
+
+### 10.4. Delimitación geográfica de la cartera de clientes
+
+Para la generación de datos sintéticos se considera
+un técnico independiente con base de operaciones
+en Quilpué.
+
+Se delimita su zona de atención considerando la
+proximidad geográfica de las comunas y la factibilidad
+de realizar visitas técnicas durante la jornada laboral.
+
+```{python}
+comunas_cobertura = [
+    "Quilpué",
+    "Viña del Mar",
+    "Valparaíso",
+    "Villa Alemana",
+    "Concón",
+    "Quillota",
+    "Limache",
+    "Casablanca",
+    "Olmué",
+]
+
+residencial_cobertura = residencial_modelo[
+    residencial_modelo["comuna"].isin(comunas_cobertura)
+].copy()
+
+residencial_cobertura.shape
+```
+
+La selección geográfica responde a un supuesto
+operacional del proyecto, y no a problemas de calidad
+de los registros de las comunas excluidas.
+
+
+
+#### Caracterización de la zona de cobertura
+
+**Potencia fotovoltaica**
+
+```{python}
+residencial_cobertura["potencia_kw"].describe().round(2)
+```
+
+En la zona de cobertura seleccionada, la potencia
+media es de 4,29 kW, con una mediana de 4,16 kW
+y una desviación estándar de 2,26 kW. El 50 % central
+de las observaciones presenta potencias entre
+2,67 y 5,50 kW.
+
+**Distribución geográfica**
+
+```{python}
+frecuencia_cobertura = pd.DataFrame(
+    {
+        "Frecuencia absoluta": residencial_cobertura["comuna"].value_counts(),
+        "Frecuencia relativa (%)": residencial_cobertura["comuna"].value_counts(
+            normalize=True
+        )
+        * 100,
+    }
+)
+
+frecuencia_cobertura.round(2)
+```
+
+La delimitación geográfica permite obtener una base
+de referencia de 2.246 registros distribuidos en
+nueve comunas.
+
+Quilpué presenta la mayor frecuencia relativa
+(20,30 %), seguida de Viña del Mar (16,87 %),
+Valparaíso (14,56 %) y Villa Alemana (14,47 %).
+En conjunto, estas cuatro comunas concentran
+aproximadamente el 66,2 % de los registros.
+
+**Interpretación conjunta**
+
+Estos resultados, junto con el análisis bivariado
+realizado anteriormente, constituyen la referencia
+empírica para la generación de instalaciones
+fotovoltaicas sintéticas.
+
+Se propone realizar un muestreo conjunto de las
+variables comuna y potencia, con el propósito de
+preservar los patrones observados en los datos
+de referencia.
+
+
+## 11. Conclusión
+
+El análisis exploratorio permitió caracterizar
+los registros de instalaciones fotovoltaicas
+residenciales de la Región de Valparaíso.
+
+Mediante la evaluación de calidad, depuración y
+delimitación geográfica, se obtuvo una base de
+referencia de 2.246 observaciones distribuidas
+en nueve comunas.
+
+Se propone utilizar un muestreo conjunto de las
+variables comuna y potencia para generar las
+instalaciones sintéticas, considerando las
+distribuciones empíricas observadas.
+
+Los resultados están condicionados por los
+criterios de selección y depuración adoptados,
+por lo que no pretenden representar la totalidad
+de las instalaciones fotovoltaicas de la región.
+
+
+## 12. Exportación de datos procesados
+
+```{python}
+from pathlib import Path
+
+Path("datos_procesados").mkdir(exist_ok=True)
+
+residencial_cobertura.to_csv(
+    "datos_procesados/instalaciones_referencia.csv",
+    index=False,
+    sep=";",
+    decimal=",",
+    encoding="utf-8-sig",
+)
+```
