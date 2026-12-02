@@ -1,0 +1,1449 @@
+
+---
+title: "Generación de instalaciones fotovoltaicas sintéticas"
+subtitle: "Solar Manager"
+format: html
+jupyter: python3
+lang: es
+---
+
+## 1. Introducción
+
+El objetivo de este documento es generar una cartera
+sintética de instalaciones fotovoltaicas residenciales
+para la aplicación Solar Manager.
+
+La generación se fundamenta en la distribución empírica
+de potencias y comunas obtenida en el análisis
+exploratorio y en las especificaciones de los equipos
+comerciales seleccionados en la caracterización técnica.
+
+Se busca obtener instalaciones heterogéneas,
+técnicamente coherentes y reproducibles.
+
+## 2. Preparación de los datos
+
+### 2.1. Importación de librerías y parámetros iniciales
+
+```{python}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from pathlib import Path
+
+SEMILLA = 42
+N_INSTALACIONES = 50
+
+rng = np.random.default_rng(SEMILLA)
+```
+
+Se establece una semilla aleatoria para garantizar
+la reproducibilidad del procedimiento.
+
+Inicialmente se considera una cartera de 50
+instalaciones residenciales.
+
+
+### 2.2. Carga de las instalaciones de referencia
+
+
+```{python}
+BASE = Path.cwd()
+
+if (BASE / "ingenieria_datos").is_dir():
+    BASE = BASE / "ingenieria_datos"
+
+referencia = pd.read_csv(
+    BASE / "datos_procesados" / "instalaciones_referencia.csv",
+    sep=";",
+    decimal=",",
+    encoding="utf-8-sig",
+)
+
+print("Dimensiones:", referencia.shape)
+print("Cantidad de comunas:", referencia["comuna"].nunique())
+
+referencia.head()
+```
+
+
+```{python}
+referencia["potencia_kw"].describe()
+```
+
+
+## 3. Construcción de los catálogos técnicos
+
+### 3.1. Catálogo de módulos fotovoltaicos
+
+Se construye un catálogo de los tres modelos
+comerciales seleccionados previamente.
+
+Las especificaciones técnicas se obtienen de
+las fichas de los fabricantes documentadas en
+el archivo 02_caracterizacion_tecnica.qmd.
+
+```{python}
+catalogo_paneles = pd.DataFrame(
+    {
+        "id_modelo_panel": ["P01", "P02", "P03"],
+        "marca": ["Canadian Solar", "Trina Solar", "Jinko Solar"],
+        "modelo": ["CS6W-550MS", "TSM-500DE18M(II)", "JKM585N-72HL4-BDV"],
+        "tecnologia": [
+            "Monocristalino PERC",
+            "Monocristalino",
+            "Monocristalino tipo N bifacial",
+        ],
+        "potencia_wp": [550, 500, 585],
+        "eficiencia_pct": [21.5, 20.9, 22.65],
+        "vmp_v": [41.7, 42.8, 44.02],
+        "imp_a": [13.20, 11.69, 13.29],
+        "voc_v": [49.6, 51.7, 52.70],
+        "isc_a": [14.00, 12.28, 14.01],
+        "coef_temp_potencia": [-0.0034, -0.0036, -0.0029],
+    }
+)
+
+catalogo_paneles
+```
+
+El coeficiente térmico de potencia se expresa
+en fracción por grado Celsius para facilitar
+su utilización en los cálculos posteriores
+de producción energética.
+
+
+### 3.2. Catálogo de inversores fotovoltaicos
+
+Se construye un catálogo de 18 modelos de inversores
+monofásicos del fabricante Solis, pertenecientes a
+las tres familias seleccionadas en la caracterización
+técnica.
+
+Se incorporan las potencias nominales, eficiencias
+y restricciones eléctricas indicadas en las fichas
+técnicas del fabricante.
+
+```{python}
+columnas = [
+    "modelo",
+    "familia",
+    "potencia_ac_kw",
+    "potencia_dc_max_kw",
+    "voltaje_dc_max_v",
+    "voltaje_arranque_v",
+    "mppt_min_v",
+    "mppt_max_v",
+    "corriente_max_a",
+    "isc_max_a",
+    "n_mppt",
+    "eficiencia_eu_pct",
+]
+
+catalogo_inversores = pd.DataFrame(
+    [
+        # Familia S6 Mini
+        ["S6-GR1P0.7K-M", "S6-M", 0.7, 1.1, 550, 60, 50, 500, 14, 22, 1, 95.3],
+        ["S6-GR1P1K-M", "S6-M", 1, 1.5, 550, 60, 50, 500, 14, 22, 1, 95.3],
+        ["S6-GR1P1.5K-M", "S6-M", 1.5, 2.3, 550, 60, 50, 500, 14, 22, 1, 95.4],
+        ["S6-GR1P2K-M", "S6-M", 2, 3, 550, 90, 80, 500, 14, 22, 1, 96.4],
+        ["S6-GR1P2.5K-M", "S6-M", 2.5, 3.8, 550, 90, 80, 500, 14, 22, 1, 96.7],
+        ["S6-GR1P3K-M", "S6-M", 3, 4.5, 550, 90, 80, 500, 14, 22, 1, 96.7],
+        ["S6-GR1P3.6K-M", "S6-M", 3.6, 5.4, 550, 90, 80, 500, 19, 24, 1, 96.8],
+        # Familia S6-S
+        ["S6-GR1P2.5K-S", "S6-S", 2.5, 3.75, 550, 60, 50, 550, 16, 22, 2, 96.5],
+        ["S6-GR1P3K-S", "S6-S", 3, 4.5, 550, 100, 90, 550, 16, 22, 2, 96.6],
+        ["S6-GR1P3.6K-S", "S6-S", 3.6, 5.4, 550, 100, 90, 550, 16, 22, 2, 96.6],
+        ["S6-GR1P4K-S", "S6-S", 4, 6, 550, 100, 90, 550, 16, 22, 2, 97.1],
+        ["S6-GR1P4.6K-S", "S6-S", 4.6, 6.9, 550, 100, 90, 550, 16, 22, 2, 97.1],
+        ["S6-GR1P5K-S", "S6-S", 5, 7.5, 550, 100, 90, 550, 16, 22, 2, 97.1],
+        ["S6-GR1P6K-S", "S6-S", 6, 9, 550, 100, 90, 550, 16, 22, 2, 97.1],
+        # Familia S5
+        ["S5-GR1P7K", "S5", 7, 10.5, 600, 120, 100, 500, 14, 22, 3, 97.1],
+        ["S5-GR1P8K", "S5", 8, 12, 600, 120, 100, 500, 14, 22, 3, 97.1],
+        ["S5-GR1P9K", "S5", 9, 13.5, 600, 120, 100, 500, 14, 22, 3, 97.1],
+        ["S5-GR1P10K", "S5", 10, 15, 600, 120, 100, 500, 14, 22, 3, 97.1],
+    ],
+    columns=columnas,
+)
+
+catalogo_inversores.insert(0, "id_modelo_inversor", [f"I{i:02d}" for i in range(1, 19)])
+
+catalogo_inversores.insert(1, "marca", "Solis")
+
+catalogo_inversores
+```
+
+La potencia DC máxima corresponde a la potencia
+de entrada máxima recomendada por el fabricante.
+
+Las corrientes máximas de las familias con
+múltiples MPPT corresponden a los límites
+individuales de cada MPPT.
+
+Fuente: fichas técnicas Solis para Chile,
+versiones 2.0, página 2, documentadas en
+02_caracterizacion_tecnica.qmd.
+
+
+## 4. Evaluación preliminar de compatibilidad eléctrica
+
+### 4.1. Parámetros térmicos de los módulos
+
+Se incorporan los coeficientes térmicos del
+voltaje de circuito abierto y de la corriente
+de cortocircuito para considerar el efecto
+de la temperatura sobre las características
+eléctricas de los módulos.
+
+```{python}
+catalogo_paneles["coef_temp_voc"] = [-0.0026, -0.0025, -0.0025]
+
+catalogo_paneles["coef_temp_isc"] = [0.0005, 0.0004, 0.00045]
+
+# Actualización según ficha Trina 2022_C
+catalogo_paneles.loc[catalogo_paneles["id_modelo_panel"] == "P02", "eficiencia_pct"] = (
+    20.7
+)
+
+catalogo_paneles.loc[
+    catalogo_paneles["id_modelo_panel"] == "P02", "coef_temp_potencia"
+] = -0.0034
+
+catalogo_paneles
+```
+
+Los coeficientes se expresan en fracción por
+grado Celsius.
+
+### 4.2. Condiciones térmicas de evaluación
+
+Para la evaluación preliminar se consideran
+temperaturas de celda entre -5 °C y 70 °C.
+
+Estos valores constituyen escenarios de
+simulación y no extremos meteorológicos
+estimados para la Región de Valparaíso.
+
+```{python}
+T_STC = 25
+T_MIN = -5
+T_MAX = 70
+
+catalogo_paneles["voc_frio_v"] = catalogo_paneles["voc_v"] * (
+    1 + catalogo_paneles["coef_temp_voc"] * (T_MIN - T_STC)
+)
+
+catalogo_paneles["isc_calor_a"] = catalogo_paneles["isc_a"] * (
+    1 + catalogo_paneles["coef_temp_isc"] * (T_MAX - T_STC)
+)
+
+catalogo_paneles[
+    ["marca", "modelo", "voc_v", "voc_frio_v", "isc_a", "isc_calor_a"]
+].round(3)
+```
+
+El voltaje de circuito abierto aumenta al
+disminuir la temperatura de los módulos.
+
+Por este motivo, la evaluación del voltaje
+máximo de entrada del inversor debe considerar
+condiciones de baja temperatura.
+
+
+### 4.3. Generación de configuraciones compatibles
+
+Se evalúan las combinaciones de módulos e inversores
+considerando distintas cantidades de paneles y cadenas
+conectadas a MPPT independientes.
+
+Como criterio de simulación se considera una relación
+entre potencia DC y AC comprendida entre 0,8 y 1,5.
+
+Para estimar el voltaje de operación a distintas
+temperaturas se utiliza una aproximación basada en
+los coeficientes térmicos de potencia y corriente.
+
+```{python}
+RATIO_MIN = 0.8
+RATIO_MAX = 1.5
+
+configuraciones = []
+
+for p in catalogo_paneles.itertuples(index=False):
+    for inv in catalogo_inversores.itertuples(index=False):
+        # Verificación preliminar de corriente
+        if p.imp_a > inv.corriente_max_a:
+            continue
+
+        if 1.25 * p.isc_calor_a > inv.isc_max_a:
+            continue
+
+        # Aproximación del coeficiente térmico de Vmp
+        coef_vmp = p.coef_temp_potencia - p.coef_temp_isc
+
+        vmp_calor = p.vmp_v * (1 + coef_vmp * (T_MAX - T_STC))
+
+        vmp_frio = p.vmp_v * (1 + coef_vmp * (T_MIN - T_STC))
+
+        # Cantidad máxima de paneles por potencia DC
+        n_max = int(inv.potencia_dc_max_kw * 1000 / p.potencia_wp)
+
+        for n in range(1, n_max + 1):
+            potencia_dc = n * p.potencia_wp / 1000
+            potencia_ac = inv.potencia_ac_kw
+
+            ratio = potencia_dc / potencia_ac
+
+            if not RATIO_MIN <= ratio <= RATIO_MAX:
+                continue
+
+            for n_strings in range(1, min(inv.n_mppt, n) + 1):
+                # Distribución equilibrada de paneles
+                base, resto = divmod(n, n_strings)
+
+                strings = [base + int(i < resto) for i in range(n_strings)]
+
+                # Verificación de voltajes por string
+                compatible = all(
+                    s * p.voc_frio_v < inv.voltaje_dc_max_v
+                    and s * vmp_calor >= inv.mppt_min_v
+                    and s * vmp_frio <= inv.mppt_max_v
+                    and s * vmp_calor >= inv.voltaje_arranque_v
+                    for s in strings
+                )
+
+                if not compatible:
+                    continue
+
+                configuraciones.append(
+                    {
+                        "id_modelo_panel": p.id_modelo_panel,
+                        "id_modelo_inversor": inv.id_modelo_inversor,
+                        "cantidad_paneles": n,
+                        "n_strings": n_strings,
+                        "paneles_por_string": tuple(strings),
+                        "potencia_dc_kwp": potencia_dc,
+                        "potencia_ac_kw": potencia_ac,
+                        "potencia_instalacion_kw": min(potencia_dc, potencia_ac),
+                        "ratio_dc_ac": ratio,
+                    }
+                )
+
+catalogo_configuraciones = pd.DataFrame(configuraciones)
+
+catalogo_configuraciones.insert(
+    0,
+    "id_configuracion",
+    [f"C{i:04d}" for i in range(1, len(catalogo_configuraciones) + 1)],
+)
+
+print("Configuraciones admisibles:", len(catalogo_configuraciones))
+
+catalogo_configuraciones.head(10)
+```
+
+Las configuraciones obtenidas corresponden a una
+evaluación preliminar para fines de simulación
+académica y no constituyen diseños eléctricos
+certificados.
+
+
+### 4.4. Exploración de las configuraciones obtenidas
+
+```{python}
+print("Cantidad de configuraciones por panel:")
+
+print(catalogo_configuraciones["id_modelo_panel"].value_counts())
+
+print("\nEstadísticas de las potencias:")
+
+catalogo_configuraciones[
+    [
+        "cantidad_paneles",
+        "potencia_dc_kwp",
+        "potencia_ac_kw",
+        "potencia_instalacion_kw",
+        "ratio_dc_ac",
+    ]
+].describe().round(3)
+```
+
+
+## 5. Generación de instalaciones sintéticas
+
+### 5.1. Muestreo empírico conjunto
+
+Se realiza un muestreo aleatorio con reemplazo
+de los pares comuna y potencia registrados en
+la base de referencia.
+
+Este procedimiento permite conservar la relación
+empírica entre ambas variables en el mecanismo
+de generación, sin imponer una distribución
+paramétrica.
+
+```{python}
+muestra = (
+    referencia[["comuna", "potencia_kw"]]
+    .sample(n=N_INSTALACIONES, replace=True, random_state=SEMILLA)
+    .reset_index(drop=True)
+)
+
+muestra = muestra.rename(columns={"potencia_kw": "potencia_referencia_kw"})
+
+muestra.insert(
+    0, "id_instalacion", [f"INST{i:03d}" for i in range(1, N_INSTALACIONES + 1)]
+)
+
+muestra.head(10)
+```
+
+
+### 5.2. Evaluación de la muestra
+
+Se comparan las características de la muestra
+generada con las de la población de referencia.
+
+```{python}
+comparacion = pd.DataFrame(
+    {
+        "Referencia": referencia["potencia_kw"].describe(),
+        "Muestra": muestra["potencia_referencia_kw"].describe(),
+    }
+)
+
+comparacion.round(3)
+```
+
+```{python}
+distribucion_comunas = pd.DataFrame(
+    {
+        "Referencia (%)": referencia["comuna"].value_counts(normalize=True) * 100,
+        "Muestra (%)": muestra["comuna"].value_counts(normalize=True) * 100,
+    }
+).fillna(0)
+
+distribucion_comunas.round(2)
+```
+
+
+### 5.3. Interpretación del muestreo
+
+La muestra sintética presenta una potencia media
+de 4,038 kW, frente a los 4,290 kW de la base
+de referencia.
+
+Se observa una mayor dispersión de las potencias
+y diferencias en las proporciones por comuna,
+especialmente en Villa Alemana.
+
+Estas diferencias son compatibles con la
+variabilidad de un muestreo aleatorio de tamaño
+reducido.
+
+Se conserva la muestra obtenida, dado que el
+objetivo es representar una cartera particular
+de clientes y no realizar inferencia estadística
+sobre la población regional.
+
+
+
+## 6. Asignación de equipamiento
+
+### 6.1. Asignación del modelo de panel
+
+Ante la ausencia de información sobre la distribución
+real de marcas y modelos, se utiliza una distribución
+uniforme discreta para seleccionar el modelo de
+panel de cada instalación.
+
+La selección se realiza de manera independiente
+de la comuna y la potencia de referencia.
+
+```{python}
+rng_equipos = np.random.default_rng(SEMILLA)
+
+muestra["id_modelo_panel"] = rng_equipos.choice(
+    catalogo_paneles["id_modelo_panel"].to_numpy(), size=N_INSTALACIONES
+)
+
+muestra.head(10)
+```
+
+```{python}
+distribucion_paneles = (
+    muestra["id_modelo_panel"]
+    .value_counts()
+    .rename_axis("id_modelo_panel")
+    .reset_index(name="cantidad")
+)
+
+distribucion_paneles["porcentaje"] = (
+    distribucion_paneles["cantidad"] / N_INSTALACIONES * 100
+)
+
+distribucion_paneles.merge(
+    catalogo_paneles[["id_modelo_panel", "marca", "modelo"]], on="id_modelo_panel"
+)
+```
+
+
+### 6.2. Asignación de la configuración fotovoltaica
+
+Para cada instalación se selecciona una configuración
+del catálogo previamente generado, respetando el
+modelo de panel asignado.
+
+El criterio principal de selección corresponde a
+la minimización del error absoluto respecto de
+la potencia de referencia.
+
+Como criterios secundarios se considera una
+relación DC/AC cercana a 1,1 y una menor cantidad
+de cadenas fotovoltaicas.
+
+```{python}
+configuraciones_asignadas = []
+
+for instalacion in muestra.itertuples(index=False):
+    candidatos = catalogo_configuraciones[
+        catalogo_configuraciones["id_modelo_panel"] == instalacion.id_modelo_panel
+    ].copy()
+
+    candidatos["error_abs_kw"] = abs(
+        candidatos["potencia_instalacion_kw"] - instalacion.potencia_referencia_kw
+    )
+
+    candidatos["distancia_ratio"] = abs(candidatos["ratio_dc_ac"] - 1.1)
+
+    seleccion = candidatos.sort_values(
+        by=["error_abs_kw", "distancia_ratio", "n_strings", "id_configuracion"]
+    ).iloc[0]
+
+    configuraciones_asignadas.append(
+        {
+            "id_instalacion": instalacion.id_instalacion,
+            "id_configuracion": seleccion["id_configuracion"],
+        }
+    )
+
+asignaciones = pd.DataFrame(configuraciones_asignadas)
+
+instalaciones = muestra.merge(asignaciones, on="id_instalacion", validate="one_to_one")
+
+instalaciones = instalaciones.merge(
+    catalogo_configuraciones,
+    on=["id_configuracion", "id_modelo_panel"],
+    validate="many_to_one",
+)
+
+instalaciones["error_kw"] = (
+    instalaciones["potencia_instalacion_kw"] - instalaciones["potencia_referencia_kw"]
+)
+
+instalaciones["error_abs_kw"] = abs(instalaciones["error_kw"])
+
+instalaciones.head(10)
+```
+
+
+### 6.3. Evaluación del error de asignación
+
+Se evalúa la calidad de la asignación mediante
+el error absoluto medio, el error cuadrático
+medio expresado mediante su raíz y el error
+absoluto máximo.
+
+```{python}
+mae = instalaciones["error_abs_kw"].mean()
+
+rmse = np.sqrt((instalaciones["error_kw"] ** 2).mean())
+
+error_maximo = instalaciones["error_abs_kw"].max()
+
+sesgo = instalaciones["error_kw"].mean()
+
+print(f"Instalaciones generadas: {len(instalaciones)}")
+print(f"MAE: {mae:.4f} kW")
+print(f"RMSE: {rmse:.4f} kW")
+print(f"Error máximo: {error_maximo:.4f} kW")
+print(f"Sesgo medio: {sesgo:.4f} kW")
+```
+
+```{python}
+instalaciones[
+    [
+        "id_instalacion",
+        "comuna",
+        "potencia_referencia_kw",
+        "potencia_instalacion_kw",
+        "cantidad_paneles",
+        "error_abs_kw",
+    ]
+].sort_values("error_abs_kw", ascending=False).head(10)
+```
+
+
+
+### 6.4. Validación gráfica de las potencias
+
+Se comparan las potencias de referencia con las
+potencias obtenidas mediante la asignación de
+equipamiento comercial.
+
+Una configuración ideal se ubicaría sobre la
+recta de identidad, donde ambas potencias coinciden.
+
+```{python}
+fig, ax = plt.subplots(figsize=(8, 6))
+
+sns.scatterplot(
+    data=instalaciones,
+    x="potencia_referencia_kw",
+    y="potencia_instalacion_kw",
+    hue="id_modelo_panel",
+    s=75,
+    alpha=0.8,
+    ax=ax,
+)
+
+limite = (
+    max(
+        instalaciones["potencia_referencia_kw"].max(),
+        instalaciones["potencia_instalacion_kw"].max(),
+    )
+    + 0.5
+)
+
+ax.plot(
+    [0, limite], [0, limite], linestyle="--", color="gray", label="Asignación ideal"
+)
+
+ax.set(
+    title="Validación de las potencias sintéticas",
+    xlabel="Potencia de referencia (kW)",
+    ylabel="Potencia sintética (kW)",
+    xlim=(0, limite),
+    ylim=(0, limite),
+)
+
+ax.set_aspect("equal")
+ax.legend(title="Modelo de panel")
+ax.grid(alpha=0.2)
+
+plt.tight_layout()
+plt.show()
+```
+
+El error absoluto medio obtenido es de 0,0564 kW,
+mientras que el RMSE alcanza 0,0982 kW.
+
+El sesgo medio positivo de 0,0266 kW indica una
+ligera sobreestimación de las potencias.
+
+El mayor error absoluto corresponde a una
+instalación de referencia de 0,66 kW, aproximada
+mediante una configuración de 1 kW.
+
+Esta diferencia evidencia las limitaciones del
+catálogo seleccionado para representar sistemas
+de baja potencia.
+
+Se conservan las 50 instalaciones generadas,
+manteniendo registradas las diferencias respecto
+de sus potencias de referencia.
+
+
+
+### 6.5. Incorporación de las especificaciones técnicas
+
+Se integran las características de los equipos
+asignados mediante sus identificadores únicos.
+
+```{python}
+instalaciones = instalaciones.merge(
+    catalogo_paneles.rename(columns={"marca": "marca_panel", "modelo": "modelo_panel"}),
+    on="id_modelo_panel",
+    validate="many_to_one",
+)
+
+instalaciones = instalaciones.merge(
+    catalogo_inversores[
+        ["id_modelo_inversor", "marca", "modelo", "familia", "eficiencia_eu_pct"]
+    ].rename(
+        columns={
+            "marca": "marca_inversor",
+            "modelo": "modelo_inversor",
+            "familia": "familia_inversor",
+        }
+    ),
+    on="id_modelo_inversor",
+    validate="many_to_one",
+)
+
+instalaciones[
+    [
+        "id_instalacion",
+        "comuna",
+        "marca_panel",
+        "modelo_panel",
+        "cantidad_paneles",
+        "modelo_inversor",
+        "potencia_dc_kwp",
+        "potencia_ac_kw",
+        "potencia_instalacion_kw",
+    ]
+].head(10)
+```
+
+
+## 7. Caracterización geográfica de las instalaciones
+
+### 7.1. Identificación de las comunas en OpenStreetMap
+
+Para generar ubicaciones geográficas plausibles
+se utiliza la cartografía de OpenStreetMap.
+
+Las coordenadas se obtendrán a partir de polígonos
+de edificaciones clasificadas como viviendas,
+evitando la generación arbitraria de puntos
+sobre superficies no residenciales.
+
+```{python}
+import requests
+import json
+
+from shapely.geometry import Polygon
+
+comunas_osm = {
+    "Quilpué": 110807,
+    "Viña del Mar": 110804,
+    "Valparaíso": 110808,
+    "Villa Alemana": 112799,
+    "Concón": 110722,
+    "Quillota": 113196,
+    "Limache": 113178,
+    "Casablanca": 112129,
+    "Olmué": 113185,
+}
+
+pd.DataFrame(comunas_osm.items(), columns=["comuna", "id_relacion_osm"])
+```
+
+**Fuente:** [OpenStreetMap. División político administrativa de Chile.](https://wiki.openstreetmap.org/wiki/ES:Chile/División_político_administrativa)
+
+Datos cartográficos © OpenStreetMap contributors,
+licencia ODbL.
+
+
+### 7.2. Obtención de edificaciones residenciales
+
+Se consulta la API Overpass para obtener geometrías
+de edificaciones residenciales dentro de las comunas
+seleccionadas.
+
+Los resultados se almacenan localmente para evitar
+consultas repetidas y facilitar la reproducibilidad.
+
+```{python}
+URL_OVERPASS = "https://overpass-api.de/api/interpreter"
+
+CARPETA_OSM = BASE / "datos_procesados" / "osm"
+
+CARPETA_OSM.mkdir(parents=True, exist_ok=True)
+
+
+def obtener_viviendas(comuna):
+
+    id_relacion = comunas_osm[comuna]
+
+    archivo = CARPETA_OSM / f"viviendas_{id_relacion}.json"
+
+    if archivo.exists():
+        return json.loads(archivo.read_text(encoding="utf-8"))["elements"]
+
+    consulta = f"""
+    [out:json][timeout:90];
+
+    rel({id_relacion});
+    map_to_area -> .comuna;
+
+    way(area.comuna)
+    ["building"~"^(house|detached|semidetached_house|residential)$"];
+
+    out skel 500 geom;
+    """
+
+    respuesta = requests.post(
+        URL_OVERPASS,
+        data={"data": consulta},
+        headers={
+            "User-Agent": "SolarManager/1.0 (Proyecto academico Universidad de Valparaiso)",
+            "Accept": "application/json",
+        },
+        timeout=120,
+    )
+
+    respuesta.raise_for_status()
+
+    datos = respuesta.json()
+
+    if datos.get("remark"):
+        raise RuntimeError(datos["remark"])
+
+    if not datos.get("elements"):
+        raise ValueError(f"No se encontraron viviendas en {comuna}")
+
+    archivo.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+
+    return datos["elements"]
+```
+
+Se limita inicialmente la consulta a 500 edificaciones
+por comuna, debido a que el objetivo es generar una
+cartera reducida de instalaciones sintéticas.
+
+**Fuente:** [Documentación de Overpass API.](https://wiki.openstreetmap.org/wiki/Overpass_API)
+
+
+### 7.3. Carga de la cartografía residencial
+
+Se utilizan las geometrías residenciales obtenidas
+previamente desde OpenStreetMap y almacenadas
+localmente.
+
+Para Concón se utiliza una selección manual de
+tres ubicaciones mediante imágenes satelitales,
+debido a la disponibilidad limitada de edificaciones
+con etiquetas residenciales en las consultas realizadas.
+
+```{python}
+viviendas_por_comuna = {}
+
+for comuna, id_relacion in comunas_osm.items():
+    if comuna == "Concón":
+        continue
+
+    archivo = CARPETA_OSM / f"viviendas_{id_relacion}.json"
+
+    viviendas_por_comuna[comuna] = json.loads(archivo.read_text(encoding="utf-8"))[
+        "elements"
+    ]
+
+coordenadas_concon = [
+    (-32.933572, -71.522274),
+    (-32.931305, -71.525920),
+    (-32.931672, -71.530477),
+]
+
+print("Comunas con polígonos:", len(viviendas_por_comuna))
+print("Ubicaciones manuales:", len(coordenadas_concon))
+```
+
+
+### 7.4. Generación de coordenadas geográficas
+
+Para cada comuna se seleccionan edificaciones
+sin reemplazo.
+
+Las coordenadas se obtienen mediante un punto
+interior de cada polígono residencial válido.
+
+```{python}
+rng_geo = np.random.default_rng(SEMILLA)
+
+ubicaciones = []
+ids_utilizados = set()
+
+for comuna, grupo in instalaciones.groupby("comuna"):
+    grupo = grupo.sort_values("id_instalacion")
+
+    if comuna == "Concón":
+        assert len(grupo) == len(coordenadas_concon)
+
+        for instalacion, (lat, lon) in zip(
+            grupo.itertuples(index=False), coordenadas_concon
+        ):
+            ubicaciones.append(
+                {
+                    "id_instalacion": instalacion.id_instalacion,
+                    "lat": lat,
+                    "lon": lon,
+                    "fuente_ubicacion": "Seleccion manual satelital",
+                }
+            )
+
+        continue
+
+    candidatos = {}
+
+    for vivienda in viviendas_por_comuna[comuna]:
+        if vivienda["id"] in ids_utilizados:
+            continue
+
+        geometria = vivienda["geometry"]
+
+        if len(geometria) < 4:
+            continue
+
+        poligono = Polygon([(p["lon"], p["lat"]) for p in geometria])
+
+        if not poligono.is_valid or poligono.is_empty:
+            continue
+
+        punto = poligono.representative_point()
+
+        if not poligono.contains(punto):
+            continue
+
+        candidatos[vivienda["id"]] = punto
+
+    ids_disponibles = sorted(candidatos)
+
+    if len(ids_disponibles) < len(grupo):
+        raise ValueError(f"Viviendas insuficientes en {comuna}")
+
+    seleccion = rng_geo.choice(ids_disponibles, size=len(grupo), replace=False)
+
+    for instalacion, id_osm in zip(grupo.itertuples(index=False), seleccion):
+        punto = candidatos[id_osm]
+
+        ids_utilizados.add(id_osm)
+
+        ubicaciones.append(
+            {
+                "id_instalacion": instalacion.id_instalacion,
+                "lat": punto.y,
+                "lon": punto.x,
+                "fuente_ubicacion": "OpenStreetMap",
+            }
+        )
+
+ubicaciones = pd.DataFrame(ubicaciones)
+
+instalaciones = instalaciones.drop(
+    columns=["lat", "lon", "fuente_ubicacion"], errors="ignore"
+).merge(ubicaciones, on="id_instalacion", validate="one_to_one")
+
+instalaciones[["id_instalacion", "comuna", "lat", "lon", "fuente_ubicacion"]].head(10)
+```
+
+
+### 7.5. Validación de las coordenadas geográficas
+
+```{python}
+print("Total de instalaciones:", len(instalaciones))
+
+print("Coordenadas faltantes:", instalaciones[["lat", "lon"]].isna().any(axis=1).sum())
+
+print("Coordenadas duplicadas:", instalaciones.duplicated(subset=["lat", "lon"]).sum())
+
+print("Comunas representadas:", instalaciones["comuna"].nunique())
+
+print("\nMétodos de obtención:")
+print(instalaciones["fuente_ubicacion"].value_counts())
+
+assert len(instalaciones) == N_INSTALACIONES
+assert instalaciones["id_instalacion"].is_unique
+assert instalaciones[["lat", "lon"]].notna().all().all()
+assert not instalaciones.duplicated(["lat", "lon"]).any()
+assert instalaciones["lat"].between(-90, 90).all()
+assert instalaciones["lon"].between(-180, 180).all()
+```
+
+
+
+### 7.6. Visualización geográfica interactiva
+
+Se utiliza Folium para visualizar las ubicaciones
+de las instalaciones sintéticas mediante un mapa
+interactivo.
+
+Cada instalación se representa mediante un marcador
+cuyo color identifica la comuna correspondiente.
+
+```{python}
+import folium
+
+colores = {
+    "Quilpué": "blue",
+    "Villa Alemana": "red",
+    "Viña del Mar": "purple",
+    "Valparaíso": "orange",
+    "Concón": "green",
+    "Quillota": "darkblue",
+    "Limache": "darkgreen",
+    "Olmué": "pink",
+    "Casablanca": "cadetblue",
+}
+
+mapa = folium.Map(
+    location=[instalaciones["lat"].mean(), instalaciones["lon"].mean()],
+    zoom_start=10,
+    tiles="OpenStreetMap",
+)
+
+for comuna, grupo in instalaciones.groupby("comuna"):
+    capa = folium.FeatureGroup(name=comuna)
+
+    for fila in grupo.itertuples(index=False):
+        folium.CircleMarker(
+            location=[fila.lat, fila.lon],
+            radius=7,
+            color=colores[comuna],
+            fill=True,
+            fill_opacity=0.85,
+            tooltip=fila.id_instalacion,
+            popup=(
+                f"Instalación ficticia: {fila.id_instalacion}<br>"
+                f"Comuna: {fila.comuna}<br>"
+                f"Paneles: {fila.cantidad_paneles}<br>"
+                f"Potencia: {fila.potencia_instalacion_kw:.2f} kW"
+            ),
+        ).add_to(capa)
+
+    capa.add_to(mapa)
+
+folium.LayerControl().add_to(mapa)
+
+mapa.fit_bounds(instalaciones[["lat", "lon"]].values.tolist())
+
+mapa.save(str(BASE / "mapa_folium.html"))
+
+mapa
+```
+
+El mapa permite explorar las ubicaciones, consultar
+las características de cada instalación y filtrar
+las instalaciones por comuna.
+
+Las ubicaciones son referencias geográficas reales,
+pero los clientes y sus instalaciones son ficticios.
+
+Datos cartográficos © OpenStreetMap contributors.
+
+El mapa requiere conexión a internet y debe
+visualizarse mediante un servidor HTTP.
+
+
+
+### 7.7. Interpretación de los resultados
+
+Se obtuvieron coordenadas geográficas para las
+50 instalaciones sintéticas, distribuidas en
+las nueve comunas seleccionadas.
+
+El 94 % de las ubicaciones se obtuvo mediante
+polígonos residenciales de OpenStreetMap,
+mientras que el 6 % restante se obtuvo mediante
+selección visual sobre imágenes satelitales.
+
+No se detectaron coordenadas faltantes ni duplicadas.
+
+Las ubicaciones corresponden a referencias
+geográficas residenciales reales, pero las
+instalaciones fotovoltaicas y sus propietarios
+son ficticios.
+
+La visualización permite realizar una inspección
+espacial de las ubicaciones generadas.
+
+Posteriormente, las coordenadas se utilizarán
+para obtener información meteorológica histórica
+y estimar la producción energética esperada
+de cada instalación.
+
+
+## 8. Orientación e inclinación de las instalaciones
+
+De acuerdo con la caracterización técnica realizada
+previamente, se consideran tres orientaciones y
+tres inclinaciones posibles para los módulos
+fotovoltaicos.
+
+Ante la ausencia de información sobre la geometría
+real de las techumbres, se utilizan distribuciones
+uniformes discretas para asignar estas características.
+
+```{python}
+rng_orientacion = np.random.default_rng(SEMILLA + 1)
+
+orientaciones = {"Norte": 0, "Noreste": 45, "Noroeste": 315}
+
+instalaciones["orientacion"] = rng_orientacion.choice(
+    list(orientaciones.keys()), size=len(instalaciones)
+)
+
+instalaciones["azimut_grados"] = instalaciones["orientacion"].map(orientaciones)
+
+instalaciones["inclinacion_grados"] = rng_orientacion.choice(
+    [20, 30, 40], size=len(instalaciones)
+)
+
+instalaciones["tipo_montaje"] = "Fijo sobre techumbre"
+
+instalaciones[
+    ["id_instalacion", "comuna", "orientacion", "azimut_grados", "inclinacion_grados"]
+].head(10)
+```
+
+Las configuraciones asignadas corresponden a
+supuestos de simulación y no a características
+observadas de las viviendas.
+
+
+
+## 9. Antigüedad de las instalaciones
+
+Se generan fechas de instalación considerando
+la antigüedad tecnológica de los equipos
+seleccionados y una fecha de referencia fija.
+
+Se busca representar una cartera con distintos
+tiempos de operación, permitiendo simular
+diferentes historiales de mantenimiento.
+
+```{python}
+FECHA_REFERENCIA = pd.Timestamp("2026-12-01")
+
+rng_antiguedad = np.random.default_rng(SEMILLA + 2)
+
+fechas_minimas = {"P01": "2024-01-01", "P02": "2024-01-01", "P03": "2024-10-01"}
+
+fechas_instalacion = []
+
+for fila in instalaciones.itertuples(index=False):
+    fechas_posibles = pd.date_range(
+        start=fechas_minimas[fila.id_modelo_panel], end="2025-11-30", freq="D"
+    )
+
+    fecha = rng_antiguedad.choice(fechas_posibles.to_numpy())
+
+    fechas_instalacion.append(fecha)
+
+instalaciones["fecha_instalacion"] = pd.to_datetime(fechas_instalacion)
+
+instalaciones["antiguedad_dias"] = (
+    FECHA_REFERENCIA - instalaciones["fecha_instalacion"]
+).dt.days
+
+instalaciones["antiguedad_meses"] = (instalaciones["antiguedad_dias"] / 30.4375).round(
+    1
+)
+
+instalaciones[
+    [
+        "id_instalacion",
+        "marca_panel",
+        "fecha_instalacion",
+        "antiguedad_dias",
+        "antiguedad_meses",
+    ]
+].head(10)
+```
+
+Las fechas corresponden a supuestos de simulación
+y no representan registros históricos reales.
+
+La antigüedad de las instalaciones permitirá
+generar historiales de mantenimiento heterogéneos,
+incluyendo instalaciones que nunca han recibido
+una intervención preventiva.
+
+
+## 10. Validación final de las instalaciones
+
+Antes de exportar la base de datos sintética,
+se verifica la integridad de los registros,
+la consistencia de las características técnicas
+y la validez de las variables generadas.
+
+### 10.1. Controles de integridad
+
+```{python}
+instalaciones = instalaciones.drop(columns=["antiguedad_anios"], errors="ignore")
+validaciones = {
+    "Cantidad de instalaciones correcta": len(instalaciones) == N_INSTALACIONES,
+    "Identificadores únicos": instalaciones["id_instalacion"].is_unique,
+    "Nueve comunas representadas": instalaciones["comuna"].nunique() == 9,
+    "Coordenadas completas": instalaciones[["lat", "lon"]].notna().all().all(),
+    "Coordenadas únicas": not instalaciones.duplicated(["lat", "lon"]).any(),
+    "Cantidad de paneles positiva": instalaciones["cantidad_paneles"].gt(0).all(),
+    "Potencia DC positiva": instalaciones["potencia_dc_kwp"].gt(0).all(),
+    "Potencia AC positiva": instalaciones["potencia_ac_kw"].gt(0).all(),
+    "Relación DC/AC dentro del rango": instalaciones["ratio_dc_ac"]
+    .between(0.8, 1.5)
+    .all(),
+    "Orientaciones válidas": instalaciones["azimut_grados"].isin([0, 45, 315]).all(),
+    "Inclinaciones válidas": instalaciones["inclinacion_grados"]
+    .isin([20, 30, 40])
+    .all(),
+    "Fechas anteriores al período de monitoreo": instalaciones["fecha_instalacion"]
+    .lt(pd.Timestamp("2025-12-01"))
+    .all(),
+    "Antigüedad positiva": instalaciones["antiguedad_dias"].gt(0).all(),
+}
+
+tabla_validacion = pd.DataFrame(
+    {
+        "Control": list(validaciones.keys()),
+        "Resultado": [
+            "Correcto" if valor else "Revisar" for valor in validaciones.values()
+        ],
+    }
+)
+
+display(tabla_validacion)
+
+assert all(validaciones.values()), "Existen controles pendientes"
+```
+
+Estos controles permiten verificar la consistencia
+interna de la base sintética antes de utilizarla
+en las etapas posteriores del proyecto.
+
+No constituyen una certificación eléctrica de las
+instalaciones ni una validación de su existencia real.
+
+
+## 11. Exportación de las instalaciones sintéticas
+
+Una vez superados los controles de integridad,
+se exporta la base de instalaciones en formato CSV.
+
+Esta base constituye el registro maestro de
+instalaciones fotovoltaicas de Solar Manager
+y será utilizada en las etapas de modelamiento
+energético, mantenimiento y visualización.
+
+```{python}
+CARPETA_SINTETICOS = BASE / "datos_sinteticos"
+
+CARPETA_SINTETICOS.mkdir(parents=True, exist_ok=True)
+
+ruta_instalaciones = CARPETA_SINTETICOS / "instalaciones.csv"
+
+instalaciones.to_csv(ruta_instalaciones, index=False, encoding="utf-8-sig")
+
+print("Archivo:", ruta_instalaciones.name)
+print("Instalaciones:", instalaciones.shape[0])
+print("Variables:", instalaciones.shape[1])
+print("Archivo generado:", ruta_instalaciones.exists())
+```
+
+
+### 11.1. Verificación del archivo exportado
+
+```{python}
+instalaciones_exportadas = pd.read_csv(ruta_instalaciones, encoding="utf-8-sig")
+
+print("Dimensiones:", instalaciones_exportadas.shape)
+
+assert instalaciones_exportadas.shape == instalaciones.shape
+
+instalaciones_exportadas.head()
+```
+
+
+## 12. Generación de clientes sintéticos
+
+Se genera una cartera de clientes ficticios
+asociados a las instalaciones fotovoltaicas.
+
+Se considera una relación uno a uno entre
+cliente e instalación para simplificar
+la gestión residencial.
+
+### 12.1. Generación de nombres ficticios
+
+```{python}
+rng_clientes = np.random.default_rng(SEMILLA + 3)
+
+nombres = [
+    "Ana",
+    "María",
+    "Carolina",
+    "Marcela",
+    "Patricia",
+    "Claudia",
+    "Francisca",
+    "Daniela",
+    "Paula",
+    "Verónica",
+    "Camila",
+    "Valentina",
+    "Natalia",
+    "Andrea",
+    "Alejandra",
+    "Cecilia",
+    "Gabriela",
+    "Isabel",
+    "Pilar",
+    "Lorena",
+    "Juan",
+    "Carlos",
+    "Pedro",
+    "Jorge",
+    "Luis",
+    "Rodrigo",
+    "Felipe",
+    "Andrés",
+    "Cristian",
+    "Pablo",
+    "Sebastián",
+    "Matías",
+    "Diego",
+    "Fernando",
+    "Eduardo",
+    "Ricardo",
+    "Mauricio",
+    "Gonzalo",
+    "Manuel",
+    "Víctor",
+]
+
+apellidos = [
+    "González",
+    "Muñoz",
+    "Rojas",
+    "Díaz",
+    "Pérez",
+    "Soto",
+    "Contreras",
+    "Silva",
+    "Martínez",
+    "Sepúlveda",
+    "Morales",
+    "Rodríguez",
+    "López",
+    "Fuentes",
+    "Hernández",
+    "Torres",
+    "Araya",
+    "Flores",
+    "Espinoza",
+    "Castillo",
+    "Valenzuela",
+    "Ramírez",
+    "Reyes",
+    "Gutiérrez",
+    "Castro",
+    "Vargas",
+    "Álvarez",
+    "Vásquez",
+    "Tapia",
+    "Fernández",
+    "Sánchez",
+    "Carrasco",
+    "Herrera",
+    "Núñez",
+    "Jara",
+    "Vergara",
+    "Rivera",
+    "Figueroa",
+    "Salazar",
+    "Cortés",
+]
+
+clientes = instalaciones[["id_instalacion"]].copy()
+
+clientes["id_cliente"] = [f"CLI{i:03d}" for i in range(1, len(clientes) + 1)]
+
+nombres_asignados = (
+    nombres + rng_clientes.choice(nombres, size=10, replace=False).tolist()
+)
+
+rng_clientes.shuffle(nombres_asignados)
+
+clientes["nombre"] = nombres_asignados
+
+clientes["apellido_paterno"] = rng_clientes.choice(apellidos, size=len(clientes))
+
+clientes["apellido_materno"] = rng_clientes.choice(apellidos, size=len(clientes))
+
+clientes["nombre_completo"] = (
+    clientes["nombre"]
+    + " "
+    + clientes["apellido_paterno"]
+    + " "
+    + clientes["apellido_materno"]
+)
+
+clientes.head(10)
+```
+
+Los nombres se generan mediante combinaciones
+aleatorias y no corresponden intencionalmente
+a los propietarios reales de las viviendas
+utilizadas como referencia geográfica.
+
+### 12.2. Generación de datos de contacto
+
+Se incorporan datos de contacto simulados para
+representar las funcionalidades de comunicación
+y coordinación de visitas técnicas.
+
+Por privacidad, se utilizan correos electrónicos
+no operativos y números telefónicos ficticios.
+
+```{python}
+clientes["correo"] = clientes["id_cliente"].str.lower() + "@example.invalid"
+
+clientes["telefono"] = [f"+56 9 XXXX {i:04d}" for i in range(1, len(clientes) + 1)]
+
+clientes["comuna"] = instalaciones["comuna"].to_numpy()
+
+clientes[["id_cliente", "nombre_completo", "comuna", "correo", "telefono"]].head(10)
+```
+
+Los datos de contacto son exclusivamente
+demostrativos y no permiten contactar
+a personas reales.
+
+
+### 12.3. Validación de clientes
+
+Se verifica la integridad de los registros y
+la correspondencia entre clientes e instalaciones.
+
+```{python}
+assert len(clientes) == N_INSTALACIONES
+
+assert clientes["id_cliente"].is_unique
+
+assert clientes["id_instalacion"].is_unique
+
+assert clientes["nombre_completo"].is_unique
+
+assert clientes["correo"].is_unique
+
+assert clientes["telefono"].is_unique
+
+assert set(clientes["id_instalacion"]) == set(instalaciones["id_instalacion"])
+
+assert clientes["nombre"].nunique() == 40
+
+assert clientes.notna().all().all()
+
+print("Clientes:", len(clientes))
+print("Nombres distintos:", clientes["nombre"].nunique())
+print("Nombres completos únicos:", clientes["nombre_completo"].nunique())
+print("Validaciones correctas")
+```
+
+
+### 12.4. Exportación de clientes
+
+```{python}
+ruta_clientes = CARPETA_SINTETICOS / "clientes.csv"
+
+clientes.to_csv(ruta_clientes, index=False, encoding="utf-8-sig")
+
+print("Archivo:", ruta_clientes.name)
+print("Clientes:", clientes.shape[0])
+print("Variables:", clientes.shape[1])
+print("Archivo generado:", ruta_clientes.exists())
+```

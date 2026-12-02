@@ -14,3 +14,11 @@ scipy
 jupyter
 ipykernel
 PyYAML
+
+requests
+shapely
+
+# Mapas
+geopandas
+pyarrow
+folium

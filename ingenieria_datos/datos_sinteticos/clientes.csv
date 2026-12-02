@@ -1,0 +1,51 @@
+﻿id_instalacion,id_cliente,nombre,apellido_paterno,apellido_materno,nombre_completo,correo,telefono,comuna
+INST001,CLI001,Manuel,Jara,Soto,Manuel Jara Soto,cli001@example.invalid,+56 9 XXXX 0001,Quilpué
+INST002,CLI002,Francisca,Vásquez,Araya,Francisca Vásquez Araya,cli002@example.invalid,+56 9 XXXX 0002,Quilpué
+INST003,CLI003,Sebastián,Vergara,González,Sebastián Vergara González,cli003@example.invalid,+56 9 XXXX 0003,Villa Alemana
+INST004,CLI004,Sebastián,Martínez,Castro,Sebastián Martínez Castro,cli004@example.invalid,+56 9 XXXX 0004,Villa Alemana
+INST005,CLI005,Marcela,Carrasco,López,Marcela Carrasco López,cli005@example.invalid,+56 9 XXXX 0005,Limache
+INST006,CLI006,Eduardo,González,Rodríguez,Eduardo González Rodríguez,cli006@example.invalid,+56 9 XXXX 0006,Villa Alemana
+INST007,CLI007,Natalia,Torres,Vásquez,Natalia Torres Vásquez,cli007@example.invalid,+56 9 XXXX 0007,Viña del Mar
+INST008,CLI008,Isabel,Salazar,Díaz,Isabel Salazar Díaz,cli008@example.invalid,+56 9 XXXX 0008,Valparaíso
+INST009,CLI009,Cecilia,Salazar,Tapia,Cecilia Salazar Tapia,cli009@example.invalid,+56 9 XXXX 0009,Valparaíso
+INST010,CLI010,Eduardo,Tapia,Sepúlveda,Eduardo Tapia Sepúlveda,cli010@example.invalid,+56 9 XXXX 0010,Limache
+INST011,CLI011,Felipe,Figueroa,Castro,Felipe Figueroa Castro,cli011@example.invalid,+56 9 XXXX 0011,Quillota
+INST012,CLI012,Andrés,Tapia,Silva,Andrés Tapia Silva,cli012@example.invalid,+56 9 XXXX 0012,Olmué
+INST013,CLI013,Pedro,Fernández,Muñoz,Pedro Fernández Muñoz,cli013@example.invalid,+56 9 XXXX 0013,Valparaíso
+INST014,CLI014,Ana,Herrera,Araya,Ana Herrera Araya,cli014@example.invalid,+56 9 XXXX 0014,Quillota
+INST015,CLI015,Camila,Valenzuela,Vergara,Camila Valenzuela Vergara,cli015@example.invalid,+56 9 XXXX 0015,Viña del Mar
+INST016,CLI016,Luis,López,Valenzuela,Luis López Valenzuela,cli016@example.invalid,+56 9 XXXX 0016,Concón
+INST017,CLI017,Víctor,Salazar,Silva,Víctor Salazar Silva,cli017@example.invalid,+56 9 XXXX 0017,Villa Alemana
+INST018,CLI018,Andrea,Flores,Sepúlveda,Andrea Flores Sepúlveda,cli018@example.invalid,+56 9 XXXX 0018,Quilpué
+INST019,CLI019,Verónica,Herrera,Núñez,Verónica Herrera Núñez,cli019@example.invalid,+56 9 XXXX 0019,Valparaíso
+INST020,CLI020,Felipe,Hernández,Carrasco,Felipe Hernández Carrasco,cli020@example.invalid,+56 9 XXXX 0020,Quillota
+INST021,CLI021,Jorge,Sánchez,Espinoza,Jorge Sánchez Espinoza,cli021@example.invalid,+56 9 XXXX 0021,Concón
+INST022,CLI022,Alejandra,Jara,Hernández,Alejandra Jara Hernández,cli022@example.invalid,+56 9 XXXX 0022,Villa Alemana
+INST023,CLI023,Claudia,Vargas,Contreras,Claudia Vargas Contreras,cli023@example.invalid,+56 9 XXXX 0023,Quillota
+INST024,CLI024,Mauricio,López,Castro,Mauricio López Castro,cli024@example.invalid,+56 9 XXXX 0024,Viña del Mar
+INST025,CLI025,Pablo,Morales,Carrasco,Pablo Morales Carrasco,cli025@example.invalid,+56 9 XXXX 0025,Villa Alemana
+INST026,CLI026,Carolina,Fuentes,Vásquez,Carolina Fuentes Vásquez,cli026@example.invalid,+56 9 XXXX 0026,Olmué
+INST027,CLI027,Luis,Castillo,Díaz,Luis Castillo Díaz,cli027@example.invalid,+56 9 XXXX 0027,Casablanca
+INST028,CLI028,Gonzalo,Sánchez,Sánchez,Gonzalo Sánchez Sánchez,cli028@example.invalid,+56 9 XXXX 0028,Villa Alemana
+INST029,CLI029,Paula,Vergara,Figueroa,Paula Vergara Figueroa,cli029@example.invalid,+56 9 XXXX 0029,Viña del Mar
+INST030,CLI030,Pilar,Castro,Contreras,Pilar Castro Contreras,cli030@example.invalid,+56 9 XXXX 0030,Olmué
+INST031,CLI031,Juan,Álvarez,Contreras,Juan Álvarez Contreras,cli031@example.invalid,+56 9 XXXX 0031,Viña del Mar
+INST032,CLI032,Cristian,Ramírez,López,Cristian Ramírez López,cli032@example.invalid,+56 9 XXXX 0032,Villa Alemana
+INST033,CLI033,Isabel,Carrasco,Jara,Isabel Carrasco Jara,cli033@example.invalid,+56 9 XXXX 0033,Villa Alemana
+INST034,CLI034,Diego,Soto,Núñez,Diego Soto Núñez,cli034@example.invalid,+56 9 XXXX 0034,Villa Alemana
+INST035,CLI035,Andrés,Hernández,Valenzuela,Andrés Hernández Valenzuela,cli035@example.invalid,+56 9 XXXX 0035,Casablanca
+INST036,CLI036,Matías,Torres,Tapia,Matías Torres Tapia,cli036@example.invalid,+56 9 XXXX 0036,Quilpué
+INST037,CLI037,Valentina,Torres,González,Valentina Torres González,cli037@example.invalid,+56 9 XXXX 0037,Quilpué
+INST038,CLI038,Daniela,Vergara,Valenzuela,Daniela Vergara Valenzuela,cli038@example.invalid,+56 9 XXXX 0038,Quilpué
+INST039,CLI039,Pilar,Valenzuela,López,Pilar Valenzuela López,cli039@example.invalid,+56 9 XXXX 0039,Casablanca
+INST040,CLI040,Juan,Díaz,Rivera,Juan Díaz Rivera,cli040@example.invalid,+56 9 XXXX 0040,Concón
+INST041,CLI041,María,Espinoza,Díaz,María Espinoza Díaz,cli041@example.invalid,+56 9 XXXX 0041,Quilpué
+INST042,CLI042,Carlos,Herrera,Sepúlveda,Carlos Herrera Sepúlveda,cli042@example.invalid,+56 9 XXXX 0042,Viña del Mar
+INST043,CLI043,Rodrigo,Espinoza,Pérez,Rodrigo Espinoza Pérez,cli043@example.invalid,+56 9 XXXX 0043,Villa Alemana
+INST044,CLI044,Patricia,Vásquez,Flores,Patricia Vásquez Flores,cli044@example.invalid,+56 9 XXXX 0044,Quillota
+INST045,CLI045,Carlos,Hernández,Vásquez,Carlos Hernández Vásquez,cli045@example.invalid,+56 9 XXXX 0045,Olmué
+INST046,CLI046,Ricardo,Pérez,Castillo,Ricardo Pérez Castillo,cli046@example.invalid,+56 9 XXXX 0046,Quillota
+INST047,CLI047,Fernando,Salazar,Torres,Fernando Salazar Torres,cli047@example.invalid,+56 9 XXXX 0047,Villa Alemana
+INST048,CLI048,Gabriela,Herrera,Contreras,Gabriela Herrera Contreras,cli048@example.invalid,+56 9 XXXX 0048,Villa Alemana
+INST049,CLI049,Cristian,Muñoz,Álvarez,Cristian Muñoz Álvarez,cli049@example.invalid,+56 9 XXXX 0049,Viña del Mar
+INST050,CLI050,Lorena,Valenzuela,Martínez,Lorena Valenzuela Martínez,cli050@example.invalid,+56 9 XXXX 0050,Valparaíso

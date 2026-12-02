@@ -79,22 +79,29 @@ se fundamenta en la documentación técnica publicada
 por RUUF, empresa dedicada a instalaciones
 fotovoltaicas residenciales.
 
+
 #### Especificaciones técnicas
 
 | Característica | Canadian Solar | Trina Solar | Jinko Solar |
 |---|---:|---:|---:|
 | Potencia nominal (Wp) | 550 | 500 | 585 |
-| Eficiencia (%) | 21,5 | 20,9 | 22,65 |
+| Eficiencia (%) | 21,5 | 20,7 | 22,65 |
 | Voltaje de operación (V) | 41,7 | 42,8 | 44,02 |
 | Corriente de operación (A) | 13,20 | 11,69 | 13,29 |
 | Voltaje de circuito abierto (V) | 49,6 | 51,7 | 52,70 |
 | Corriente de cortocircuito (A) | 14,00 | 12,28 | 14,01 |
-| Coeficiente térmico de potencia (%/°C) | -0,34 | -0,36 | -0,29 |
+| Coeficiente térmico de potencia (%/°C) | -0,34 | -0,34 | -0,29 |
+| Coeficiente térmico de Voc (%/°C) | -0,26 | -0,25 | -0,25 |
+| Coeficiente térmico de Isc (%/°C) | 0,05 | 0,04 | 0,045 |
 
-Las potencias nominales corresponden a condiciones
-estándar de ensayo (STC), que consideran una
-irradiancia de 1000 W/m², una temperatura de celda
-de 25 °C y un espectro solar AM 1,5.
+Los coeficientes térmicos permiten representar
+las variaciones de potencia, voltaje y corriente
+asociadas a la temperatura de los módulos.
+
+Estos parámetros se utilizarán posteriormente
+en la evaluación preliminar de compatibilidad
+eléctrica y en el modelamiento de la producción
+energética.
 
 #### Justificación de la selección
 
