@@ -85,6 +85,13 @@ from components.comunes import (
 from components.mapas import mapa_frame
 from components.comunes import link_cliente, link_direccion
 from components.graficos import stylefig, energy_fig
+from components.recomendaciones import (
+    page_recommendations,
+    recommendations_content,
+    exploration_panel,
+    exploration_content,
+)
+from services.gestion_recomendaciones import guardar_decision
 from components.calendario import day_rows
 from components.modales import nav_back, client_modal, client_tab, render_modal_content
 from recursos_locales import VENDOR, local_or_remote
@@ -368,7 +375,7 @@ def page_monitor():
     o = client_options()
     return [
         title(
-            "Monitoreo energético",
+            "Análisis energético",
             "Producción diaria esperada y observada simulada. Los datos faltantes se mantienen como vacíos.",
         ),
         panel(
@@ -401,6 +408,7 @@ def page_monitor():
                 html.Div(id="monitor-content", className="mt-3"),
             ]
         ),
+        exploration_panel(),
     ]
 
 
@@ -1045,29 +1053,41 @@ def page_results():
 # ---------- Ventanas modales ----------
 
 
+def page_agenda():
+    return [
+        title("Agenda", "Coordina y ejecuta las decisiones técnicas."),
+        dcc.Tabs(
+            value="cal",
+            children=[
+                dcc.Tab(label="Calendario", value="cal", children=page_calendar()),
+                dcc.Tab(
+                    label="Contactos y solicitudes",
+                    value="contacts",
+                    children=page_requests(),
+                ),
+                dcc.Tab(
+                    label="Proponer jornada", value="plan", children=page_optimization()
+                ),
+            ],
+        ),
+    ]
+
+
 PAGES = {
     "Inicio": page_home,
     "Clientes": page_clients,
+    "Análisis energético": page_monitor,
+    "Recomendaciones": page_recommendations,
+    "Agenda": page_agenda,
     "Mapa": page_map,
-    "Diagnóstico": page_diagnostic,
-    "Monitoreo": page_monitor,
-    "Alertas": page_alerts,
-    "Solicitudes": page_requests,
-    "Optimización": page_optimization,
-    "Calendario": page_calendar,
-    "Resultados": page_results,
 }
 ICONS = {
     "Inicio": "⌂",
     "Clientes": "♙",
+    "Análisis energético": "↗",
+    "Recomendaciones": "!",
+    "Agenda": "▦",
     "Mapa": "⌖",
-    "Diagnóstico": "▥",
-    "Monitoreo": "↗",
-    "Alertas": "!",
-    "Solicitudes": "✉",
-    "Optimización": "⌁",
-    "Calendario": "▦",
-    "Resultados": "▤",
 }
 
 app.layout = html.Div(
@@ -1182,6 +1202,24 @@ app.layout = html.Div(
 )
 def render_page(page, revision):
     return PAGES.get(page, page_home)()
+
+
+@app.callback(
+    Output("rec-content", "children"),
+    Input("rec-order", "value"),
+    Input("rec-status", "value"),
+)
+def filter_recommendations(criterion, status):
+    return recommendations_content(criterion, status)
+
+
+@app.callback(
+    Output("expl-content", "children"),
+    Input("expl-loss", "value"),
+    Input("expl-days", "value"),
+)
+def filter_exploration(loss, days):
+    return exploration_content(loss, days)
 
 
 @app.callback(
@@ -1432,29 +1470,9 @@ def modal_actions(
                 newcontext = next_context("client", first)
                 message = f"Mantención {mid} registrada. Estado preventivo actualizado."
             elif kind == "alert":
-                a = con.execute(
-                    "SELECT * FROM alertas WHERE id_alerta=?", (first,)
-                ).fetchone()
-                status = f.get("alert-status")
-                if not a or status not in ["Pendiente", "En revisión", "Atendida"]:
-                    raise ValueError("Selecciona una gestión válida.")
-                note = f.get("note") or ""
-                con.execute(
-                    "INSERT INTO gestion_alertas VALUES (?,?,?,?) ON CONFLICT(id_alerta) DO UPDATE SET gestion=excluded.gestion,fecha=excluded.fecha,nota=excluded.nota",
-                    (first, status, str(hoy()), note),
-                )
-                event(
-                    con,
-                    a["id_cliente"],
-                    a["id_instalacion"],
-                    hoy(),
-                    "Gestión de alerta",
-                    a["tipo_alerta"],
-                    f"{status}. {note}",
-                    first,
-                )
-                message = "Gestión registrada; se conserva el estado de detección."
-                newcontext = next_context("client", a["id_cliente"])
+                cid = guardar_decision(con, first, f.get("alert-status"), f.get("note"))
+                message = "Decisión registrada; se conserva el estado de detección y no se crea una visita automáticamente."
+                newcontext = next_context("client", cid)
             elif kind == "contact":
                 coid, vid = register_contact(
                     con,

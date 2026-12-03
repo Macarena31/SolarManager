@@ -49,6 +49,41 @@ def energy_fig(iid=None, start=None, end=None, *, data=None):
             connectgaps=False,
         )
     )
+    # El umbral operativo no es un intervalo de confianza.
+    eligible = m["energia_esperada_kwh"].ge(1)
+    fig.add_trace(
+        go.Scatter(
+            x=m["fecha"],
+            y=(0.85 * m["energia_esperada_kwh"]).where(eligible),
+            name="Umbral operativo (85 %)",
+            line=dict(color="#b56538", dash="dot"),
+            connectgaps=False,
+        )
+    )
+    low = (
+        eligible
+        & m["energia_observada_kwh"].notna()
+        & m["energia_observada_kwh"].lt(0.85 * m["energia_esperada_kwh"])
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=m.loc[low, "fecha"],
+            y=m.loc[low, "energia_observada_kwh"],
+            mode="markers",
+            name="Día bajo el umbral",
+            marker=dict(color="#c43c3c", size=6),
+        )
+    )
+    missing = m["energia_observada_kwh"].isna()
+    fig.add_trace(
+        go.Scatter(
+            x=m.loc[missing, "fecha"],
+            y=m.loc[missing, "energia_esperada_kwh"],
+            mode="markers",
+            name="Sin dato observado (marca en esperada)",
+            marker=dict(symbol="x", color="#7a8b85", size=9),
+        )
+    )
     fig.update_yaxes(title="Energía (kWh)")
     fig.update_xaxes(title="Fecha")
     return stylefig(fig, 370)

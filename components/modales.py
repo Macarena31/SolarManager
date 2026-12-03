@@ -6,6 +6,7 @@ import dash_bootstrap_components as dbc
 from config import HORARIOS
 from database import read, read_filtered, get_client, connection
 from services.alertas import alert_view
+from services.gestion_recomendaciones import recomendacion, GESTIONES
 from services.clientes import cartera
 from services.agenda import day_agenda, minutes
 from services.fechas import hoy, to_date
@@ -421,7 +422,7 @@ def render_modal_content(context):
         a = alert_view()
         r = a[a.id_alerta.eq(first)].iloc[0]
         cid = r.id_cliente
-        return "Gestión de alerta", [
+        return "Revisar recomendación", [
             html.H5(r.tipo_alerta),
             html.P(
                 [
@@ -431,20 +432,26 @@ def render_modal_content(context):
             ),
             badge(r.prioridad),
             html.P(txt(r.descripcion), className="mt-2"),
+            dbc.Alert(recomendacion(r.tipo_alerta), color="light"),
+            dcc.Graph(
+                figure=energy_fig(r.id_instalacion, start=r.fecha_inicio, end=None)
+            )
+            if r.origen == "Monitoreo energético"
+            else html.Div(),
             html.P(
                 f"Detección: {r.estado}. La gestión manual no altera la señal energética histórica.",
                 className="muted",
             ),
             field(
                 "alert-status",
-                "Estado de gestión",
+                "Decisión del técnico",
                 r.gestion,
-                options=options(["Pendiente", "En revisión", "Atendida"]),
+                options=options(GESTIONES),
             ),
             field("note", "Nota de seguimiento", txt(r.nota, ""), "textarea", rows=3),
             html.Div(
                 [
-                    action("alert", first, "Guardar gestión", "success"),
+                    action("alert", first, "Guardar decisión", "success"),
                     opener(
                         "contact",
                         f"{cid}|WhatsApp|{first}|alerta",
