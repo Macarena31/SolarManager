@@ -1,1072 +1,2726 @@
 # -*- coding: utf-8 -*-
-"""
-SolarManager
-Aplicación de gestión y optimización de mantenimiento de instalaciones solares.
-
-Instalación:
-    pip install dash dash-bootstrap-components pandas plotly
-
-Ejecución:
-    python solarmanager_estilo_solar.py
-
-Luego abrir en el navegador: http://127.0.0.1:8050
-La información se guarda localmente en solarmanager.db (SQLite).
+"""Solar Manager | avance funcional (datos sintéticos).
+Ejecutar desde el repositorio: python solarmanager.py
+CSV de origen: ingenieria_datos/datos_sinteticos/
+SQLite local: solarmanager_integrado.db (se inicializa una sola vez).
 """
 
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from contextlib import contextmanager, closing
 import calendar
-import math
+import html as html_escape
 import sqlite3
-
+import sys
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
-from dash import Dash, Input, Output, State, ALL, dash_table, dcc, html, ctx, no_update
-import dash_bootstrap_components as dbc
+import numpy as np
 
-
-# ============================================================
-# 1. CONFIGURACIÓN GENERAL Y BASE DE DATOS
-# ============================================================
-
-DB_NAME = "solarmanager.db"
-PURPLE = "#16845b"
-DARK = "#f3f7f5"
-PANEL = "#ffffff"
-BORDER = "#dce7e1"
-MUTED = "#64748b"
-
-def get_connection():
-    return sqlite3.connect(DB_NAME, timeout=10)
-
-def init_db():
-    with get_connection() as con:
-        cur = con.cursor()
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS clients (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nombre TEXT NOT NULL,
-                correo TEXT,
-                telefono TEXT,
-                direccion TEXT,
-                comuna TEXT,
-                lat REAL,
-                lon REAL,
-                paneles INTEGER DEFAULT 0,
-                potencia REAL DEFAULT 0,
-                ultima_mantencion TEXT,
-                perdida REAL DEFAULT 0,
-                suciedad REAL DEFAULT 0,
-                duracion REAL DEFAULT 1,
-                costo REAL DEFAULT 0,
-                estado TEXT DEFAULT 'Pendiente'
-            )
-        """)
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS appointments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                client_id INTEGER NOT NULL,
-                fecha TEXT NOT NULL,
-                hora TEXT NOT NULL,
-                duracion REAL DEFAULT 1,
-                estado TEXT DEFAULT 'Agendada',
-                notas TEXT,
-                FOREIGN KEY(client_id) REFERENCES clients(id)
-            )
-        """)
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS requests (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                client_id INTEGER NOT NULL,
-                fecha_aviso TEXT NOT NULL,
-                respuesta TEXT DEFAULT 'Sin respuesta',
-                FOREIGN KEY(client_id) REFERENCES clients(id)
-            )
-        """)
-        con.commit()
-
-    # Cargar datos demostrativos solo cuando la base está vacía.
-    with get_connection() as con:
-        count = con.execute("SELECT COUNT(*) FROM clients").fetchone()[0]
-        if count == 0:
-            demo = [
-                ("Ana Torres", "ana.torres@email.com", "+56 9 1111 1111", "Av. Los Pinos 120", "La Ligua", -32.452, -71.231, 18, 7.2, "2026-05-10", 24, 85, 2.0, 95000, "Pendiente"),
-                ("Carlos Muñoz", "c.munoz@email.com", "+56 9 2222 2222", "Calle Central 45", "La Ligua", -32.466, -71.225, 12, 5.0, "2026-08-20", 12, 45, 1.5, 70000, "Pendiente"),
-                ("Fernanda Rojas", "f.rojas@email.com", "+56 9 3333 3333", "Camino El Sol 890", "Papudo", -32.506, -71.447, 24, 9.6, "2026-03-15", 31, 92, 2.5, 120000, "Pendiente"),
-                ("Diego Pérez", "diego.p@email.com", "+56 9 4444 4444", "Pasaje Norte 22", "Zapallar", -32.553, -71.461, 10, 4.0, "2026-09-05", 8, 30, 1.0, 60000, "Pendiente"),
-                ("Camila Silva", "camila.s@email.com", "+56 9 5555 5555", "Los Aromos 330", "La Ligua", -32.438, -71.218, 16, 6.4, "2026-04-22", 27, 76, 2.0, 90000, "Pendiente"),
-                ("Jorge Díaz", "jorge.d@email.com", "+56 9 6666 6666", "Ruta E-30-F km 3", "Papudo", -32.517, -71.435, 20, 8.0, "2026-07-01", 15, 58, 1.8, 85000, "Pendiente"),
-                ("Valentina Soto", "v.soto@email.com", "+56 9 7777 7777", "Calle Mirador 70", "Zapallar", -32.548, -71.455, 14, 5.6, "2026-02-10", 35, 95, 2.5, 125000, "Pendiente"),
-                ("Matías López", "matias.l@email.com", "+56 9 8888 8888", "Av. Costanera 510", "Papudo", -32.508, -71.443, 8, 3.2, "2026-10-01", 5, 20, 1.0, 55000, "Pendiente"),
-            ]
-            con.executemany("""
-                INSERT INTO clients
-                (nombre,correo,telefono,direccion,comuna,lat,lon,paneles,potencia,
-                 ultima_mantencion,perdida,suciedad,duracion,costo,estado)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, demo)
-            con.commit()
-
-def read_clients():
-    with get_connection() as con:
-        return pd.read_sql_query("SELECT * FROM clients ORDER BY id", con)
-
-def read_appointments():
-    with get_connection() as con:
-        return pd.read_sql_query("""
-            SELECT a.*, c.nombre, c.comuna
-            FROM appointments a JOIN clients c ON a.client_id=c.id
-            ORDER BY a.fecha, a.hora
-        """, con)
-
-def read_requests():
-    with get_connection() as con:
-        return pd.read_sql_query("""
-            SELECT r.*, c.nombre, c.correo
-            FROM requests r JOIN clients c ON r.client_id=c.id
-            ORDER BY r.id DESC
-        """, con)
-
-def priority_score(df):
-    """Índice 0-100: pérdida de rendimiento, antigüedad y suciedad."""
-    if df.empty:
-        return df.assign(prioridad=pd.Series(dtype=float))
-    today = date.today()
-    last = pd.to_datetime(df["ultima_mantencion"], errors="coerce")
-    days = (pd.Timestamp(today) - last).dt.days.fillna(365).clip(lower=0)
-    # Escalas normalizadas para que los criterios sean comparables.
-    antiguedad = (days / 365 * 100).clip(0, 100)
-    perdida = pd.to_numeric(df["perdida"], errors="coerce").fillna(0).clip(0, 100)
-    suciedad = pd.to_numeric(df["suciedad"], errors="coerce").fillna(0).clip(0, 100)
-    result = df.copy()
-    result["dias_desde_mantencion"] = days
-    result["prioridad"] = (0.4 * perdida + 0.3 * antiguedad + 0.3 * suciedad).round(1)
-    return result
-
-def haversine(lat1, lon1, lat2, lon2):
-    """Distancia aproximada en kilómetros entre dos coordenadas."""
-    r = 6371
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = math.radians(lat2 - lat1)
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
-
-def optimize_jobs(hours):
-    """
-    Selección tipo mochila 0-1 mediante programación dinámica discreta
-    (resolución de 0,1 horas), seguida de una ruta voraz por vecino más cercano.
-    La ruta es una heurística y no garantiza el óptimo global del TSP.
-    """
-    df = priority_score(read_clients())
-    if df.empty:
-        return df, 0.0, []
-    candidates = df[df["estado"].isin(["Aceptada", "Pendiente"])].copy()
-    candidates["duracion"] = pd.to_numeric(candidates["duracion"], errors="coerce").fillna(1).clip(lower=0.1)
-    candidates = candidates.sort_values("prioridad", ascending=False)
-    capacity = max(0, int(round(float(hours) * 10)))
-    items = [(int(row.id), int(round(row.duracion * 10)), float(row.prioridad))
-             for row in candidates.itertuples()]
-    # DP: maximiza prioridad total sin superar las horas disponibles.
-    dp = [0.0] * (capacity + 1)
-    chosen = [[ ] for _ in range(capacity + 1)]
-    for cid, weight, value in items:
-        if weight > capacity:
-            continue
-        for cap in range(capacity, weight - 1, -1):
-            candidate = dp[cap - weight] + value
-            if candidate > dp[cap]:
-                dp[cap] = candidate
-                chosen[cap] = chosen[cap - weight] + [cid]
-    best_cap = max(range(capacity + 1), key=lambda c: dp[c])
-    selected_ids = chosen[best_cap]
-    selected = candidates[candidates["id"].isin(selected_ids)].copy()
-
-    # Ruta por vecino más cercano: punto inicial = primera instalación seleccionada.
-    route = []
-    if not selected.empty:
-        remaining = selected.to_dict("records")
-        current = remaining.pop(0)
-        route.append(current)
-        while remaining:
-            nxt = min(remaining, key=lambda x: haversine(
-                current["lat"], current["lon"], x["lat"], x["lon"]))
-            remaining.remove(nxt)
-            route.append(nxt)
-            current = nxt
-    selected = pd.DataFrame(route)
-    total_hours = float(selected["duracion"].sum()) if not selected.empty else 0.0
-    return selected, total_hours, route
-
-
-# ============================================================
-# 2. INICIALIZACIÓN Y COMPONENTES VISUALES
-# ============================================================
-
-init_db()
-app = Dash(__name__, external_stylesheets=[dbc.themes.BOOTSTRAP],
-           suppress_callback_exceptions=True)
-app.title = "SolarManager"
-
-def card(title, value, subtitle="", accent=PURPLE):
-    return dbc.Card(
-        dbc.CardBody([
-            html.Div(title, className="kpi-title"),
-            html.Div(value, className="kpi-value", style={"color": accent}),
-            html.Div(subtitle, className="kpi-subtitle")
-        ]),
-        className="kpi-card h-100"
-    )
-
-def section_title(title, subtitle=None):
-    return html.Div([
-        html.H3(title, className="section-title"),
-        html.P(subtitle, className="section-subtitle") if subtitle else None
-    ])
-
-def make_table(df, columns, table_id, editable=False, page_size=8):
-    return dash_table.DataTable(
-        id=table_id,
-        data=df.to_dict("records"),
-        columns=[{"name": label, "id": key, "editable": editable and key not in ["id"]} for key, label in columns],
-        editable=editable,
-        row_selectable="single",
-        page_size=page_size,
-        sort_action="native",
-        filter_action="native",
-        style_table={"overflowX": "auto"},
-        style_header={"backgroundColor": "#eaf5ef", "color": "#176b4b", "fontWeight": "700",
-                      "border": f"1px solid {BORDER}", "padding": "12px"},
-        style_cell={"backgroundColor": PANEL, "color": "#26352e", "border": f"1px solid {BORDER}",
-                    "padding": "10px", "fontFamily": "Segoe UI", "fontSize": "13px",
-                    "textAlign": "left", "minWidth": "90px", "maxWidth": "220px",
-                    "whiteSpace": "normal", "height": "auto"},
-        style_data_conditional=[
-            {"if": {"state": "selected"}, "backgroundColor": "#e4f4eb", "border": f"1px solid {PURPLE}"}
-        ]
-    )
-
-def build_home():
-    clients = priority_score(read_clients())
-    appointments = read_appointments()
-    pending = int((clients["estado"] == "Pendiente").sum()) if not clients.empty else 0
-    urgent = int((clients["prioridad"] >= 70).sum()) if not clients.empty else 0
-    today = date.today().isoformat()
-    today_visits = int((appointments["fecha"] == today).sum()) if not appointments.empty else 0
-    completed = int((appointments["estado"] == "Completada").sum()) if not appointments.empty else 0
-
-    if not clients.empty:
-        top = clients.sort_values("prioridad", ascending=False).head(6)
-        fig = px.bar(top.sort_values("prioridad"), x="prioridad", y="nombre", orientation="h",
-                     color="prioridad", color_continuous_scale=["#b7e4c7", "#16845b"],
-                     labels={"prioridad": "Prioridad", "nombre": "Cliente"})
-        fig.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                          margin=dict(l=10, r=10, t=20, b=10), coloraxis_showscale=False,
-                          xaxis=dict(range=[0, 100], gridcolor=BORDER),
-                          yaxis=dict(title=""))
-    else:
-        fig = go.Figure()
-    upcoming = appointments[appointments["fecha"] >= today].head(5) if not appointments.empty else appointments
-    upcoming_view = html.Div("No hay visitas próximas.", className="empty-state") if upcoming.empty else dbc.ListGroup([
-        dbc.ListGroupItem([
-            html.Div([
-                html.Strong(row["nombre"]),
-                html.Span(f'{row["fecha"]} · {row["hora"]}', className="float-end small-muted")
-            ]),
-            html.Div(f'{row["comuna"]} · {row["duracion"]} h · {row["estado"]}', className="small-muted")
-        ], className="list-dark") for _, row in upcoming.iterrows()
-    ], flush=True)
-
-    return html.Div([
-        html.Div([
-            html.Div("ENERGÍA LIMPIA · PLANIFICACIÓN INTELIGENTE", className="hero-kicker"),
-            html.H2("Haz que cada visita cuente", className="hero-title"),
-            html.P("Organiza tus mantenciones y aprovecha mejor cada jornada solar.", className="hero-copy")
-        ], className="solar-hero"),
-        section_title("Panel general", "Resumen de tu cartera de instalaciones y actividades."),
-        dbc.Row([
-            dbc.Col(card("Instalaciones registradas", len(clients), "Clientes en la cartera"), md=3),
-            dbc.Col(card("Mantenciones pendientes", pending, "Requieren planificación", "#c4b5fd"), md=3),
-            dbc.Col(card("Prioridad alta", urgent, "Índice igual o superior a 70", "#f0b56b"), md=3),
-            dbc.Col(card("Visitas para hoy", today_visits, f"{completed} mantenciones completadas", "#83d6b0"), md=3),
-        ], className="g-3 mb-4"),
-        dbc.Row([
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Instalaciones con mayor prioridad", className="card-heading"),
-                dcc.Graph(figure=fig, config={"displayModeBar": False}, style={"height": "330px"})
-            ]), className="content-card"), md=7),
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Próximas visitas", className="card-heading"),
-                upcoming_view
-            ]), className="content-card"), md=5)
-        ], className="g-3")
-    ])
-
-def build_clients():
-    df = read_clients()
-    cols = [("id", "ID"), ("nombre", "Cliente"), ("correo", "Correo"), ("telefono", "Teléfono"),
-            ("comuna", "Comuna"), ("paneles", "Paneles"), ("potencia", "kW"),
-            ("ultima_mantencion", "Última mantención"), ("estado", "Estado")]
-    return html.Div([
-        section_title("Gestión de clientes", "Registra instalaciones y mantén actualizada la información de contacto."),
-        dbc.Card(dbc.CardBody([
-            html.H5("Agregar una instalación", className="card-heading"),
-            dbc.Row([
-                dbc.Col([dbc.Label("Nombre del cliente"), dbc.Input(id="new-name", placeholder="Nombre y apellido")], md=4),
-                dbc.Col([dbc.Label("Correo electrónico"), dbc.Input(id="new-email", type="email", placeholder="correo@ejemplo.cl")], md=4),
-                dbc.Col([dbc.Label("Teléfono"), dbc.Input(id="new-phone", placeholder="+56 9 ...")], md=4),
-                dbc.Col([dbc.Label("Dirección"), dbc.Input(id="new-address", placeholder="Calle y número")], md=4),
-                dbc.Col([dbc.Label("Comuna"), dbc.Input(id="new-town", placeholder="Comuna")], md=4),
-                dbc.Col([dbc.Label("Cantidad de paneles"), dbc.Input(id="new-panels", type="number", min=0, value=12)], md=4),
-                dbc.Col([dbc.Label("Potencia (kW)"), dbc.Input(id="new-power", type="number", min=0, value=5.0, step=0.1)], md=3),
-                dbc.Col([dbc.Label("Pérdida de rendimiento (%)"), dbc.Input(id="new-loss", type="number", min=0, max=100, value=10)], md=3),
-                dbc.Col([dbc.Label("Suciedad (0-100)"), dbc.Input(id="new-dirt", type="number", min=0, max=100, value=30)], md=3),
-                dbc.Col([dbc.Label("Duración (horas)"), dbc.Input(id="new-duration", type="number", min=0.1, value=1.5, step=0.1)], md=3),
-                dbc.Col([dbc.Label("Última mantención"), dcc.DatePickerSingle(id="new-last", date=date.today() - timedelta(days=180), display_format="DD/MM/YYYY", className="date-picker")], md=4),
-                dbc.Col([dbc.Label("Latitud"), dbc.Input(id="new-lat", type="number", value=-32.45, step=0.001)], md=4),
-                dbc.Col([dbc.Label("Longitud"), dbc.Input(id="new-lon", type="number", value=-71.23, step=0.001)], md=4),
-            ], className="g-3"),
-            html.Div([
-                dbc.Button("＋ Agregar cliente", id="add-client", color="primary", className="mt-3"),
-                html.Span(id="client-feedback", className="feedback ms-3")
-            ])
-        ]), className="content-card mb-4"),
-        dbc.Card(dbc.CardBody([
-            html.Div([
-                html.H5("Cartera de instalaciones", className="card-heading mb-0"),
-                dbc.Button("Eliminar seleccionado", id="delete-client", color="danger", outline=True, size="sm")
-            ], className="d-flex justify-content-between align-items-center mb-3"),
-            make_table(df, cols, "clients-table", editable=True, page_size=8),
-            html.Div("Puedes editar directamente las celdas de la tabla. Los cambios se guardan al presionar «Guardar cambios».", className="small-muted mt-2"),
-            dbc.Button("Guardar cambios", id="save-clients", color="secondary", outline=True, className="mt-2"),
-            html.Span(id="save-feedback", className="feedback ms-3")
-        ]), className="content-card")
-    ])
-
-def build_diagnostics():
-    df = priority_score(read_clients())
-    if not df.empty:
-        plot = px.bar(df.sort_values("prioridad", ascending=True), x="prioridad", y="nombre",
-                      orientation="h", color="prioridad", color_continuous_scale=["#b7e4c7", "#16845b"],
-                      labels={"prioridad": "Índice de prioridad", "nombre": "Cliente"})
-        plot.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                           margin=dict(l=10, r=10, t=20, b=10), coloraxis_showscale=False,
-                           xaxis=dict(range=[0, 100], gridcolor=BORDER), yaxis=dict(title=""))
-    else:
-        plot = go.Figure()
-    cols = [("nombre", "Cliente"), ("perdida", "Pérdida (%)"), ("dias_desde_mantencion", "Días desde visita"),
-            ("suciedad", "Suciedad"), ("prioridad", "Prioridad"), ("estado", "Estado")]
-    return html.Div([
-        section_title("Diagnóstico y prioridades", "El índice permite ordenar las instalaciones según su necesidad de mantenimiento."),
-        dbc.Card(dbc.CardBody([
-            html.Div("Índice propuesto: P = 0,4 · pérdida + 0,3 · antigüedad normalizada + 0,3 · suciedad",
-                     className="formula-text"),
-            html.Div("Los tres componentes se expresan en una escala de 0 a 100.", className="small-muted")
-        ]), className="content-card mb-3"),
-        dbc.Row([
-            dbc.Col(dbc.Card(dbc.CardBody(dcc.Graph(figure=plot, config={"displayModeBar": False},
-                                                     style={"height": "390px"})), className="content-card"), md=7),
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Interpretación", className="card-heading"),
-                html.Div([html.Span("80–100", className="priority-tag high"), " Atención prioritaria"]),
-                html.Div([html.Span("50–79", className="priority-tag medium"), " Atención media"], className="mt-3"),
-                html.Div([html.Span("0–49", className="priority-tag low"), " Seguimiento"], className="mt-3"),
-                html.Hr(className="divider"),
-                html.P("La ponderación es configurable a nivel de modelo. Para esta primera versión se utilizan pesos 0,4; 0,3 y 0,3.")
-            ]), className="content-card"), md=5)
-        ], className="g-3"),
-        dbc.Card(dbc.CardBody([
-            html.H5("Detalle por instalación", className="card-heading"),
-            make_table(df, cols, "diagnostic-table", page_size=8)
-        ]), className="content-card mt-3")
-    ])
-
-def build_requests():
-    clients = read_clients()
-    requests = read_requests()
-    client_options = [{"label": f'{r.nombre} · {r.comuna}', "value": int(r.id)} for r in clients.itertuples()]
-    cols = [("id", "Solicitud"), ("nombre", "Cliente"), ("fecha_aviso", "Fecha de aviso"), ("respuesta", "Respuesta")]
-    return html.Div([
-        section_title("Solicitudes de mantenimiento", "Registra los avisos enviados y la respuesta de cada cliente."),
-        dbc.Card(dbc.CardBody([
-            html.H5("Registrar aviso", className="card-heading"),
-            dbc.Row([
-                dbc.Col([dbc.Label("Cliente"), dcc.Dropdown(id="request-client", options=client_options,
-                                                            placeholder="Selecciona un cliente", className="dark-dropdown")], md=5),
-                dbc.Col([dbc.Label("Fecha del aviso"), dcc.DatePickerSingle(id="request-date", date=date.today(),
-                                                                           display_format="DD/MM/YYYY", className="date-picker")], md=3),
-                dbc.Col([dbc.Label("Respuesta"), dcc.Dropdown(id="request-status",
-                    options=[{"label": x, "value": x} for x in ["Sin respuesta", "Aceptada", "Rechazada"]],
-                    value="Sin respuesta", clearable=False, className="dark-dropdown")], md=4)
-            ], className="g-3"),
-            dbc.Button("Guardar solicitud", id="save-request", color="primary", className="mt-3"),
-            html.Span(id="request-feedback", className="feedback ms-3")
-        ]), className="content-card mb-4"),
-        dbc.Card(dbc.CardBody([
-            html.H5("Historial de solicitudes", className="card-heading"),
-            make_table(requests, cols, "requests-table")
-        ]), className="content-card")
-    ])
-
-def next_week_monday():
-    today = date.today()
-    return today + timedelta(days=(7 - today.weekday()))
-
-
-def build_optimization():
-    df = priority_score(read_clients())
-    pending_count = int(df["estado"].isin(["Aceptada", "Pendiente"]).sum()) if not df.empty else 0
-    monday = next_week_monday()
-    day_names = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
-    day_keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-    schedule_rows = []
-    for i, (name, key) in enumerate(zip(day_names, day_keys)):
-        d = monday + timedelta(days=i)
-        schedule_rows.append(dbc.Col(dbc.Card(dbc.CardBody([
-            html.Div(name, className="fw-bold mb-1"),
-            html.Div(d.strftime("%d/%m/%Y"), className="small-muted mb-2"),
-            dcc.Checklist(id={"type": "workday-enabled", "day": key},
-                          options=[{"label": "Trabajo este día", "value": "yes"}], value=[]),
-            dbc.Label("Horas disponibles", className="mt-2"),
-            dbc.Input(id={"type": "workday-hours", "day": key}, type="number",
-                      min=0.5, max=9, step=0.5, value=6),
-            dbc.Label("Jornada", className="mt-2"),
-            dcc.Dropdown(id={"type": "workday-shift", "day": key},
-                         options=[{"label": "Día · 08:00 a 17:00", "value": "dia"},
-                                  {"label": "Tarde · 14:00 a 22:00", "value": "tarde"}],
-                         value="dia", clearable=False, className="dark-dropdown")
-        ]), className="content-card h-100"), xs=12, sm=6, md=4, lg=3))
-
-    return html.Div([
-        section_title("Planificación y optimización semanal",
-                      "Organiza la próxima semana: activa tus días de trabajo, define las horas y elige la jornada."),
-        dbc.Card(dbc.CardBody([
-            html.Div([
-                html.Div([html.H5("Disponibilidad de la próxima semana", className="card-heading mb-1"),
-                          html.Div(f"Semana del {monday.strftime('%d/%m/%Y')} al {(monday + timedelta(days=6)).strftime('%d/%m/%Y')}", className="small-muted")]),
-                html.Span(f"{pending_count} instalaciones pendientes o aceptadas", className="small-muted")
-            ], className="d-flex justify-content-between align-items-center flex-wrap mb-3"),
-            dbc.Row(schedule_rows, className="g-3"),
-            dbc.Button("Optimizar y agendar semana", id="run-optimization", color="primary", className="w-100 mt-4"),
-            html.Div("La aplicación distribuirá los trabajos priorizados sin superar las horas disponibles de cada día. Las visitas generadas se guardarán en el calendario mensual.", className="small-muted mt-2")
-        ]), className="content-card mb-4"),
-        dbc.Row([
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Criterio del modelo", className="card-heading"),
-                html.P("1. Prioridad: combina pérdida de rendimiento, antigüedad y suciedad."),
-                html.P("2. Asignación: selecciona trabajos de mayor prioridad que quepan en la disponibilidad diaria."),
-                html.P("3. Horario: ordena los trabajos dentro de cada jornada y asigna horas consecutivas."),
-                html.P("4. Restricción: las horas de mantenimiento de cada día no superan las horas indicadas."),
-                html.Div("Los tiempos de traslado no están incluidos en la capacidad horaria; se pueden incorporar como mejora del modelo.", className="small-muted")
-            ]), className="content-card"), md=12)
-        ], className="g-3"),
-        html.Div(id="optimization-output", className="mt-4")
-    ])
-
-def build_calendar(year=None, month=None):
-    year = year or date.today().year
-    month = month or date.today().month
-    appointments = read_appointments()
-    cal = calendar.Calendar(firstweekday=0)
-    weeks = cal.monthdayscalendar(year, month)
-    weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
-    cells = [dbc.Col(html.Div(day, className="calendar-weekday"), width=True) for day in weekdays]
-    grid = [dbc.Row(cells, className="g-1 mb-2")]
-    for week in weeks:
-        row = []
-        for day in week:
-            if day == 0:
-                row.append(dbc.Col(html.Div(className="calendar-empty"), width=True))
-                continue
-            current = date(year, month, day).isoformat()
-            day_events = appointments[appointments["fecha"] == current] if not appointments.empty else appointments
-            event_nodes = []
-            for _, event in day_events.iterrows():
-                event_nodes.append(html.Div([
-                    html.Div(str(event["hora"]), className="event-time"),
-                    html.Div(str(event["nombre"]), className="event-name"),
-                    html.Div(str(event["estado"]), className="event-status")
-                ], className="calendar-event"))
-            row.append(dbc.Col(html.Div([
-                html.Div(str(day), className="calendar-day-number"),
-                html.Div(event_nodes, className="calendar-events")
-            ], className="calendar-day" + (" today" if current == date.today().isoformat() else "")), width=True))
-        grid.append(dbc.Row(row, className="g-1 mb-1"))
-    month_name = calendar.month_name[month]
-    # Nombre del mes en español.
-    months_es = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-                 "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
-    appointments_options = [{"label": f'{r.nombre} · {r.fecha} {r.hora} · #{r.id}', "value": int(r.id)}
-                            for r in appointments.itertuples()]
-    month_prefix = f"{year:04d}-{month:02d}"
-    month_rows = appointments[appointments["fecha"].str.startswith(month_prefix)] if not appointments.empty else appointments
-    month_listing = (html.Div("No hay visitas agendadas para este mes.", className="empty-state")
-                     if month_rows.empty else dbc.Table([
-        html.Thead(html.Tr([html.Th("Fecha"), html.Th("Hora"), html.Th("Cliente"),
-                            html.Th("Comuna"), html.Th("Duración"), html.Th("Estado")])),
-        html.Tbody([html.Tr([html.Td(r.fecha), html.Td(r.hora), html.Td(r.nombre),
-                             html.Td(r.comuna), html.Td(f"{r.duracion} h"), html.Td(r.estado)])
-                    for r in month_rows.itertuples()])
-    ], bordered=False, hover=True, responsive=True, className="dark-table"))
-    clients = read_clients()
-    client_options = [{"label": f'{r.nombre} · {r.comuna}', "value": int(r.id)} for r in clients.itertuples()]
-    return html.Div([
-        section_title("Calendario de mantenimiento", "Vista mensual de las visitas agendadas. Puedes crear y reagendar citas."),
-        dbc.Card(dbc.CardBody([
-            html.Div([
-                dbc.Button("‹", id="calendar-prev", color="secondary", outline=True, className="month-nav"),
-                html.H4(f"{months_es[month]} {year}", id="calendar-month-title", className="calendar-month-title"),
-                dbc.Button("›", id="calendar-next", color="secondary", outline=True, className="month-nav"),
-                dbc.Button("Hoy", id="calendar-today", color="secondary", outline=True, size="sm", className="ms-auto")
-            ], className="d-flex align-items-center gap-3 mb-3"),
-            html.Div(grid, id="calendar-grid")
-        ]), className="content-card mb-4"),
-        dbc.Row([
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Agendar visita", className="card-heading"),
-                dbc.Label("Cliente"),
-                dcc.Dropdown(id="appointment-client", options=client_options, placeholder="Selecciona cliente", className="dark-dropdown"),
-                dbc.Row([
-                    dbc.Col([dbc.Label("Fecha"), dcc.DatePickerSingle(id="appointment-date", date=date.today(),
-                        display_format="DD/MM/YYYY", className="date-picker")], md=6),
-                    dbc.Col([dbc.Label("Hora"), dbc.Input(id="appointment-time", type="time", value="09:00")], md=6)
-                ], className="g-2 mt-1"),
-                dbc.Label("Duración (horas)", className="mt-2"),
-                dbc.Input(id="appointment-duration", type="number", min=0.5, step=0.5, value=1.5),
-                dbc.Button("＋ Agendar visita", id="create-appointment", color="primary", className="mt-3"),
-                html.Div(id="appointment-feedback", className="feedback mt-2")
-            ]), className="content-card"), md=6),
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Reagendar una visita", className="card-heading"),
-                dbc.Label("Visita que deseas modificar"),
-                dcc.Dropdown(id="reschedule-appointment", options=appointments_options,
-                             placeholder="Selecciona una visita", className="dark-dropdown"),
-                dbc.Row([
-                    dbc.Col([dbc.Label("Nueva fecha"), dcc.DatePickerSingle(id="reschedule-date",
-                        date=date.today(), display_format="DD/MM/YYYY", className="date-picker")], md=6),
-                    dbc.Col([dbc.Label("Nueva hora"), dbc.Input(id="reschedule-time", type="time", value="09:00")], md=6)
-                ], className="g-2 mt-1"),
-                dbc.Button("Guardar nueva fecha y hora", id="save-reschedule", color="secondary", className="mt-3"),
-                html.Div(id="reschedule-feedback", className="feedback mt-2")
-            ]), className="content-card"), md=6)
-        ], className="g-3"),
-        dbc.Card(dbc.CardBody([
-            html.H5("Visitas del mes", className="card-heading"),
-            html.Div(month_listing, id="month-appointments")
-        ]), className="content-card mt-4")
-    ])
-
-def build_results():
-    appointments = read_appointments()
-    clients = priority_score(read_clients())
-    if appointments.empty:
-        return html.Div([
-            section_title("Resultados e informes", "Indicadores de la planificación."),
-            dbc.Alert("Todavía no hay visitas registradas. Agenda visitas para comenzar a generar resultados.", color="secondary")
-        ])
-    total = len(appointments)
-    completed = int((appointments["estado"] == "Completada").sum())
-    hours = float(appointments["duracion"].sum())
-    fig = px.pie(appointments, names="estado", hole=0.55,
-                 color_discrete_sequence=["#a78bfa", "#7b5bb5", "#4d3b68", "#83d6b0"])
-    fig.update_layout(template="plotly_white", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                      margin=dict(l=10, r=10, t=20, b=10), legend_title="")
-    return html.Div([
-        section_title("Resultados e informes", "Seguimiento de la actividad de mantenimiento."),
-        dbc.Row([
-            dbc.Col(card("Visitas registradas", total, "Total histórico"), md=4),
-            dbc.Col(card("Visitas completadas", completed, "Mantenciones realizadas", "#83d6b0"), md=4),
-            dbc.Col(card("Horas agendadas", f"{hours:.1f} h", "Duración acumulada", "#c4b5fd"), md=4)
-        ], className="g-3 mb-4"),
-        dbc.Row([
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Estado de las visitas", className="card-heading"),
-                dcc.Graph(figure=fig, config={"displayModeBar": False}, style={"height": "330px"})
-            ]), className="content-card"), md=5),
-            dbc.Col(dbc.Card(dbc.CardBody([
-                html.H5("Historial de visitas", className="card-heading"),
-                make_table(appointments, [("id", "ID"), ("nombre", "Cliente"), ("fecha", "Fecha"),
-                    ("hora", "Hora"), ("duracion", "Horas"), ("estado", "Estado")], "results-table")
-            ]), className="content-card"), md=7)
-        ], className="g-3")
-    ])
-
-
-# ============================================================
-# 3. ESTRUCTURA PRINCIPAL
-# ============================================================
-
-NAV_ITEMS = [
-    ("home", "⌂", "Inicio"),
-    ("clients", "♙", "Clientes"),
-    ("diagnostics", "◈", "Diagnóstico"),
-    ("requests", "✉", "Solicitudes"),
-    ("optimization", "⌁", "Optimización"),
-    ("calendar", "▦", "Calendario"),
-    ("results", "▤", "Resultados"),
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "ingenieria_datos" / "datos_sinteticos"
+DB = ROOT / "solarmanager_integrado.db"
+CORTE = date(2026, 12, 1)
+INICIO = date(2025, 12, 1)
+FIN = date(2026, 11, 30)
+GREEN = "#16845b"
+COLORS = {
+    "Alta": "#c43c3c",
+    "Media": "#d99321",
+    "Baja": "#23825c",
+    "Sin alertas": "#7a8b85",
+}
+HORARIOS = ["09:00", "11:00", "14:00", "16:00"]
+MESES = [
+    "",
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
+]
+FILES = [
+    "clientes",
+    "instalaciones",
+    "ubicaciones_referencia",
+    "mantenimientos",
+    "estado_mantenimiento",
+    "meteorologia",
+    "monitoreo",
+    "incidentes",
+    "control_simulacion",
+    "alertas",
+    "contactos",
+    "agenda",
+    "bitacora",
+    "disponibilidad",
 ]
 
-def make_layout():
-    return dbc.Container([
-        dcc.Store(id="active-page", data="home"),
-        dcc.Store(id="calendar-state", data={"year": date.today().year, "month": date.today().month}),
-        dbc.Row([
-            dbc.Col([
-                html.Div([
-                    html.Div("☀", className="brand-icon"),
-                    html.Div([html.Div("SolarManager", className="brand-name"),
-                              html.Div("GESTIÓN SOLAR", className="brand-subtitle")])
-                ], className="brand-block"),
-                html.Div("MENÚ PRINCIPAL", className="nav-label"),
-                html.Div([
-                    dbc.Button([html.Span(icon, className="nav-icon"), label],
-                               id=f"nav-{key}", color="link",
-                               className="nav-button active" if key == "home" else "nav-button",
-                               n_clicks=0)
-                    for key, icon, label in NAV_ITEMS
-                ], className="nav-list"),
-                html.Div([
-                    html.Div("SolarManager", className="sidebar-footer-title"),
-                    html.Div("Planifica mejor. Mantén más.", className="sidebar-footer-text")
-                ], className="sidebar-footer")
-            ], width=12, lg=2, className="sidebar"),
-            dbc.Col([
-                html.Div([
-                    html.Div([html.Div("Plataforma de mantenimiento", className="top-eyebrow"),
-                              html.H4("Panel de control", className="top-title")]),
-                    html.Div([html.Span("●", className="online-dot"), " Sistema operativo"],
-                             className="system-status")
-                ], className="topbar"),
-                html.Div(id="page-content", className="page-content")
-            ], width=12, lg=10, className="main-area")
-        ], className="g-0")
-    ], fluid=True, className="app-shell")
+
+# ---------- Datos y reglas de negocio (independientes de Dash) ----------
+def hoy():
+    # Reloj de trabajo reproducible para esta demostración. No es un servicio en vivo.
+    return CORTE
 
 
-app.layout = make_layout()
-
-
-# ============================================================
-# 4. NAVEGACIÓN
-# ============================================================
-
-@app.callback(
-    Output("active-page", "data"),
-    [Input(f"nav-{key}", "n_clicks") for key, _, _ in NAV_ITEMS],
-    prevent_initial_call=True
-)
-def change_page(*clicks):
-    triggered = ctx.triggered_id
-    if triggered and triggered.startswith("nav-"):
-        return triggered.replace("nav-", "")
-    return no_update
-
-@app.callback(
-    Output("page-content", "children"),
-    [Input("active-page", "data"), Input("calendar-state", "data")]
-)
-def render_page(page, cal_state):
-    builders = {
-        "home": build_home,
-        "clients": build_clients,
-        "diagnostics": build_diagnostics,
-        "requests": build_requests,
-        "optimization": build_optimization,
-        "calendar": lambda: build_calendar(cal_state["year"], cal_state["month"]),
-        "results": build_results
-    }
-    return builders.get(page, build_home)()
-
-@app.callback(
-    [Output(f"nav-{key}", "className") for key, _, _ in NAV_ITEMS],
-    Input("active-page", "data")
-)
-def update_nav(active):
-    return [("nav-button active" if key == active else "nav-button") for key, _, _ in NAV_ITEMS]
-
-
-# ============================================================
-# 5. CLIENTES: AGREGAR, EDITAR Y ELIMINAR
-# ============================================================
-
-@app.callback(
-    [Output("client-feedback", "children"), Output("clients-table", "data")],
-    Input("add-client", "n_clicks"),
-    [State("new-name", "value"), State("new-email", "value"), State("new-phone", "value"),
-     State("new-address", "value"), State("new-town", "value"), State("new-panels", "value"),
-     State("new-power", "value"), State("new-loss", "value"), State("new-dirt", "value"),
-     State("new-duration", "value"), State("new-last", "date"), State("new-lat", "value"),
-     State("new-lon", "value")],
-    prevent_initial_call=True
-)
-def add_client(n, name, email, phone, address, town, panels, power, loss, dirt,
-              duration, last, lat, lon):
-    if not name or not name.strip():
-        return "Escribe el nombre del cliente.", no_update
-    with get_connection() as con:
-        con.execute("""
-            INSERT INTO clients
-            (nombre,correo,telefono,direccion,comuna,paneles,potencia,perdida,suciedad,
-             duracion,ultima_mantencion,lat,lon,estado)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'Pendiente')
-        """, (name.strip(), email or "", phone or "", address or "", town or "",
-              panels or 0, power or 0, loss or 0, dirt or 0, duration or 1,
-              last or date.today().isoformat(), lat or -32.45, lon or -71.23))
+@contextmanager
+def connection():
+    con = sqlite3.connect(DB, timeout=15)
+    con.row_factory = sqlite3.Row
+    try:
+        yield con
         con.commit()
-    return "Cliente agregado correctamente.", read_clients().to_dict("records")
-
-@app.callback(
-    Output("save-feedback", "children"),
-    Input("save-clients", "n_clicks"),
-    State("clients-table", "data"),
-    prevent_initial_call=True
-)
-def save_client_edits(n, rows):
-    if not rows:
-        return "No hay datos para guardar."
-    editable = ["nombre", "correo", "telefono", "direccion", "comuna", "paneles",
-                "potencia", "ultima_mantencion", "perdida", "suciedad", "duracion", "costo", "estado"]
-    with get_connection() as con:
-        for row in rows:
-            fields = [f for f in editable if f in row]
-            assignments = ", ".join([f"{f}=?" for f in fields])
-            values = [row.get(f) for f in fields] + [row["id"]]
-            con.execute(f"UPDATE clients SET {assignments} WHERE id=?", values)
-        con.commit()
-    return "Cambios guardados."
-
-@app.callback(
-    [Output("client-feedback", "children", allow_duplicate=True),
-     Output("clients-table", "data", allow_duplicate=True)],
-    Input("delete-client", "n_clicks"),
-    State("clients-table", "selected_rows"),
-    State("clients-table", "data"),
-    prevent_initial_call=True
-)
-def delete_client(n, selected, rows):
-    if not selected:
-        return "Selecciona un cliente de la tabla.", no_update
-    client_id = rows[selected[0]]["id"]
-    with get_connection() as con:
-        con.execute("DELETE FROM appointments WHERE client_id=?", (client_id,))
-        con.execute("DELETE FROM requests WHERE client_id=?", (client_id,))
-        con.execute("DELETE FROM clients WHERE id=?", (client_id,))
-        con.commit()
-    return "Cliente y sus registros asociados eliminados.", read_clients().to_dict("records")
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 
-# ============================================================
-# 6. SOLICITUDES
-# ============================================================
-
-@app.callback(
-    [Output("request-feedback", "children"), Output("requests-table", "data")],
-    Input("save-request", "n_clicks"),
-    [State("request-client", "value"), State("request-date", "date"),
-     State("request-status", "value")],
-    prevent_initial_call=True
-)
-def save_request(n, client_id, request_date, status):
-    if not client_id:
-        return "Selecciona un cliente.", no_update
-    with get_connection() as con:
-        con.execute("INSERT INTO requests (client_id,fecha_aviso,respuesta) VALUES (?,?,?)",
-                    (client_id, request_date or date.today().isoformat(), status or "Sin respuesta"))
-        # La respuesta también actualiza el estado de mantenimiento del cliente.
-        if status == "Aceptada":
-            con.execute("UPDATE clients SET estado='Aceptada' WHERE id=?", (client_id,))
-        elif status == "Rechazada":
-            con.execute("UPDATE clients SET estado='Rechazada' WHERE id=?", (client_id,))
-        con.commit()
-    return "Solicitud registrada.", read_requests().to_dict("records")
+def read(table, con=None):
+    if table not in FILES + ["gestion_alertas"]:
+        raise ValueError("Tabla no permitida")
+    if con is not None:
+        return pd.read_sql_query(f'SELECT * FROM "{table}"', con)
+    with connection() as c:
+        return read(table, c)
 
 
-# ============================================================
-# 7. OPTIMIZACIÓN
-# ============================================================
+def init_db():
+    if DB.exists():
+        with connection() as c:
+            ok = c.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='sm_metadata'"
+            ).fetchone()
+            if not ok:
+                raise RuntimeError(
+                    "La base integrada existe pero no tiene el esquema esperado. Renómbrala para conservarla y vuelve a ejecutar."
+                )
+        return
+    missing = [
+        str(DATA / (t + ".csv")) for t in FILES if not (DATA / (t + ".csv")).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError("Faltan los CSV:\n" + "\n".join(missing))
+    temp = DB.with_suffix(".tmp.sqlite")
+    if temp.exists():
+        temp.unlink()
+    try:
+        with closing(sqlite3.connect(temp)) as c, c:
+            for t in FILES:
+                df = pd.read_csv(DATA / (t + ".csv"), encoding="utf-8-sig")
+                df.to_sql(t, c, index=False, if_exists="fail")
+            for t, k in [
+                ("clientes", "id_cliente"),
+                ("clientes", "id_instalacion"),
+                ("instalaciones", "id_instalacion"),
+                ("mantenimientos", "id_mantenimiento"),
+                ("incidentes", "id_incidente"),
+                ("alertas", "id_alerta"),
+                ("contactos", "id_contacto"),
+                ("agenda", "id_visita"),
+                ("bitacora", "id_evento"),
+                ("estado_mantenimiento", "id_cliente"),
+            ]:
+                c.execute(f'CREATE UNIQUE INDEX "ux_{t}_{k}" ON "{t}"("{k}")')
+            c.execute("CREATE INDEX ix_mon ON monitoreo(id_instalacion, fecha)")
+            c.execute("CREATE INDEX ix_bit ON bitacora(id_cliente, fecha)")
+            c.execute("CREATE INDEX ix_ag ON agenda(fecha, hora)")
+            c.execute(
+                "CREATE TABLE gestion_alertas (id_alerta TEXT PRIMARY KEY, gestion TEXT, fecha TEXT, nota TEXT)"
+            )
+            c.execute("CREATE TABLE sm_metadata (version INTEGER)")
+            c.execute("INSERT INTO sm_metadata VALUES (1)")
+        temp.replace(DB)
+    except Exception:
+        if temp.exists():
+            temp.unlink()
+        raise
 
-@app.callback(
-    Output("optimization-output", "children"),
-    Input("run-optimization", "n_clicks"),
-    State({"type": "workday-enabled", "day": ALL}, "value"),
-    State({"type": "workday-hours", "day": ALL}, "value"),
-    State({"type": "workday-shift", "day": ALL}, "value"),
-    prevent_initial_call=True
-)
-def run_optimization(n, enabled_values, hour_values, shift_values):
-    day_names = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
-    day_keys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-    monday = next_week_monday()
-    workdays = []
-    for i, key in enumerate(day_keys):
-        enabled = enabled_values[i] if i < len(enabled_values) else []
-        if "yes" not in (enabled or []):
+
+def new_id(con, table, col, prefix, width=4):
+    n = (
+        con.execute(
+            f'SELECT MAX(CAST(SUBSTR("{col}", ?) AS INTEGER)) FROM "{table}"',
+            (len(prefix) + 1,),
+        ).fetchone()[0]
+        or 0
+    )
+    return f"{prefix}{n + 1:0{width}d}"
+
+
+def insert(con, table, values):
+    cols = ",".join('"' + k + '"' for k in values)
+    sql = f'INSERT INTO "{table}" ({cols}) VALUES ({",".join("?" for _ in values)})'
+    con.execute(sql, tuple(values.values()))
+
+
+def event(con, cid, iid, fecha, category, title, detail, source=None):
+    eid = new_id(con, "bitacora", "id_evento", "EVT", 5)
+    insert(
+        con,
+        "bitacora",
+        dict(
+            id_evento=eid,
+            id_cliente=cid,
+            id_instalacion=iid,
+            fecha=str(fecha),
+            categoria=category,
+            titulo=title,
+            detalle=detail,
+            id_origen=source or eid,
+        ),
+    )
+    return eid
+
+
+def get_client(cid, con=None):
+    if con is None:
+        with connection() as c:
+            return get_client(cid, c)
+    r = con.execute("SELECT * FROM clientes WHERE id_cliente=?", (cid,)).fetchone()
+    if not r:
+        raise ValueError("Cliente no encontrado.")
+    return dict(r)
+
+
+def to_date(x):
+    if x is None or pd.isna(x) or not str(x).strip():
+        return None
+    return pd.Timestamp(x).date()
+
+
+def as_num(v, default=None):
+    try:
+        x = float(v)
+        return x if np.isfinite(x) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def txt(v, default="Sin registro"):
+    return default if v is None or pd.isna(v) or str(v).strip() == "" else str(v)
+
+
+def fmt(v, digits=1, suffix=""):
+    x = as_num(v)
+    return (
+        "Sin datos"
+        if x is None
+        else f"{x:,.{digits}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+        + suffix
+    )
+
+
+def active_alerts(con=None):
+    a = read("alertas", con)
+    return a[a["estado"].eq("Activa")].copy()
+
+
+def alert_view():
+    a = read("alertas")
+    g = read("gestion_alertas")
+    a = a.merge(g[["id_alerta", "gestion", "nota"]], on="id_alerta", how="left")
+    a["gestion"] = a["gestion"].fillna("Pendiente")
+    a = a.merge(
+        read("clientes")[["id_cliente", "nombre_completo", "comuna"]],
+        on="id_cliente",
+        how="left",
+    )
+    a["orden"] = a["prioridad"].map({"Alta": 0, "Media": 1, "Baja": 2}).fillna(3)
+    return a.sort_values(["orden", "fecha_deteccion"], ascending=[True, False])
+
+
+def cartera():
+    c = read("clientes")
+    i = read("instalaciones").drop(columns=["comuna"], errors="ignore")
+    e = read("estado_mantenimiento").drop(
+        columns=["id_instalacion", "fecha_instalacion"], errors="ignore"
+    )
+    df = c.merge(i, on="id_instalacion", how="left").merge(
+        e, on="id_cliente", how="left"
+    )
+    a = active_alerts()
+    a["rank"] = a["prioridad"].map({"Alta": 3, "Media": 2, "Baja": 1}).fillna(0)
+    rank = a.groupby("id_cliente")["rank"].max()
+    df["nivel"] = (
+        df["id_cliente"]
+        .map(rank)
+        .fillna(0)
+        .map({3: "Alta", 2: "Media", 1: "Baja", 0: "Sin alertas"})
+    )
+    df["n_alertas"] = (
+        df["id_cliente"].map(a.groupby("id_cliente").size()).fillna(0).astype(int)
+    )
+    m = read("monitoreo")
+    # Últimos siete días comunes: solo datos observados, no la verdad interna.
+    recent = m[
+        m["fecha"].astype(str).str[:10].between(str(FIN - timedelta(days=6)), str(FIN))
+    ]
+    valid = recent[recent["energia_observada_kwh"].notna()]
+    totals = valid.groupby("id_instalacion")[
+        ["energia_esperada_kwh", "energia_observada_kwh"]
+    ].sum()
+    loss = (
+        100
+        * (
+            1
+            - totals["energia_observada_kwh"]
+            / totals["energia_esperada_kwh"].replace(0, np.nan)
+        )
+    ).clip(lower=0)
+    df["perdida_7d"] = df["id_instalacion"].map(loss)
+    df["orden"] = df["nivel"].map({"Alta": 0, "Media": 1, "Baja": 2, "Sin alertas": 3})
+    return df.sort_values(
+        ["orden", "perdida_7d", "nombre_completo"],
+        ascending=[True, False, True],
+        na_position="last",
+    )
+
+
+def minutes(h):
+    try:
+        p = datetime.strptime(str(h)[:5], "%H:%M")
+        return p.hour * 60 + p.minute
+    except Exception:
+        raise ValueError("Indica una hora válida (HH:MM).")
+
+
+def hhmm(m):
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def check_slot(con, fecha, hora, duration=90, exclude=None, cid=None):
+    d = to_date(fecha)
+    if d is None or d < hoy():
+        raise ValueError("Selecciona una fecha desde el día de trabajo.")
+    if d.weekday() >= 5:
+        raise ValueError("La jornada de demostración es de lunes a viernes.")
+    start = minutes(hora)
+    duration = int(duration)
+    if duration < 30 or duration > 480 or start + duration > 24 * 60:
+        raise ValueError("Duración u horario fuera del rango permitido.")
+    rows = con.execute(
+        "SELECT * FROM agenda WHERE substr(fecha,1,10)=? AND estado IN ('Confirmada','Agendada','Realizada')",
+        (str(d),),
+    ).fetchall()
+    for r in rows:
+        if r["id_visita"] == exclude:
             continue
-        hours = hour_values[i] if i < len(hour_values) else None
-        shift = shift_values[i] if i < len(shift_values) else "dia"
-        if hours is None or float(hours) <= 0:
-            return dbc.Alert(f"Indica las horas disponibles para {day_names[i]}.", color="warning")
-        shift_start, shift_end = ("08:00", "17:00") if shift == "dia" else ("14:00", "22:00")
-        shift_limit = 9 if shift == "dia" else 8
-        if float(hours) > shift_limit:
-            return dbc.Alert(f"{day_names[i]}: las horas no pueden superar {shift_limit} h para la jornada elegida.", color="warning")
-        workdays.append({"name": day_names[i], "date": monday + timedelta(days=i),
-                         "hours": float(hours), "shift": shift,
-                         "start": shift_start, "remaining": float(hours), "jobs": []})
-
-    if not workdays:
-        return dbc.Alert("Selecciona al menos un día de trabajo.", color="warning")
-
-    df = priority_score(read_clients())
-    if df.empty:
-        return dbc.Alert("No hay instalaciones registradas.", color="warning")
-    candidates = df[df["estado"].isin(["Aceptada", "Pendiente"])].copy()
-    # Evitar volver a agendar clientes que ya tienen una visita futura activa.
-    existing = read_appointments()
-    if not existing.empty:
-        active = existing[(existing["fecha"] >= date.today().isoformat()) & (existing["estado"] != "Cancelada")]
-        candidates = candidates[~candidates["id"].isin(active["client_id"].tolist())]
-    candidates["duracion"] = pd.to_numeric(candidates["duracion"], errors="coerce").fillna(1).clip(lower=0.1)
-    candidates = candidates.sort_values("prioridad", ascending=False)
-
-    # Mochila 0-1 diaria: para cada día se maximiza la prioridad total
-    # sin superar sus horas disponibles. Los trabajos ya asignados se retiran
-    # antes de optimizar el día siguiente.
-    remaining_jobs = candidates.to_dict("records")
-    for day in workdays:
-        capacity = int(round(day["hours"] * 10))
-        dp = [0.0] * (capacity + 1)
-        chosen = [[] for _ in range(capacity + 1)]
-        for row in remaining_jobs:
-            weight = int(round(float(row["duracion"]) * 10))
-            value = float(row["prioridad"])
-            if weight > capacity:
-                continue
-            for cap in range(capacity, weight - 1, -1):
-                candidate_value = dp[cap - weight] + value
-                if candidate_value > dp[cap]:
-                    dp[cap] = candidate_value
-                    chosen[cap] = chosen[cap - weight] + [int(row["id"])]
-        best_capacity = max(range(capacity + 1), key=lambda cap: dp[cap])
-        selected_ids = set(chosen[best_capacity])
-        selected_today = [row for row in remaining_jobs if int(row["id"]) in selected_ids]
-        selected_today.sort(key=lambda row: float(row["prioridad"]), reverse=True)
-        day["jobs"] = selected_today
-        day["remaining"] = day["hours"] - sum(float(row["duracion"]) for row in selected_today)
-        remaining_jobs = [row for row in remaining_jobs if int(row["id"]) not in selected_ids]
-    not_assigned = remaining_jobs
-
-    scheduled_rows = []
-    total_hours = 0.0
-    with get_connection() as con:
-        for day in workdays:
-            cursor_minutes = int(day["start"].split(":")[0]) * 60
-            for row in day["jobs"]:
-                start_time = f"{cursor_minutes // 60:02d}:{cursor_minutes % 60:02d}"
-                duration = float(row["duracion"])
-                end_minutes = cursor_minutes + int(round(duration * 60))
-                end_time = f"{end_minutes // 60:02d}:{end_minutes % 60:02d}"
-                con.execute("INSERT INTO appointments (client_id,fecha,hora,duracion,estado,notas) VALUES (?,?,?,?,?,?)",
-                            (int(row["id"]), day["date"].isoformat(), start_time, duration,
-                             "Agendada", "Generada por planificación semanal"))
-                scheduled_rows.append({"Día": day["name"], "Fecha": day["date"].strftime("%d/%m/%Y"),
-                                       "Inicio": start_time, "Término": end_time,
-                                       "Cliente": row["nombre"], "Comuna": row["comuna"],
-                                       "Prioridad": row["prioridad"], "Horas": duration})
-                cursor_minutes = end_minutes
-                total_hours += duration
-        con.commit()
-
-    if not scheduled_rows:
-        return dbc.Alert("No hay trabajos que quepan en la disponibilidad seleccionada. Revisa las horas o agrega más días.", color="warning")
-
-    table = pd.DataFrame(scheduled_rows)
-    day_summaries = []
-    for day in workdays:
-        used = sum(float(job["duracion"]) for job in day["jobs"])
-        if day["jobs"]:
-            day_summaries.append(dbc.Col(dbc.Card(dbc.CardBody([
-                html.Div(day["name"], className="fw-bold"),
-                html.Div(day["date"].strftime("%d/%m/%Y"), className="small-muted"),
-                html.H4(f"{used:.1f} / {day['hours']:.1f} h", className="mt-2 mb-1"),
-                html.Div(f"{len(day['jobs'])} visitas · Jornada {('día' if day['shift']=='dia' else 'tarde')}", className="small-muted")
-            ]), className="content-card h-100"), xs=12, sm=6, md=4))
-
-    return html.Div([
-        dbc.Alert(f"Plan semanal generado: {len(scheduled_rows)} visitas agendadas y {total_hours:.1f} horas de mantenimiento.", color="success"),
-        dbc.Row(day_summaries, className="g-3 mb-3"),
-        dbc.Card(dbc.CardBody([
-            html.H5("Agenda semanal", className="card-heading"),
-            dbc.Table.from_dataframe(table, striped=True, bordered=False, hover=True, responsive=True,
-                                     className="solar-table")
-        ]), className="content-card"),
-        dbc.Alert(f"{len(not_assigned)} trabajos quedaron sin asignar por falta de horas disponibles." if not_assigned else "Todos los trabajos candidatos que cabían en la disponibilidad fueron asignados.",
-                  color="info" if not_assigned else "success", className="mt-3"),
-        html.Div("Las visitas ya quedaron guardadas en el calendario mensual. Puedes utilizar la sección Calendario para reagendarlas.", className="small-muted mt-2")
-    ])
+        a = minutes(r["hora"])
+        b = a + int(r["duracion_min"])
+        if start < b and start + duration > a:
+            raise ValueError(
+                f"Horario ocupado por {r['id_visita']} ({hhmm(a)}–{hhmm(b)})."
+            )
+    return str(d), hhmm(start), duration
 
 
-# ============================================================
-# 8. CALENDARIO MENSUAL Y REAGENDAMIENTO
-# ============================================================
+def book(
+    con,
+    cid,
+    fecha,
+    hora,
+    duration=90,
+    motivo="Visita técnica",
+    aid=None,
+    note="Visita coordinada por el técnico.",
+):
+    client = get_client(cid, con)
+    d, h, duration = check_slot(con, fecha, hora, duration, cid=cid)
+    vid = new_id(con, "agenda", "id_visita", "VIS")
+    insert(
+        con,
+        "agenda",
+        dict(
+            id_visita=vid,
+            id_cliente=cid,
+            id_instalacion=client["id_instalacion"],
+            fecha=d,
+            hora=h,
+            duracion_min=duration,
+            motivo=motivo,
+            estado="Confirmada",
+            id_mantenimiento=None,
+            id_alerta=aid,
+            nota=note,
+        ),
+    )
+    event(
+        con,
+        cid,
+        client["id_instalacion"],
+        hoy(),
+        "Agenda",
+        "Visita confirmada",
+        f"{d} a las {h}. {motivo}.",
+        vid,
+    )
+    return vid
 
-@app.callback(
-    Output("calendar-state", "data"),
-    [Input("calendar-prev", "n_clicks"), Input("calendar-next", "n_clicks"),
-     Input("calendar-today", "n_clicks")],
-    State("calendar-state", "data"),
-    prevent_initial_call=True
-)
-def change_month(prev, nxt, today_click, state):
-    year, month = state["year"], state["month"]
-    if ctx.triggered_id == "calendar-prev":
-        month -= 1
-        if month == 0:
-            month, year = 12, year - 1
-    elif ctx.triggered_id == "calendar-next":
-        month += 1
-        if month == 13:
-            month, year = 1, year + 1
+
+def visit_change(con, vid, action, fecha=None, hora=None):
+    r = con.execute("SELECT * FROM agenda WHERE id_visita=?", (vid,)).fetchone()
+    if not r or r["estado"] not in ("Confirmada", "Agendada"):
+        raise ValueError("Solo se pueden modificar visitas confirmadas o agendadas.")
+    if action == "cancel":
+        con.execute("UPDATE agenda SET estado='Cancelada' WHERE id_visita=?", (vid,))
+        title = "Visita cancelada"
+        detail = f"{r['fecha']} a las {r['hora']}. Bloque liberado."
+    elif action == "reschedule":
+        d, h, _ = check_slot(con, fecha, hora, r["duracion_min"], exclude=vid)
+        con.execute("UPDATE agenda SET fecha=?,hora=? WHERE id_visita=?", (d, h, vid))
+        title = "Visita reprogramada"
+        detail = f"De {r['fecha']} {r['hora']} a {d} {h}."
     else:
-        year, month = date.today().year, date.today().month
-    return {"year": year, "month": month}
+        raise ValueError("Acción desconocida.")
+    event(
+        con, r["id_cliente"], r["id_instalacion"], hoy(), "Agenda", title, detail, vid
+    )
+
+
+def sync_maintenance(con, cid):
+    client = get_client(cid, con)
+    iid = client["id_instalacion"]
+    install = con.execute(
+        "SELECT fecha_instalacion FROM instalaciones WHERE id_instalacion=?", (iid,)
+    ).fetchone()[0]
+    m = pd.read_sql_query(
+        "SELECT * FROM mantenimientos WHERE id_cliente=? AND fecha<=?",
+        con,
+        params=(cid, str(hoy())),
+    )
+    m["fecha"] = pd.to_datetime(m["fecha"])
+    last = m["fecha"].max()
+    prev = m.loc[m["tipo_mantenimiento"].eq("Preventivo"), "fecha"].max()
+    clean = m.loc[m["limpieza_paneles"].isin([1, True, "True", "1"]), "fecha"].max()
+    base = prev if pd.notna(prev) else pd.Timestamp(install)
+    due = (base + pd.DateOffset(months=12)).date()
+    delta = (due - hoy()).days
+    status = "Vencido" if delta < 0 else "Próximo a vencer" if delta <= 30 else "Al día"
+    iso = lambda x: None if pd.isna(x) else str(x.date())
+    old = con.execute(
+        "SELECT perfil_mantenimiento FROM estado_mantenimiento WHERE id_cliente=?",
+        (cid,),
+    ).fetchone()
+    con.execute("DELETE FROM estado_mantenimiento WHERE id_cliente=?", (cid,))
+    insert(
+        con,
+        "estado_mantenimiento",
+        dict(
+            id_cliente=cid,
+            id_instalacion=iid,
+            fecha_instalacion=str(to_date(install)),
+            perfil_mantenimiento=old[0] if old else "Sin clasificar",
+            ultima_mantencion=iso(last),
+            ultima_preventiva=iso(prev),
+            ultima_limpieza=iso(clean),
+            proxima_preventiva=str(due),
+            dias_para_mantencion=delta,
+            estado_preventivo=status,
+            fecha_referencia=str(hoy()),
+        ),
+    )
+    desired = {
+        "Vencido": "Mantención vencida",
+        "Próximo a vencer": "Mantención próxima",
+    }.get(status)
+    oldalerts = con.execute(
+        "SELECT id_alerta,tipo_alerta FROM alertas WHERE id_cliente=? AND origen='Mantenimiento preventivo' AND estado='Activa'",
+        (cid,),
+    ).fetchall()
+    for a in oldalerts:
+        if a["tipo_alerta"] != desired:
+            con.execute(
+                "UPDATE alertas SET estado='No vigente',fecha_cierre=? WHERE id_alerta=?",
+                (str(hoy()), a["id_alerta"]),
+            )
+    if desired and not any(a["tipo_alerta"] == desired for a in oldalerts):
+        aid = new_id(con, "alertas", "id_alerta", "ALT")
+        insert(
+            con,
+            "alertas",
+            dict(
+                id_alerta=aid,
+                id_cliente=cid,
+                id_instalacion=iid,
+                fecha_inicio=str(hoy()),
+                fecha_deteccion=str(hoy()),
+                fecha_cierre=None,
+                tipo_alerta=desired,
+                origen="Mantenimiento preventivo",
+                prioridad="Media" if status == "Vencido" else "Baja",
+                estado="Activa",
+                descripcion=f"Fecha preventiva: {due:%d/%m/%Y}",
+            ),
+        )
+        event(con, cid, iid, hoy(), "Alerta", desired, f"Vencimiento: {due}.", aid)
+
+
+def register_maintenance(
+    con, cid, kind, fecha, diagnostic, work, note, clean, vid=None
+):
+    c = get_client(cid, con)
+    iid = c["id_instalacion"]
+    d = to_date(fecha)
+    start = to_date(
+        con.execute(
+            "SELECT fecha_instalacion FROM instalaciones WHERE id_instalacion=?", (iid,)
+        ).fetchone()[0]
+    )
+    if not d or d < start or d > hoy():
+        raise ValueError(
+            "La mantención debe estar entre la instalación y el día de trabajo."
+        )
+    if kind not in ["Preventivo", "Correctivo"] or not str(work or "").strip():
+        raise ValueError("Indica el tipo y los trabajos realizados.")
+    if vid:
+        v = con.execute("SELECT * FROM agenda WHERE id_visita=?", (vid,)).fetchone()
+        if (
+            not v
+            or v["id_cliente"] != cid
+            or v["estado"] not in ("Confirmada", "Agendada")
+            or to_date(v["fecha"]) != d
+        ):
+            raise ValueError(
+                "La visita no corresponde a una cita pendiente de esa fecha."
+            )
+    mid = new_id(con, "mantenimientos", "id_mantenimiento", "MANT")
+    insert(
+        con,
+        "mantenimientos",
+        dict(
+            id_mantenimiento=mid,
+            id_cliente=cid,
+            id_instalacion=iid,
+            fecha=str(d),
+            tipo_mantenimiento=kind,
+            motivo="Intervención registrada",
+            diagnostico=diagnostic or "Sin diagnóstico adicional",
+            trabajos_realizados=work,
+            nota_tecnica=note or "",
+            limpieza_paneles=int(bool(clean)),
+            estado="Realizado",
+        ),
+    )
+    event(con, cid, iid, d, "Mantenimiento", kind, f"{work}. {note or ''}", mid)
+    if vid:
+        con.execute(
+            "UPDATE agenda SET estado='Realizada',id_mantenimiento=? WHERE id_visita=?",
+            (mid, vid),
+        )
+    sync_maintenance(con, cid)
+    return mid
+
+
+def register_contact(con, cid, channel, response, fecha, hora, note, aid=None):
+    c = get_client(cid, con)
+    iid = c["id_instalacion"]
+    if channel not in ["WhatsApp", "Correo", "Teléfono"] or response not in [
+        "Aceptada",
+        "Rechazada",
+        "Postergada",
+        "Sin respuesta",
+    ]:
+        raise ValueError("Selecciona un canal y una respuesta.")
+    motivo = "Coordinación de visita"
+    if aid:
+        a = con.execute(
+            "SELECT tipo_alerta,id_cliente FROM alertas WHERE id_alerta=?", (aid,)
+        ).fetchone()
+        if not a or a["id_cliente"] != cid:
+            raise ValueError("La alerta no corresponde al cliente.")
+        motivo = a["tipo_alerta"]
+    vid = None
+    if response == "Aceptada":
+        vid = book(
+            con, cid, fecha, hora, 90, motivo, aid, "Aceptación simulada registrada."
+        )
+    coid = new_id(con, "contactos", "id_contacto", "CONT")
+    detail = f"Respuesta simulada: {response}. Propuesta: {fecha or 'sin fecha'} {hora or ''}. {note or ''}"
+    insert(
+        con,
+        "contactos",
+        dict(
+            id_contacto=coid,
+            id_cliente=cid,
+            id_instalacion=iid,
+            fecha=str(hoy()),
+            canal=channel,
+            motivo=motivo,
+            respuesta=response,
+            nota=detail,
+            id_mantenimiento=None,
+            id_alerta=aid,
+        ),
+    )
+    event(con, cid, iid, hoy(), "Comunicación", motivo, f"{channel}: {detail}", coid)
+    return coid, vid
+
+
+def add_client(con, f):
+    name = str(f.get("name") or "").strip()
+    comuna = str(f.get("comuna") or "").strip()
+    if not name or not comuna:
+        raise ValueError("Completa nombre y comuna.")
+    power = as_num(f.get("power"))
+    panels = as_num(f.get("panels"))
+    lat = as_num(f.get("lat"))
+    lon = as_num(f.get("lon"))
+    d = to_date(f.get("install-date"))
+    if (
+        power is None
+        or power <= 0
+        or panels is None
+        or panels < 1
+        or panels != int(panels)
+    ):
+        raise ValueError("Indica potencia positiva y número entero de paneles.")
+    if (lat is None) != (lon is None) or (
+        lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180)
+    ):
+        raise ValueError("Completa ambas coordenadas válidas o deja ambas vacías.")
+    if not d or d > hoy():
+        raise ValueError("Fecha de instalación inválida.")
+    cid = new_id(con, "clientes", "id_cliente", "CLI", 3)
+    iid = new_id(con, "instalaciones", "id_instalacion", "INST", 3)
+    insert(
+        con,
+        "clientes",
+        dict(
+            id_cliente=cid,
+            id_instalacion=iid,
+            nombre=name,
+            apellido_paterno=None,
+            apellido_materno=None,
+            nombre_completo=name,
+            comuna=comuna,
+            correo=f.get("email") or "",
+            telefono=f.get("phone") or "",
+        ),
+    )
+    insert(
+        con,
+        "instalaciones",
+        dict(
+            id_instalacion=iid,
+            comuna=comuna,
+            fecha_instalacion=str(d),
+            cantidad_paneles=int(panels),
+            potencia_instalacion_kw=power,
+            lat=lat,
+            lon=lon,
+            fuente_ubicacion="Registro manual",
+            antiguedad_dias=(hoy() - d).days,
+            antiguedad_meses=round((hoy() - d).days / 30.4375, 1),
+        ),
+    )
+    event(
+        con,
+        cid,
+        iid,
+        d,
+        "Instalación",
+        "Puesta en marcha",
+        "Registro manual. Sin serie energética simulada.",
+        iid,
+    )
+    sync_maintenance(con, cid)
+    return cid
+
+
+# ---------- Interfaz Dash ----------
+# Los imports se dejan aquí para que la lógica de datos pueda probarse por separado.
+if "--check-data" in sys.argv:
+    init_db()
+    print(
+        "Clientes:",
+        len(read("clientes")),
+        " | Monitoreo:",
+        len(read("monitoreo")),
+        " | Alertas activas:",
+        len(active_alerts()),
+    )
+    raise SystemExit(0)
+
+from dash import Dash, Input, Output, State, ALL, dcc, html, ctx, no_update
+import dash_bootstrap_components as dbc
+import plotly.express as px
+import plotly.graph_objects as go
+import folium
+
+app = Dash(
+    __name__,
+    external_stylesheets=[dbc.themes.BOOTSTRAP],
+    suppress_callback_exceptions=True,
+    title="Solar Manager",
+)
+
+
+def action(kind, key, label, color="primary", **kwargs):
+    return dbc.Button(
+        label,
+        id={"type": "action", "kind": kind, "key": str(key)},
+        n_clicks=0,
+        color=color,
+        size="sm",
+        **kwargs,
+    )
+
+
+def opener(kind, key, label, color="secondary", **kwargs):
+    return dbc.Button(
+        label,
+        id={"type": "open-modal", "kind": kind, "key": str(key)},
+        n_clicks=0,
+        color=color,
+        size="sm",
+        **kwargs,
+    )
+
+
+def field(name, label, value=None, typ="text", options=None, **kwargs):
+    ident = {"type": "field", "name": name}
+    if options is not None:
+        control = dcc.Dropdown(
+            id=ident, options=options, value=value, clearable=False, **kwargs
+        )
+    elif typ == "textarea":
+        control = dbc.Textarea(id=ident, value=value, **kwargs)
+    else:
+        control = dbc.Input(id=ident, value=value, type=typ, **kwargs)
+    return html.Div(
+        [dbc.Label(label, className="small fw-semibold"), control], className="mb-2"
+    )
+
+
+def options(values):
+    return [{"label": str(x), "value": str(x)} for x in values]
+
+
+def client_options():
+    return [
+        {"label": f"{r.nombre_completo} · {r.comuna}", "value": r.id_cliente}
+        for r in read("clientes").sort_values("nombre_completo").itertuples()
+    ]
+
+
+def panel(children, extra=""):
+    return html.Div(children, className="panel " + extra)
+
+
+def title(t, s=""):
+    return html.Div([html.H3(t, className="mb-1"), html.P(s, className="muted mb-3")])
+
+
+def kpi(label, value, sub=""):
+    return dbc.Col(
+        panel(
+            [
+                html.Div(label, className="muted small"),
+                html.Div(str(value), className="kpi"),
+                html.Div(sub, className="muted small"),
+            ]
+        ),
+        xs=12,
+        sm=6,
+        lg=3,
+    )
+
+
+def badge(level):
+    return html.Span(
+        level,
+        className="status",
+        style={"backgroundColor": COLORS.get(level, "#64748b")},
+    )
+
+
+def table(headers, rows):
+    return dbc.Table(
+        [
+            html.Thead(html.Tr([html.Th(h) for h in headers])),
+            html.Tbody([html.Tr([html.Td(v) for v in row]) for row in rows]),
+        ],
+        hover=True,
+        responsive=True,
+        size="sm",
+        className="align-middle mb-0",
+    )
+
+
+def empty(message="Sin registros disponibles."):
+    return html.Div(message, className="muted p-3")
+
+
+def stylefig(fig, height=340):
+    return fig.update_layout(
+        template="plotly_white",
+        height=height,
+        margin=dict(l=20, r=20, t=25, b=25),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", y=-0.15),
+    )
+
+
+def energy_fig(iid=None, start=None, end=None):
+    m = read("monitoreo")
+    if iid:
+        m = m[m["id_instalacion"].eq(iid)]
+    m["fecha"] = pd.to_datetime(m["fecha"])
+    if start:
+        m = m[m["fecha"] >= pd.Timestamp(start)]
+    if end:
+        m = m[m["fecha"] <= pd.Timestamp(end)]
+    if m.empty:
+        return stylefig(
+            go.Figure().add_annotation(
+                text="Sin monitoreo para esta instalación", showarrow=False
+            )
+        )
+    m = m.sort_values("fecha")
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=m["fecha"],
+            y=m["energia_esperada_kwh"],
+            name="Esperada",
+            line=dict(color="#d69b2e", width=1.6),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=m["fecha"],
+            y=m["energia_observada_kwh"],
+            name="Observada",
+            line=dict(color=GREEN, width=1.8),
+            connectgaps=False,
+        )
+    )
+    fig.update_yaxes(title="Energía (kWh)")
+    fig.update_xaxes(title="Fecha")
+    return stylefig(fig, 370)
+
+
+def page_home():
+    c = cartera()
+    a = active_alerts()
+    ag = read("agenda")
+    op = a[a["origen"].eq("Monitoreo energético")]
+    prev = a[a["origen"].eq("Mantenimiento preventivo")]
+    future = ag[
+        ag["estado"].eq("Confirmada") & ag["fecha"].astype(str).str[:10].ge(str(hoy()))
+    ].sort_values(["fecha", "hora"])
+    upcoming = future.head(6).merge(
+        c[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
+    )
+    urgent = c[c["nivel"].isin(["Alta", "Media", "Baja"])].head(8)
+    counts = a.groupby(["tipo_alerta", "prioridad"]).size().reset_index(name="cantidad")
+    fig = (
+        px.bar(
+            counts,
+            x="cantidad",
+            y="tipo_alerta",
+            color="prioridad",
+            orientation="h",
+            color_discrete_map=COLORS,
+            labels={"cantidad": "Alertas", "tipo_alerta": "", "prioridad": "Prioridad"},
+        )
+        if len(counts)
+        else go.Figure().add_annotation(text="Sin alertas activas", showarrow=False)
+    )
+    return [
+        title(
+            "Panel general",
+        ),
+        dbc.Row(
+            [
+                kpi("Instalaciones", len(c), "Cartera residencial"),
+                kpi(
+                    "Alertas operacionales",
+                    len(op),
+                    f"{int(op.prioridad.eq('Alta').sum())} de prioridad alta",
+                ),
+                kpi("Mantenciones pendientes", len(prev), "Vencidas o próximas"),
+                kpi("Visitas confirmadas", len(future), "Agenda futura"),
+            ],
+            className="g-3 mb-3",
+        ),
+        dbc.Row(
+            [
+                dbc.Col(
+                    panel(
+                        [
+                            html.H5("Alertas activas"),
+                            dcc.Graph(
+                                figure=stylefig(fig), config={"displayModeBar": False}
+                            ),
+                        ]
+                    ),
+                    lg=7,
+                ),
+                dbc.Col(
+                    panel(
+                        [
+                            html.H5("Próximas visitas"),
+                            table(
+                                ["Fecha", "Cliente", "Hora"],
+                                [
+                                    [
+                                        txt(r.fecha),
+                                        opener(
+                                            "client",
+                                            f"{r.id_cliente}|home|{r.id_visita}",
+                                            r.nombre_completo,
+                                            outline=True,
+                                        ),
+                                        r.hora,
+                                    ]
+                                    for r in upcoming.itertuples()
+                                ],
+                            )
+                            if not upcoming.empty
+                            else empty(),
+                        ]
+                    ),
+                    lg=5,
+                ),
+            ],
+            className="g-3 mb-3",
+        ),
+        panel(
+            [
+                html.H5("Clientes que requieren atención"),
+                table(
+                    ["Cliente", "Comuna", "Prioridad", "Alertas"],
+                    [
+                        [
+                            opener(
+                                "client",
+                                f"{r.id_cliente}|home2",
+                                r.nombre_completo,
+                                outline=True,
+                            ),
+                            r.comuna,
+                            badge(r.nivel),
+                            r.n_alertas,
+                        ]
+                        for r in urgent.itertuples()
+                    ],
+                ),
+            ]
+        ),
+    ]
+
+
+def page_clients():
+    c = read("clientes")
+    return [
+        title("Clientes", "Cartera y fichas individuales."),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dbc.Input(
+                                id="client-search",
+                                placeholder="Buscar por nombre o identificador",
+                                debounce=True,
+                            ),
+                            md=6,
+                        ),
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="client-town",
+                                options=options(sorted(c.comuna.dropna().unique())),
+                                placeholder="Todas las comunas",
+                            ),
+                            md=4,
+                        ),
+                        dbc.Col(
+                            opener(
+                                "add",
+                                "new",
+                                "＋ Gestión de clientes",
+                                "success",
+                                className="w-100",
+                            ),
+                            md=2,
+                        ),
+                    ],
+                    className="g-2",
+                ),
+                html.Div(id="client-list", className="mt-3"),
+            ]
+        ),
+    ]
+
+
+def client_list(search=None, town=None):
+    c = cartera()
+    if town:
+        c = c[c.comuna.eq(town)]
+    if search:
+        q = str(search).strip()
+        c = c[
+            c.nombre_completo.str.contains(q, case=False, regex=False, na=False)
+            | c.id_cliente.str.contains(q, case=False, regex=False, na=False)
+        ]
+    if c.empty:
+        return empty("No se encontraron clientes.")
+    return table(
+        ["Cliente", "Comuna", "Paneles", "Potencia (kW)", "Prioridad", "Ficha"],
+        [
+            [
+                opener(
+                    "client",
+                    f"{r.id_cliente}|name",
+                    r.nombre_completo,
+                    "link",
+                    className="p-0 text-start fw-semibold",
+                ),
+                r.comuna,
+                txt(r.cantidad_paneles),
+                fmt(r.potencia_instalacion_kw, 2),
+                badge(r.nivel),
+                opener("client", r.id_cliente, "Ver ficha", outline=True),
+            ]
+            for r in c.itertuples()
+        ],
+    )
+
+
+def page_diagnostic():
+    c = cartera()
+    p = c.copy()
+    p["nivel_num"] = p["nivel"].map(
+        {"Alta": 4, "Media": 3, "Baja": 2, "Sin alertas": 1}
+    )
+    p = p.sort_values(["nivel_num", "perdida_7d"], ascending=[True, True])
+    fig = px.bar(
+        p,
+        x="nivel_num",
+        y="nombre_completo",
+        color="nivel",
+        orientation="h",
+        color_discrete_map=COLORS,
+        labels={"nivel_num": "Nivel", "nombre_completo": "", "nivel": "Prioridad"},
+        hover_data=["n_alertas"],
+    )
+    fig.update_xaxes(
+        tickvals=[1, 2, 3, 4],
+        ticktext=["Sin alertas", "Baja", "Media", "Alta"],
+        range=[0, 4.3],
+    )
+    return [
+        title(
+            "Diagnóstico",
+            "Prioridad basada en las alertas detectadas, no en un índice arbitrario.",
+        ),
+        panel(
+            [
+                html.Div(
+                    [badge(k) for k in ["Alta", "Media", "Baja", "Sin alertas"]],
+                    className="d-flex flex-wrap gap-2 mb-2",
+                ),
+                dcc.Graph(
+                    figure=stylefig(fig, max(440, len(p) * 18)),
+                    config={"displayModeBar": False},
+                ),
+                html.Small(
+                    "La pérdida de los últimos 7 días usa únicamente días con producción observada.",
+                    className="muted",
+                ),
+            ],
+            "mb-3",
+        ),
+        panel(
+            table(
+                ["Cliente", "Prioridad", "Pérdida 7 días", "Preventiva", "Alertas"],
+                [
+                    [
+                        opener("client", r.id_cliente, r.nombre_completo, "link"),
+                        badge(r.nivel),
+                        fmt(r.perdida_7d, 1, " %"),
+                        txt(r.estado_preventivo),
+                        r.n_alertas,
+                    ]
+                    for r in c.itertuples()
+                ],
+            )
+        ),
+    ]
+
+
+def page_monitor():
+    o = client_options()
+    return [
+        title(
+            "Monitoreo energético",
+            "Producción diaria esperada y observada simulada. Los datos faltantes se mantienen como vacíos.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="monitor-client",
+                                options=o,
+                                value=o[0]["value"] if o else None,
+                                clearable=False,
+                            ),
+                            md=6,
+                        ),
+                        dbc.Col(
+                            dcc.DatePickerRange(
+                                id="monitor-range",
+                                start_date=INICIO,
+                                end_date=FIN,
+                                min_date_allowed=INICIO,
+                                max_date_allowed=FIN,
+                                display_format="DD/MM/YYYY",
+                            ),
+                            md=6,
+                        ),
+                    ],
+                    className="g-2",
+                ),
+                html.Div(id="monitor-content", className="mt-3"),
+            ]
+        ),
+    ]
+
+
+def monitor_content(cid, start, end):
+    if not cid:
+        return empty()
+    c = get_client(cid)
+    m = read("monitoreo")
+    m = m[
+        m.id_instalacion.eq(c["id_instalacion"])
+        & m.fecha.astype(str).str[:10].between(str(start or INICIO), str(end or FIN))
+    ]
+    v = m[m.energia_observada_kwh.notna()]
+    loss = (
+        100 * (1 - v.energia_observada_kwh.sum() / v.energia_esperada_kwh.sum())
+        if len(v) and v.energia_esperada_kwh.sum() > 0
+        else None
+    )
+    return [
+        dbc.Row(
+            [
+                kpi(
+                    "Observada",
+                    fmt(v.energia_observada_kwh.sum() if len(v) else None, 1, " kWh"),
+                ),
+                kpi(
+                    "Esperada comparable",
+                    fmt(v.energia_esperada_kwh.sum() if len(v) else None, 1, " kWh"),
+                ),
+                kpi("Pérdida comparable", fmt(loss, 1, " %")),
+                kpi("Días sin datos", int(m.energia_observada_kwh.isna().sum())),
+            ],
+            className="g-2 mb-2",
+        ),
+        dcc.Graph(figure=energy_fig(c["id_instalacion"], start, end)),
+        opener("client", cid, "Abrir ficha", outline=True),
+    ]
+
+
+def map_content(town=None, level=None):
+    c = cartera()
+    if town:
+        c = c[c.comuna.eq(town)]
+    if level:
+        c = c[c.nivel.eq(level)]
+    c = c.dropna(subset=["lat", "lon"])
+    if c.empty:
+        return empty("No hay coordenadas para este filtro.")
+    m = folium.Map(
+        location=[c.lat.mean(), c.lon.mean()], zoom_start=10, tiles="OpenStreetMap"
+    )
+    for r in c.itertuples():
+        detail = f"<b>{html_escape.escape(str(r.id_instalacion))}</b><br>Cliente ficticio · {html_escape.escape(str(r.comuna))}<br>Prioridad: {html_escape.escape(str(r.nivel))}"
+        folium.CircleMarker(
+            [r.lat, r.lon],
+            radius=7,
+            color=COLORS[r.nivel],
+            fill=True,
+            fill_opacity=0.85,
+            tooltip=r.id_instalacion,
+            popup=folium.Popup(detail, max_width=220),
+        ).add_to(m)
+    if len(c) > 1:
+        m.fit_bounds(c[["lat", "lon"]].values.tolist())
+    fig = px.scatter(
+        c,
+        x="lon",
+        y="lat",
+        color="nivel",
+        color_discrete_map=COLORS,
+        hover_name="id_instalacion",
+        labels={"lon": "Longitud", "lat": "Latitud", "nivel": "Prioridad"},
+    )
+    return [
+        html.Iframe(
+            srcDoc=m.get_root().render(),
+            style={
+                "width": "100%",
+                "height": "520px",
+                "border": "0",
+                "borderRadius": "10px",
+            },
+            title="Mapa de instalaciones",
+        ),
+        html.Small(
+            "Cartografía © OpenStreetMap contributors. Ubicaciones de referencia, no clientes reales.",
+            className="muted",
+        ),
+        html.Details(
+            [
+                html.Summary(
+                    "Vista alternativa de coordenadas (si no carga el mapa base)"
+                ),
+                dcc.Graph(figure=stylefig(fig)),
+            ]
+        ),
+        table(
+            ["Instalación", "Comuna", "Prioridad"],
+            [
+                [
+                    opener("client", r.id_cliente, r.id_instalacion, "link"),
+                    r.comuna,
+                    badge(r.nivel),
+                ]
+                for r in c.itertuples()
+            ],
+        ),
+    ]
+
+
+def page_map():
+    return [
+        title(
+            "Mapa de instalaciones",
+            "Ubicaciones de referencia y prioridad de atención.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="map-town",
+                                options=options(
+                                    sorted(read("clientes").comuna.dropna().unique())
+                                ),
+                                placeholder="Todas las comunas",
+                            ),
+                            md=6,
+                        ),
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="map-level",
+                                options=options(COLORS),
+                                placeholder="Todas las prioridades",
+                            ),
+                            md=6,
+                        ),
+                    ],
+                    className="g-2 mb-3",
+                ),
+                html.Div(id="map-content"),
+            ]
+        ),
+    ]
+
+
+def page_alerts():
+    return [
+        title(
+            "Alertas",
+            "Distingue los problemas de generación y comunicación de los recordatorios preventivos.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="alert-filter",
+                                options=options(["Activa", "No vigente", "Todas"]),
+                                value="Activa",
+                                clearable=False,
+                            ),
+                            md=4,
+                        ),
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="alert-origin",
+                                options=options(
+                                    ["Monitoreo energético", "Mantenimiento preventivo"]
+                                ),
+                                placeholder="Todos los orígenes",
+                            ),
+                            md=4,
+                        ),
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="alert-level",
+                                options=options(["Alta", "Media", "Baja"]),
+                                placeholder="Todas las prioridades",
+                            ),
+                            md=4,
+                        ),
+                    ],
+                    className="g-2 mb-3",
+                ),
+                html.Div(id="alert-list"),
+            ]
+        ),
+    ]
+
+
+def alerts_content(status, origin, level):
+    a = alert_view()
+    if status and status != "Todas":
+        a = a[a.estado.eq(status)]
+    if origin:
+        a = a[a.origen.eq(origin)]
+    if level:
+        a = a[a.prioridad.eq(level)]
+    return (
+        table(
+            [
+                "Cliente",
+                "Alerta",
+                "Detectada",
+                "Prioridad",
+                "Detección",
+                "Gestión",
+                "Acción",
+            ],
+            [
+                [
+                    opener(
+                        "client",
+                        f"{r.id_cliente}|{r.id_alerta}",
+                        txt(r.nombre_completo),
+                        "link",
+                    ),
+                    r.tipo_alerta,
+                    r.fecha_deteccion,
+                    badge(r.prioridad),
+                    r.estado,
+                    r.gestion,
+                    opener("alert", r.id_alerta, "Gestionar", outline=True),
+                ]
+                for r in a.itertuples()
+            ],
+        )
+        if len(a)
+        else empty()
+    )
+
+
+def page_requests():
+    c = cartera()
+    a = active_alerts()
+    c = c[c.id_cliente.isin(a.id_cliente)]
+    contacts = (
+        read("contactos")
+        .merge(
+            read("clientes")[["id_cliente", "nombre_completo"]],
+            on="id_cliente",
+            how="left",
+        )
+        .sort_values("fecha", ascending=False)
+    )
+    return [
+        title(
+            "Solicitudes y comunicaciones",
+            "Preparar mensajes y registrar respuestas. No se envían mensajes reales en la demostración.",
+        ),
+        panel(
+            [
+                html.H5("Clientes con alertas activas"),
+                table(
+                    ["Cliente", "Prioridad", "Canales"],
+                    [
+                        [
+                            opener("client", r.id_cliente, r.nombre_completo, "link"),
+                            badge(r.nivel),
+                            html.Div(
+                                [
+                                    opener(
+                                        "contact",
+                                        f"{r.id_cliente}|WhatsApp",
+                                        "WhatsApp",
+                                        "success",
+                                        outline=True,
+                                    ),
+                                    opener(
+                                        "contact",
+                                        f"{r.id_cliente}|Correo",
+                                        "Correo",
+                                        "secondary",
+                                        outline=True,
+                                    ),
+                                ],
+                                className="d-flex gap-1 flex-wrap",
+                            ),
+                        ]
+                        for r in c.itertuples()
+                    ],
+                ),
+            ],
+            "mb-3",
+        ),
+        panel(
+            [
+                html.H5("Historial de contactos"),
+                table(
+                    ["Fecha", "Cliente", "Canal", "Respuesta", "Nota"],
+                    [
+                        [
+                            r.fecha,
+                            txt(r.nombre_completo),
+                            r.canal,
+                            r.respuesta,
+                            txt(r.nota),
+                        ]
+                        for r in contacts.itertuples()
+                    ],
+                ),
+            ]
+        ),
+    ]
+
+
+def day_agenda(d):
+    a = read("agenda")
+    a = a[a.fecha.astype(str).str[:10].eq(str(d))].sort_values("hora")
+    return a.merge(
+        read("clientes")[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
+    )
+
+
+def day_rows(d):
+    a = day_agenda(d)
+    rows = []
+    for r in a.itertuples():
+        buttons = [
+            opener(
+                "client",
+                f"{r.id_cliente}|{r.id_visita}",
+                txt(r.nombre_completo),
+                "link",
+            )
+        ]
+        ops = []
+        if r.estado in ["Confirmada", "Agendada"]:
+            ops = [
+                opener("reschedule", r.id_visita, "Reagendar", outline=True),
+                opener("cancel", r.id_visita, "Cancelar", "danger", outline=True),
+            ]
+            if to_date(r.fecha) <= hoy():
+                ops.append(
+                    opener(
+                        "maintenance",
+                        f"{r.id_cliente}|{r.id_visita}",
+                        "Registrar mantención",
+                        "success",
+                    )
+                )
+        rows.append(
+            [
+                r.hora,
+                f"{r.duracion_min} min",
+                buttons[0],
+                r.motivo,
+                r.estado,
+                html.Div(ops, className="d-flex flex-wrap gap-1"),
+            ]
+        )
+    return (
+        table(["Hora", "Duración", "Cliente", "Motivo", "Estado", "Acciones"], rows)
+        if rows
+        else empty("No hay visitas registradas para este día.")
+    )
+
+
+def calendar_content(mode, anchor):
+    d = to_date(anchor) or hoy()
+    a = read("agenda")
+    a = a.merge(
+        read("clientes")[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
+    )
+    if mode == "Día":
+        return [
+            html.H5(f"{d:%d/%m/%Y}"),
+            opener("day", str(d), "Abrir detalle del día", "success", className="mb-2"),
+            table(
+                ["Hora", "Cliente", "Estado"],
+                [
+                    [r.hora, txt(r.nombre_completo), r.estado]
+                    for r in day_agenda(d).itertuples()
+                ],
+            ),
+        ]
+    if mode == "Semana":
+        first = d - timedelta(days=d.weekday())
+        weeks = [[first + timedelta(days=i) for i in range(7)]]
+    else:
+        weeks = calendar.Calendar().monthdatescalendar(d.year, d.month)
+    grid = [
+        html.Div(
+            [
+                html.Div(x, className="weekday")
+                for x in ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+            ],
+            className="calendar-grid",
+        )
+    ]
+    for week in weeks:
+        cells = []
+        for day in week:
+            subset = a[a.fecha.astype(str).str[:10].eq(str(day))].sort_values("hora")
+            entries = [
+                html.Div(
+                    f"{r.hora} · {txt(r.nombre_completo)}",
+                    className="day-event cancelled"
+                    if r.estado == "Cancelada"
+                    else "day-event",
+                )
+                for r in subset.head(3).itertuples()
+            ]
+            if len(subset) > 3:
+                entries.append(html.Small(f"+{len(subset) - 3} visitas"))
+            cells.append(
+                html.Button(
+                    [html.Strong(str(day.day)), *entries],
+                    id={"type": "open-modal", "kind": "day", "key": str(day)},
+                    n_clicks=0,
+                    className="day-cell"
+                    + (" other-month" if mode == "Mes" and day.month != d.month else "")
+                    + (" current-day" if day == hoy() else ""),
+                )
+            )
+        grid.append(html.Div(cells, className="calendar-grid"))
+    return [
+        html.H5(
+            f"{MESES[d.month]} {d.year}"
+            if mode == "Mes"
+            else f"Semana {weeks[0][0]:%d/%m} – {weeks[0][-1]:%d/%m}"
+        ),
+        *grid,
+    ]
+
+
+def page_calendar():
+    return [
+        title(
+            "Calendario",
+            "Haz clic en un día para ampliar sus visitas, agendar, reagendar o cancelar.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.RadioItems(
+                                id="calendar-mode",
+                                options=options(["Mes", "Semana", "Día"]),
+                                value="Mes",
+                                inline=True,
+                                inputStyle={"marginRight": "5px"},
+                                labelStyle={"marginRight": "15px"},
+                            ),
+                            md=5,
+                        ),
+                        dbc.Col(
+                            dcc.DatePickerSingle(
+                                id="calendar-anchor",
+                                date=hoy(),
+                                display_format="DD/MM/YYYY",
+                            ),
+                            md=4,
+                        ),
+                        dbc.Col(
+                            dbc.Button(
+                                "Hoy",
+                                id="calendar-today",
+                                color="secondary",
+                                outline=True,
+                                size="sm",
+                            ),
+                            md=3,
+                        ),
+                    ],
+                    className="g-2 mb-3",
+                ),
+                html.Div(id="calendar-content"),
+            ]
+        ),
+    ]
+
+
+def page_optimization():
+    return [
+        title(
+            "Planificación de jornada",
+            "Propón una lista de visitas según prioridad y disponibilidad. No se reserva sin confirmación.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            [
+                                dbc.Label("Fecha"),
+                                dcc.DatePickerSingle(
+                                    id="opt-date",
+                                    date=hoy() + timedelta(days=1),
+                                    display_format="DD/MM/YYYY",
+                                ),
+                            ],
+                            md=3,
+                        ),
+                        dbc.Col(
+                            [
+                                dbc.Label("Inicio del bloque"),
+                                dbc.Input(id="opt-start", type="time", value="09:00"),
+                            ],
+                            md=3,
+                        ),
+                        dbc.Col(
+                            [
+                                dbc.Label("Fin del bloque"),
+                                dbc.Input(id="opt-end", type="time", value="13:00"),
+                            ],
+                            md=3,
+                        ),
+                        dbc.Col(
+                            [
+                                dbc.Label("Duración (min)"),
+                                dbc.Input(
+                                    id="opt-duration",
+                                    type="number",
+                                    min=30,
+                                    max=240,
+                                    step=15,
+                                    value=90,
+                                ),
+                            ],
+                            md=3,
+                        ),
+                    ],
+                    className="g-2",
+                ),
+                dbc.Button(
+                    "Proponer jornada", id="opt-run", color="success", className="mt-3"
+                ),
+                html.Div(id="opt-results", className="mt-3"),
+            ]
+        ),
+    ]
+
+
+def plan(d, start, end, duration):
+    try:
+        d = to_date(d)
+        s = minutes(start)
+        e = minutes(end)
+        dur = int(duration)
+        if not d or d < hoy() or d.weekday() >= 5 or not 30 <= dur <= 240 or e <= s:
+            raise ValueError("Revisa fecha, bloque y duración.")
+        a = read("agenda")
+        booked = set(
+            a.loc[
+                a.estado.isin(["Confirmada", "Agendada"])
+                & a.fecha.astype(str).str[:10].ge(str(hoy())),
+                "id_cliente",
+            ]
+        )
+        c = cartera()
+        c = c[c.n_alertas.gt(0) & ~c.id_cliente.isin(booked)]
+        latest = (
+            read("contactos")
+            .sort_values(["fecha", "id_contacto"])
+            .drop_duplicates("id_cliente", keep="last")
+            .set_index("id_cliente")["respuesta"]
+        )
+        # No recomendar clientes que rechazaron la última solicitud.
+        c = c[~c.id_cliente.map(latest).eq("Rechazada")]
+        slots = []
+        with connection() as con:
+            t = s
+            while t + dur <= e:
+                try:
+                    check_slot(con, d, hhmm(t), dur)
+                    slots.append(t)
+                    t += dur + 30
+                except ValueError:
+                    t += 15
+        rows = []
+        for r, t in zip(c.itertuples(), slots):
+            key = f"{r.id_cliente}|{d}|{hhmm(t)}|{dur}"
+            rows.append(
+                [
+                    hhmm(t),
+                    hhmm(t + dur),
+                    r.nombre_completo,
+                    r.comuna,
+                    badge(r.nivel),
+                    opener("schedule", key, "Coordinar visita", outline=True),
+                ]
+            )
+        return [
+            html.P(
+                f"{len(rows)} propuestas · intervalo de 30 minutos entre propuestas; no se calcula una ruta.",
+                className="muted",
+            ),
+            table(["Inicio", "Fin", "Cliente", "Comuna", "Prioridad", "Acción"], rows)
+            if rows
+            else empty("No hay candidatos o bloques disponibles."),
+        ]
+    except (ValueError, TypeError) as ex:
+        return dbc.Alert(str(ex), color="warning")
+
+
+def page_results():
+    m = read("monitoreo")
+    v = m[m.energia_observada_kwh.notna()].copy()
+    v["mes"] = v.fecha.astype(str).str[:7]
+    g = v.groupby("mes", as_index=False)[
+        ["energia_esperada_kwh", "energia_observada_kwh"]
+    ].sum()
+    fig = go.Figure(
+        [
+            go.Bar(
+                x=g.mes,
+                y=g.energia_esperada_kwh,
+                name="Esperada comparable",
+                marker_color="#d9a441",
+            ),
+            go.Bar(
+                x=g.mes, y=g.energia_observada_kwh, name="Observada", marker_color=GREEN
+            ),
+        ]
+    )
+    fig.update_layout(barmode="group")
+    fig.update_yaxes(title="kWh")
+    ag = read("agenda")
+    ag["mes"] = ag.fecha.astype(str).str[:7]
+    gr = ag.groupby(["mes", "estado"]).size().reset_index(name="visitas")
+    visits = px.bar(
+        gr,
+        x="mes",
+        y="visitas",
+        color="estado",
+        barmode="stack",
+        color_discrete_map={
+            "Realizada": GREEN,
+            "Confirmada": "#4383b8",
+            "Cancelada": "#a5aeb0",
+        },
+    )
+    total = v.energia_esperada_kwh.sum()
+    gap = 100 * (1 - v.energia_observada_kwh.sum() / total) if total > 0 else None
+    return [
+        title(
+            "Resultados", "Indicadores del escenario sintético y actividad del técnico."
+        ),
+        dbc.Row(
+            [
+                kpi(
+                    "Generación observada",
+                    fmt(v.energia_observada_kwh.sum(), 0, " kWh"),
+                ),
+                kpi("Pérdida comparable", fmt(gap, 1, " %")),
+                kpi(
+                    "Cobertura", fmt(100 * len(v) / len(m) if len(m) else None, 2, " %")
+                ),
+                kpi("Visitas realizadas", int(ag.estado.eq("Realizada").sum())),
+            ],
+            className="g-3 mb-3",
+        ),
+        panel(
+            [
+                html.H5("Producción mensual"),
+                dcc.Graph(figure=stylefig(fig, 360)),
+                html.Small(
+                    "Comparación solo en registros con observación disponible.",
+                    className="muted",
+                ),
+            ],
+            "mb-3",
+        ),
+        panel(
+            [
+                html.H5("Actividad de visitas por mes"),
+                dcc.Graph(figure=stylefig(visits, 330)),
+            ]
+        ),
+    ]
+
+
+# ---------- Ventanas modales ----------
+def nav_back(cid):
+    return opener(
+        "client", f"{cid}|back-modal", "← Volver a la ficha", "secondary", outline=True
+    )
+
+
+def client_modal(cid):
+    c = cartera()
+    r = c[c.id_cliente.eq(cid)]
+    if r.empty:
+        raise ValueError("Cliente no encontrado.")
+    r = r.iloc[0]
+    iid = r["id_instalacion"]
+    b = read("bitacora")
+    b = b[b.id_cliente.eq(cid)].sort_values(["fecha", "id_evento"], ascending=False)
+    a = alert_view()
+    a = a[a.id_cliente.eq(cid) & a.estado.eq("Activa")]
+    ag = read("agenda")
+    ag = ag[ag.id_cliente.eq(cid)].sort_values(["fecha", "hora"], ascending=False)
+
+    def info(label, value):
+        return dbc.Col(
+            html.Div(
+                [html.Small(label, className="muted d-block"), html.Strong(value)]
+            ),
+            xs=6,
+            md=4,
+            className="mb-3",
+        )
+
+    attrs = [
+        ("Cliente", cid),
+        ("Instalación", iid),
+        ("Comuna", txt(r.get("comuna"))),
+        ("Paneles", txt(r.get("cantidad_paneles"))),
+        ("Modelo de panel", txt(r.get("modelo_panel"))),
+        ("Inversor", txt(r.get("modelo_inversor"))),
+        ("Potencia DC", fmt(r.get("potencia_dc_kwp"), 2, " kWp")),
+        ("Potencia AC", fmt(r.get("potencia_ac_kw"), 2, " kW")),
+        ("Potencia instalada", fmt(r.get("potencia_instalacion_kw"), 2, " kW")),
+        ("Orientación", txt(r.get("orientacion"))),
+        ("Inclinación", fmt(r.get("inclinacion_grados"), 0, "°")),
+        ("Antigüedad", fmt(r.get("antiguedad_meses"), 1, " meses")),
+        ("Fecha instalación", txt(r.get("fecha_instalacion"))),
+        ("Última mantención", txt(r.get("ultima_mantencion"))),
+        ("Próxima preventiva", txt(r.get("proxima_preventiva"))),
+        ("Estado preventivo", txt(r.get("estado_preventivo"))),
+        ("Correo", txt(r.get("correo"))),
+        ("Teléfono", txt(r.get("telefono"))),
+    ]
+    actions = html.Div(
+        [
+            opener("edit", cid, "Editar contacto", outline=True),
+            opener("note", cid, "＋ Agregar nota", "success"),
+            opener("maintenance", cid, "Registrar mantención", "success", outline=True),
+            opener(
+                "schedule",
+                f"{cid}|{hoy()}|09:00|90|ficha",
+                "Agendar visita",
+                outline=True,
+            ),
+            opener(
+                "contact", f"{cid}|WhatsApp||ficha", "WhatsApp", "success", outline=True
+            ),
+            opener("contact", f"{cid}|Correo||ficha", "Correo", outline=True),
+        ],
+        className="d-flex flex-wrap gap-2 mb-3",
+    )
+    history = (
+        html.Div(
+            [
+                html.Div(
+                    [
+                        html.Small(
+                            f"{txt(x.fecha)} · {x.categoria}", className="muted"
+                        ),
+                        html.H6(x.titulo, className="mt-1 mb-1"),
+                        html.P(txt(x.detalle, ""), className="mb-1"),
+                        html.Small(txt(x.id_origen, ""), className="muted"),
+                    ],
+                    className="timeline-event",
+                )
+                for x in b.itertuples()
+            ],
+            className="timeline",
+        )
+        if len(b)
+        else empty()
+    )
+    visits = (
+        table(
+            ["Fecha", "Hora", "Estado", "Motivo"],
+            [[x.fecha, x.hora, x.estado, x.motivo] for x in ag.itertuples()],
+        )
+        if len(ag)
+        else empty()
+    )
+    alerts = (
+        table(
+            ["Tipo", "Prioridad", "Gestión"],
+            [
+                [
+                    x.tipo_alerta,
+                    badge(x.prioridad),
+                    opener("alert", f"{x.id_alerta}|ficha", x.gestion, outline=True),
+                ]
+                for x in a.itertuples()
+            ],
+        )
+        if len(a)
+        else empty("Sin alertas activas.")
+    )
+    tabs = dbc.Tabs(
+        [
+            dbc.Tab(
+                [
+                    dbc.Row([info(k, v) for k, v in attrs], className="mt-3"),
+                    html.Small(
+                        "Datos de demostración. No identifican a los habitantes reales.",
+                        className="muted",
+                    ),
+                ],
+                label="Ficha técnica",
+            ),
+            dbc.Tab(
+                [
+                    dcc.Graph(figure=energy_fig(iid)),
+                    html.Small(
+                        "Producción observada sintética; una interrupción de la línea indica datos faltantes.",
+                        className="muted",
+                    ),
+                ],
+                label="Monitoreo",
+            ),
+            dbc.Tab(history, label=f"Bitácora ({len(b)})"),
+            dbc.Tab(alerts, label=f"Alertas ({len(a)})"),
+            dbc.Tab(visits, label="Visitas"),
+        ]
+    )
+    return [
+        html.Div(
+            [
+                html.Span(f"{cid} · {txt(r.get('comuna'))}", className="muted"),
+                badge(r["nivel"]),
+            ],
+            className="d-flex justify-content-between mb-3",
+        ),
+        actions,
+        tabs,
+    ]
+
+
+def render_modal_content(context):
+    if not context:
+        return "", []
+    kind = context["kind"]
+    key = context["key"]
+    parts = key.split("|")
+    first = parts[0]
+    if kind == "client":
+        return get_client(first)["nombre_completo"], client_modal(first)
+    if kind == "add":
+        return "Gestión de clientes · Nueva instalación", [
+            html.P(
+                "Registra una instalación adicional. No se inventarán mediciones históricas para un nuevo cliente.",
+                className="muted",
+            ),
+            dbc.Row(
+                [
+                    dbc.Col(field("name", "Nombre completo"), md=6),
+                    dbc.Col(field("comuna", "Comuna"), md=6),
+                    dbc.Col(field("email", "Correo de demostración"), md=6),
+                    dbc.Col(field("phone", "Teléfono de demostración"), md=6),
+                    dbc.Col(
+                        field(
+                            "panels", "Cantidad de paneles", 12, "number", min=1, step=1
+                        ),
+                        md=4,
+                    ),
+                    dbc.Col(
+                        field(
+                            "power",
+                            "Potencia instalada (kW)",
+                            5,
+                            "number",
+                            min=0.1,
+                            step=0.1,
+                        ),
+                        md=4,
+                    ),
+                    dbc.Col(
+                        field(
+                            "install-date", "Fecha de instalación", str(hoy()), "date"
+                        ),
+                        md=4,
+                    ),
+                    dbc.Col(
+                        field("lat", "Latitud (opcional)", None, "number", step="any"),
+                        md=6,
+                    ),
+                    dbc.Col(
+                        field("lon", "Longitud (opcional)", None, "number", step="any"),
+                        md=6,
+                    ),
+                ],
+                className="g-2",
+            ),
+            action("add", "new", "Guardar cliente", "success"),
+        ]
+    if kind == "edit":
+        c = get_client(first)
+        return "Editar datos de contacto", [
+            field("name", "Nombre completo", c["nombre_completo"]),
+            field("email", "Correo", c["correo"]),
+            field("phone", "Teléfono", c["telefono"]),
+            html.Div(
+                [nav_back(first), action("edit", first, "Guardar cambios", "success")],
+                className="d-flex gap-2",
+            ),
+        ]
+    if kind == "note":
+        return "Agregar nota técnica", [
+            html.P(get_client(first)["nombre_completo"]),
+            field("note-title", "Título", "Observación técnica"),
+            field("note", "Nota", typ="textarea", rows=5),
+            html.Div(
+                [nav_back(first), action("note", first, "Guardar nota", "success")],
+                className="d-flex gap-2",
+            ),
+        ]
+    if kind == "maintenance":
+        vid = parts[1] if len(parts) > 1 else None
+        default_date = str(hoy())
+        if vid:
+            a = read("agenda")
+            default_date = str(a.loc[a.id_visita.eq(vid), "fecha"].iloc[0])[:10]
+        return "Registrar mantención", [
+            html.P(get_client(first)["nombre_completo"]),
+            field(
+                "maint-kind",
+                "Tipo",
+                "Preventivo",
+                options=options(["Preventivo", "Correctivo"]),
+            ),
+            field("maint-date", "Fecha", default_date, "date"),
+            field("diagnostic", "Diagnóstico", typ="textarea", rows=2),
+            field("work", "Trabajos realizados", typ="textarea", rows=3),
+            field("note", "Nota técnica", typ="textarea", rows=2),
+            field(
+                "clean",
+                "¿Se limpiaron los paneles?",
+                "No",
+                options=options(["No", "Sí"]),
+            ),
+            html.Div(
+                [
+                    nav_back(first),
+                    action("maintenance", key, "Guardar intervención", "success"),
+                ],
+                className="d-flex gap-2",
+            ),
+        ]
+    if kind == "alert":
+        a = alert_view()
+        r = a[a.id_alerta.eq(first)].iloc[0]
+        cid = r.id_cliente
+        return "Gestión de alerta", [
+            html.H5(r.tipo_alerta),
+            html.P(f"{r.nombre_completo} · {r.fecha_deteccion}"),
+            badge(r.prioridad),
+            html.P(txt(r.descripcion), className="mt-2"),
+            html.P(
+                f"Detección: {r.estado}. La gestión manual no altera la señal energética histórica.",
+                className="muted",
+            ),
+            field(
+                "alert-status",
+                "Estado de gestión",
+                r.gestion,
+                options=options(["Pendiente", "En revisión", "Atendida"]),
+            ),
+            field("note", "Nota de seguimiento", txt(r.nota, ""), "textarea", rows=3),
+            html.Div(
+                [
+                    action("alert", first, "Guardar gestión", "success"),
+                    opener(
+                        "contact",
+                        f"{cid}|WhatsApp|{first}|alerta",
+                        "WhatsApp",
+                        "success",
+                        outline=True,
+                    ),
+                    opener(
+                        "contact",
+                        f"{cid}|Correo|{first}|alerta",
+                        "Correo",
+                        outline=True,
+                    ),
+                    nav_back(cid),
+                ],
+                className="d-flex flex-wrap gap-2",
+            ),
+        ]
+    if kind == "contact":
+        cid = first
+        channel = parts[1] if len(parts) > 1 else "WhatsApp"
+        aid = parts[2] if len(parts) > 2 and parts[2] else None
+        c = get_client(cid)
+        message = f"Hola, {c['nombre_completo']}. Somos Solar Manager. Queremos coordinar una visita técnica a su instalación. ¿Podría confirmar su disponibilidad para el {hoy() + timedelta(days=1):%d/%m/%Y} a las 09:00? Gracias."
+        return f"Contacto por {channel}", [
+            dbc.Alert(
+                "Modo demostración: los contactos son ficticios. Puedes copiar el mensaje, pero no se enviará ni se recibirá una respuesta real.",
+                color="info",
+            ),
+            html.P(
+                f"{c['nombre_completo']} · {txt(c['correo'] if channel == 'Correo' else c['telefono'])}"
+            ),
+            dbc.Row(
+                [
+                    dbc.Col(
+                        field(
+                            "contact-date",
+                            "Fecha propuesta",
+                            str(hoy() + timedelta(days=1)),
+                            "date",
+                        ),
+                        md=6,
+                    ),
+                    dbc.Col(
+                        field("contact-time", "Hora propuesta", "09:00", "time"), md=6
+                    ),
+                ],
+                className="g-2",
+            ),
+            html.Div(
+                [
+                    html.Label("Mensaje de ejemplo", className="fw-semibold"),
+                    dcc.Clipboard(
+                        target_id="draft-text",
+                        title="Copiar mensaje",
+                        style={"float": "right", "cursor": "pointer"},
+                    ),
+                    html.Pre(message, id="draft-text", className="draft"),
+                ]
+            ),
+            field(
+                "contact-response",
+                "Respuesta registrada",
+                "Sin respuesta",
+                options=options(
+                    ["Sin respuesta", "Aceptada", "Rechazada", "Postergada"]
+                ),
+            ),
+            field("note", "Observación", typ="textarea", rows=2),
+            html.Small(
+                "Si registras Aceptada se confirma una visita de 90 minutos, solo si el bloque está libre.",
+                className="muted d-block mb-2",
+            ),
+            html.Div(
+                [
+                    nav_back(cid),
+                    action("contact", key, "Registrar respuesta", "success"),
+                ],
+                className="d-flex gap-2",
+            ),
+        ]
+    if kind == "day":
+        d = to_date(first)
+        a = day_agenda(d)
+        occupied = a[a.estado.isin(["Confirmada", "Agendada", "Realizada"])]
+        blocks = []
+        for h in HORARIOS:
+            free = True
+            s = minutes(h)
+            for r in occupied.itertuples():
+                t = minutes(r.hora)
+                free = free and not (s < t + int(r.duracion_min) and s + 90 > t)
+            if d < hoy() or d.weekday() >= 5:
+                free = False
+            blocks.append(
+                dbc.Col(
+                    panel(
+                        [
+                            html.Strong(h),
+                            html.Div(
+                                "Disponible" if free else "No disponible",
+                                className="small muted",
+                            ),
+                            opener(
+                                "schedule",
+                                f"day|{d}|{h}|90",
+                                "Agendar",
+                                "success",
+                                disabled=not free,
+                            ),
+                        ],
+                        "slot",
+                    ),
+                    xs=6,
+                    md=3,
+                )
+            )
+        return f"Agenda · {d:%d/%m/%Y}", [
+            dbc.Row(blocks, className="g-2 mb-3"),
+            html.Div(
+                [
+                    html.H5("Visitas del día"),
+                    opener(
+                        "schedule",
+                        f"day|{d}|09:00|90|manual",
+                        "＋ Agendar otro horario",
+                        "success",
+                        disabled=d < hoy() or d.weekday() >= 5,
+                    ),
+                ],
+                className="d-flex justify-content-between mb-2",
+            ),
+            day_rows(d),
+        ]
+    if kind == "schedule":
+        cid = None if first == "day" else first
+        d = parts[1] if len(parts) > 1 else str(hoy())
+        h = parts[2] if len(parts) > 2 else "09:00"
+        duration = int(parts[3]) if len(parts) > 3 else 90
+        return "Agendar visita", [
+            field(
+                "schedule-client",
+                "Cliente",
+                cid or (client_options()[0]["value"] if client_options() else None),
+                options=client_options(),
+            ),
+            dbc.Row(
+                [
+                    dbc.Col(field("schedule-date", "Fecha", d, "date"), md=4),
+                    dbc.Col(field("schedule-time", "Hora", h, "time"), md=4),
+                    dbc.Col(
+                        field(
+                            "schedule-duration",
+                            "Duración (min)",
+                            duration,
+                            "number",
+                            min=30,
+                            step=15,
+                        ),
+                        md=4,
+                    ),
+                ],
+                className="g-2",
+            ),
+            field("schedule-motive", "Motivo", "Visita técnica"),
+            field(
+                "schedule-confirm",
+                "¿El cliente confirmó la visita?",
+                "No",
+                options=options(["No", "Sí"]),
+            ),
+            field("note", "Nota", typ="textarea", rows=2),
+            html.Small(
+                "No se ocupará el bloque si el cliente aún no ha confirmado. Se comprueba el solapamiento con otras visitas.",
+                className="muted d-block mb-2",
+            ),
+            html.Div(
+                [
+                    opener("day", f"{d}|back-modal", "← Ver día", outline=True),
+                    action("schedule", key, "Confirmar y agendar", "success"),
+                ],
+                className="d-flex gap-2",
+            ),
+        ]
+    if kind in ["reschedule", "cancel"]:
+        a = read("agenda")
+        r = a[a.id_visita.eq(first)].iloc[0]
+        d = str(r.fecha)[:10]
+        common = [
+            html.P(
+                f"{get_client(r.id_cliente)['nombre_completo']} · {d} · {r.hora} · {r.duracion_min} min"
+            )
+        ]
+        if kind == "reschedule":
+            common += [
+                field("schedule-date", "Nueva fecha", d, "date"),
+                field("schedule-time", "Nueva hora", r.hora, "time"),
+            ]
+        else:
+            common += [
+                dbc.Alert(
+                    "La visita quedará en el historial como cancelada. El horario quedará libre.",
+                    color="warning",
+                )
+            ]
+        common += [
+            html.Div(
+                [
+                    opener("day", f"{d}|back-modal", "← Ver día", outline=True),
+                    action(
+                        kind,
+                        first,
+                        "Guardar nueva fecha y hora"
+                        if kind == "reschedule"
+                        else "Confirmar cancelación",
+                        "success" if kind == "reschedule" else "danger",
+                    ),
+                ],
+                className="d-flex gap-2",
+            )
+        ]
+        return (
+            "Reagendar visita" if kind == "reschedule" else "Cancelar visita"
+        ), common
+    raise ValueError("Ventana desconocida.")
+
+
+PAGES = {
+    "Inicio": page_home,
+    "Clientes": page_clients,
+    "Mapa": page_map,
+    "Diagnóstico": page_diagnostic,
+    "Monitoreo": page_monitor,
+    "Alertas": page_alerts,
+    "Solicitudes": page_requests,
+    "Optimización": page_optimization,
+    "Calendario": page_calendar,
+    "Resultados": page_results,
+}
+ICONS = {
+    "Inicio": "⌂",
+    "Clientes": "♙",
+    "Mapa": "⌖",
+    "Diagnóstico": "▥",
+    "Monitoreo": "↗",
+    "Alertas": "!",
+    "Solicitudes": "✉",
+    "Optimización": "⌁",
+    "Calendario": "▦",
+    "Resultados": "▤",
+}
+
+app.layout = html.Div(
+    [
+        dcc.Store(id="revision", data=0),
+        dcc.Store(id="modal-context"),
+        dbc.Row(
+            [
+                dbc.Col(
+                    html.Div(
+                        [
+                            html.Div(
+                                [
+                                    html.Span("☀", className="brand-sun"),
+                                    html.Div(
+                                        [
+                                            html.H4("Solar Manager", className="mb-0"),
+                                            html.Small(
+                                                "Gestión fotovoltaica",
+                                                className="muted",
+                                            ),
+                                        ]
+                                    ),
+                                ],
+                                className="brand",
+                            ),
+                            dcc.RadioItems(
+                                id="page",
+                                options=[
+                                    {
+                                        "label": html.Span(
+                                            [
+                                                html.Span(
+                                                    ICONS[k], className="nav-symbol"
+                                                ),
+                                                k,
+                                            ]
+                                        ),
+                                        "value": k,
+                                    }
+                                    for k in PAGES
+                                ],
+                                value="Inicio",
+                                className="nav-menu",
+                                inputClassName="nav-radio",
+                                labelClassName="nav-label",
+                            ),
+                            html.Div(
+                                "Escenario sintético · UV", className="sidebar-foot"
+                            ),
+                        ],
+                        className="sidebar",
+                    ),
+                    xs=12,
+                    md=3,
+                    lg=2,
+                ),
+                dbc.Col(
+                    html.Div(
+                        [
+                            html.Div(
+                                [
+                                    html.Div("Solar Manager", className="topbrand"),
+                                    html.Span(
+                                        "Demostración · 01/12/2026",
+                                        className="demo-tag",
+                                    ),
+                                ],
+                                className="topbar",
+                            ),
+                            html.Div(id="page-body", className="main-body"),
+                        ],
+                        className="main-area",
+                    ),
+                    xs=12,
+                    md=9,
+                    lg=10,
+                ),
+            ],
+            className="g-0",
+        ),
+        dbc.Modal(
+            [
+                dbc.ModalHeader(dbc.ModalTitle(id="modal-title"), close_button=False),
+                dbc.ModalBody(
+                    [html.Div(id="modal-feedback"), html.Div(id="modal-body")]
+                ),
+                dbc.ModalFooter(
+                    dbc.Button(
+                        "Cerrar",
+                        id="close-modal",
+                        color="secondary",
+                        outline=True,
+                        n_clicks=0,
+                    )
+                ),
+            ],
+            id="detail-modal",
+            size="xl",
+            is_open=False,
+            scrollable=True,
+            backdrop="static",
+            keyboard=False,
+        ),
+    ],
+    className="app-shell",
+)
+
 
 @app.callback(
-    [Output("appointment-feedback", "children"),
-     Output("reschedule-appointment", "options")],
-    Input("create-appointment", "n_clicks"),
-    [State("appointment-client", "value"), State("appointment-date", "date"),
-     State("appointment-time", "value"), State("appointment-duration", "value")],
-    prevent_initial_call=True
+    Output("page-body", "children"), Input("page", "value"), Input("revision", "data")
 )
-def create_appointment(n, client_id, ap_date, ap_time, duration):
-    if not client_id or not ap_date or not ap_time:
-        return "Completa cliente, fecha y hora.", no_update
-    with get_connection() as con:
-        con.execute("""
-            INSERT INTO appointments (client_id,fecha,hora,duracion,estado)
-            VALUES (?,?,?,?,'Agendada')
-        """, (client_id, ap_date, ap_time, duration or 1))
-        con.commit()
-    appointments = read_appointments()
-    options = [{"label": f'{r.nombre} · {r.fecha} {r.hora} · #{r.id}', "value": int(r.id)}
-               for r in appointments.itertuples()]
-    return "Visita agendada correctamente.", options
+def render_page(page, revision):
+    return PAGES.get(page, page_home)()
+
 
 @app.callback(
-    [Output("reschedule-feedback", "children"),
-     Output("reschedule-appointment", "options", allow_duplicate=True)],
-    Input("save-reschedule", "n_clicks"),
-    [State("reschedule-appointment", "value"), State("reschedule-date", "date"),
-     State("reschedule-time", "value")],
-    prevent_initial_call=True
+    Output("client-list", "children"),
+    Input("client-search", "value"),
+    Input("client-town", "value"),
 )
-def reschedule_appointment(n, appointment_id, new_date, new_time):
-    if not appointment_id or not new_date or not new_time:
-        return "Selecciona una visita e indica la nueva fecha y hora.", no_update
-    with get_connection() as con:
-        con.execute("UPDATE appointments SET fecha=?, hora=? WHERE id=?",
-                    (new_date, new_time, appointment_id))
-        con.commit()
-    appointments = read_appointments()
-    options = [{"label": f'{r.nombre} · {r.fecha} {r.hora} · #{r.id}', "value": int(r.id)}
-               for r in appointments.itertuples()]
-    return "La visita fue reagendada correctamente.", options
+def filter_clients(search, town):
+    return client_list(search, town)
 
 
-
-# ============================================================
-# 9. ESTILOS
-# ============================================================
-
-app.index_string = """
-<!DOCTYPE html>
-<html>
-<head>
-    {%metas%}
-    <title>SolarManager</title>
-    {%favicon%}
-    {%css%}
-    <style>
-    :root {
-      --bg:#f3f7f5; --panel:#ffffff; --panel2:#edf5f0; --green:#16845b;
-      --green-dark:#116344; --border:#dce7e1; --text:#24352c; --muted:#64756b;
-    }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--bg); color:var(--text); font-family:Segoe UI,Arial,sans-serif; }
-    .app-shell { min-height:100vh; padding:0; max-width:100%; }
-    .sidebar { background:#fff; border-right:1px solid var(--border); min-height:100vh; padding:28px 17px; position:relative; }
-    .brand-block { display:flex; align-items:center; gap:12px; padding:4px 7px 35px; }
-    .brand-icon { width:42px; height:42px; border-radius:13px; display:grid; place-items:center; background:#e2f3e9; color:var(--green); font-size:25px; }
-    .brand-name { color:#183d2c; font-size:17px; font-weight:750; letter-spacing:-.4px; }
-    .brand-subtitle { color:#6b8a78; font-size:9px; letter-spacing:2px; margin-top:3px; }
-    .nav-label { color:#8a9b90; font-size:10px; font-weight:700; letter-spacing:1.5px; padding:0 10px 12px; }
-    .nav-list { display:flex; flex-direction:column; gap:6px; }
-    .nav-button { color:#52665a !important; text-align:left; border:0 !important; padding:12px !important; border-radius:9px !important; text-decoration:none !important; font-size:13px !important; width:100%; }
-    .nav-button:hover { background:#f0f7f2 !important; color:#176b4b !important; }
-    .nav-button.active { background:#e4f4eb !important; color:#176b4b !important; box-shadow:inset 3px 0 var(--green); }
-    .nav-icon { display:inline-block; width:27px; font-size:17px; }
-    .sidebar-footer { position:absolute; bottom:25px; left:25px; right:20px; border-top:1px solid var(--border); padding-top:18px; }
-    .sidebar-footer-title { color:#176b4b; font-size:12px; font-weight:700; }
-    .sidebar-footer-text { color:#829187; font-size:10px; margin-top:4px; }
-    .main-area { padding:0 30px 35px; }
-    .topbar { min-height:92px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; }
-    .top-eyebrow { color:#718579; font-size:11px; margin-bottom:4px; }
-    .top-title { color:#1e382a; font-size:21px; font-weight:650; margin:0; }
-    .system-status { color:#52665a; font-size:11px; background:#fff; border:1px solid var(--border); padding:8px 12px; border-radius:20px; }
-    .online-dot { color:#20a46b; margin-right:6px; }
-    .page-content { max-width:1600px; }
-    .solar-hero { min-height:220px; border-radius:18px; margin:0 0 28px; padding:35px 38px; display:flex; flex-direction:column; justify-content:center; overflow:hidden; position:relative; background-image:linear-gradient(90deg,rgba(12,42,31,.78),rgba(12,42,31,.30)),url('/assets/solar_landscape.gif'); background-size:cover; background-position:center 58%; box-shadow:0 10px 28px rgba(28,70,48,.13); }
-    .hero-kicker { color:#d8f6e4; font-size:10px; font-weight:750; letter-spacing:2px; position:relative; z-index:1; }
-    .hero-title { color:#fff; font-size:clamp(25px,3vw,38px); font-weight:750; margin:10px 0 7px; position:relative; z-index:1; }
-    .hero-copy { color:#f0fff5; font-size:14px; margin:0; max-width:540px; position:relative; z-index:1; }
-    .section-title { color:#1e382a; font-size:23px; font-weight:700; margin:0 0 5px; letter-spacing:-.5px; }
-    .section-subtitle { color:var(--muted); font-size:12px; margin-bottom:22px; }
-    .content-card,.kpi-card { background:var(--panel) !important; border:1px solid var(--border) !important; border-radius:13px !important; color:var(--text); box-shadow:0 3px 12px rgba(24,60,40,.035); }
-    .card-heading { color:#24543b; font-size:14px; font-weight:700; margin-bottom:17px; }
-    .kpi-title { color:#708176; font-size:11px; } .kpi-value { font-size:28px; font-weight:750; margin:7px 0 3px; } .kpi-subtitle { color:#829187; font-size:10px; }
-    .form-label { color:#52665a; font-size:11px; margin-bottom:6px; }
-    .form-control,.form-select { background:#fff !important; color:#26352e !important; border:1px solid #d2e0d7 !important; font-size:12px !important; }
-    .form-control:focus,.form-select:focus { border-color:var(--green) !important; box-shadow:0 0 0 .15rem #16845b22 !important; }
-    .btn-primary { background:var(--green) !important; border-color:var(--green) !important; color:white !important; } .btn-primary:hover { background:var(--green-dark) !important; }
-    .btn-secondary { background:#e7f1eb !important; border-color:#cbded1 !important; color:#24543b !important; }
-    .btn-outline-secondary { color:#397354 !important; border-color:#a9c9b5 !important; } .btn-outline-danger { color:#b54747 !important; border-color:#e0b8b8 !important; }
-    .feedback { color:#28734e; font-size:12px; } .small-muted { color:#77877d; font-size:11px; } .empty-state { color:#829187; font-size:12px; padding:25px 8px; text-align:center; }
-    .list-dark { background:#f7faf8 !important; color:#26352e !important; border-color:var(--border) !important; padding:12px 13px !important; } .list-dark strong { color:#24543b; font-size:12px; }
-    .formula-text { color:#276447; font-weight:650; font-size:14px; margin-bottom:6px; } .divider { border-color:var(--border); }
-    .priority-tag { display:inline-block; min-width:65px; text-align:center; padding:5px 8px; border-radius:6px; font-size:11px; margin-right:8px; }
-    .priority-tag.high { background:#fde8ed; color:#a8324e; } .priority-tag.medium { background:#fff3d9; color:#91621a; } .priority-tag.low { background:#e2f4e9; color:#26734b; }
-    .calendar-month-title { color:#254b35; font-size:18px; font-weight:700; min-width:190px; text-align:center; margin:0; } .month-nav { min-width:38px; }
-    .calendar-weekday { color:#72877a; text-align:center; font-size:11px; font-weight:700; padding:7px; }
-    .calendar-day { background:#fff; border:1px solid var(--border); border-radius:8px; min-height:112px; padding:7px; height:100%; } .calendar-day.today { border:1px solid var(--green); box-shadow:inset 0 0 0 1px #16845b22; }
-    .calendar-day-number { color:#315a40; font-size:12px; font-weight:700; margin-bottom:6px; } .calendar-empty { min-height:112px; }
-    .calendar-event { background:#e7f4eb; border-left:3px solid var(--green); border-radius:4px; padding:4px 5px; margin-bottom:4px; overflow:hidden; }
-    .event-time { color:#28734e; font-size:9px; font-weight:700; } .event-name { color:#254b35; font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .event-status { color:#72877a; font-size:8px; }
-    .date-picker { width:100%; } .DateInput_input { background:#fff !important; color:#26352e !important; border-bottom:1px solid #d2e0d7 !important; font-size:12px !important; } .DateInput,.DateRangePickerInput { background:#fff !important; }
-    .dark-dropdown .Select-control,.dark-dropdown .Select-menu-outer,.dark-dropdown .Select-option,.dark-dropdown .Select-value-label,.dark-dropdown .Select-placeholder { background:#fff !important; color:#26352e !important; border-color:#d2e0d7 !important; }
-    .dark-dropdown .Select-menu-outer { z-index:1000; } .dark-dropdown .Select-input input { color:#26352e !important; }
-    .dark-table { color:#26352e !important; font-size:12px; } .dark-table th { color:#276447 !important; border-bottom:1px solid #cbded1 !important; } .dark-table td { border-color:var(--border) !important; }
-    .solar-table { color:var(--text) !important; font-size:12px; }
-    .solar-table th { background:#eaf5ef !important; color:#176b49 !important; }
-    .solar-table td { background:#fff !important; color:#334155 !important; }
-    @media(max-width:991px) { .sidebar { min-height:auto; padding:15px; border-right:0; border-bottom:1px solid var(--border); } .brand-block { padding-bottom:12px; } .nav-list { display:grid; grid-template-columns:repeat(2,1fr); } .sidebar-footer { display:none; } .main-area { padding:0 15px 25px; } .topbar { min-height:75px; } .calendar-day { min-height:85px; padding:4px; } .calendar-empty { min-height:85px; } .solar-hero { min-height:190px; padding:25px; } }
-    </style>
-</head>
-<body>
-    {%app_entry%}
-    <footer>
-        {%config%}
-        {%scripts%}
-        {%renderer%}
-    </footer>
-</body>
-</html>
-"""
+@app.callback(
+    Output("monitor-content", "children"),
+    Input("monitor-client", "value"),
+    Input("monitor-range", "start_date"),
+    Input("monitor-range", "end_date"),
+)
+def filter_monitor(cid, start, end):
+    return monitor_content(cid, start, end)
 
 
-# ============================================================
-# 10. EJECUTAR
-# ============================================================
+@app.callback(
+    Output("map-content", "children"),
+    Input("map-town", "value"),
+    Input("map-level", "value"),
+)
+def filter_map(town, level):
+    return map_content(town, level)
+
+
+@app.callback(
+    Output("alert-list", "children"),
+    Input("alert-filter", "value"),
+    Input("alert-origin", "value"),
+    Input("alert-level", "value"),
+)
+def filter_alerts(status, origin, level):
+    return alerts_content(status, origin, level)
+
+
+@app.callback(
+    Output("calendar-content", "children"),
+    Input("calendar-mode", "value"),
+    Input("calendar-anchor", "date"),
+)
+def filter_calendar(mode, anchor):
+    return calendar_content(mode, anchor)
+
+
+@app.callback(
+    Output("calendar-anchor", "date"),
+    Input("calendar-today", "n_clicks"),
+    prevent_initial_call=True,
+)
+def calendar_today(n):
+    return str(hoy()) if n else no_update
+
+
+@app.callback(
+    Output("opt-results", "children"),
+    Input("opt-run", "n_clicks"),
+    State("opt-date", "date"),
+    State("opt-start", "value"),
+    State("opt-end", "value"),
+    State("opt-duration", "value"),
+    prevent_initial_call=True,
+)
+def optimize(n, d, s, e, dur):
+    return plan(d, s, e, dur) if n else no_update
+
+
+@app.callback(
+    Output("draft-text", "children"),
+    Input({"type": "field", "name": "contact-date"}, "value"),
+    Input({"type": "field", "name": "contact-time"}, "value"),
+    State("modal-context", "data"),
+)
+def update_draft(d, h, context):
+    if not context or context["kind"] != "contact":
+        return no_update
+    c = get_client(context["key"].split("|")[0])
+    day = to_date(d)
+    return (
+        f"Hola, {c['nombre_completo']}. Somos Solar Manager. Queremos coordinar una visita técnica a su instalación. ¿Podría confirmar su disponibilidad para el {day:%d/%m/%Y} a las {h}? Gracias."
+        if day and h
+        else "Selecciona fecha y hora para preparar el mensaje."
+    )
+
+
+@app.callback(
+    Output("detail-modal", "is_open"),
+    Output("modal-title", "children"),
+    Output("modal-body", "children"),
+    Input("modal-context", "data"),
+    Input("revision", "data"),
+)
+def show_modal(context, revision):
+    if not context:
+        return False, "", []
+    try:
+        t, b = render_modal_content(context)
+        return True, t, b
+    except (ValueError, KeyError, IndexError) as exc:
+        return True, "Aviso", dbc.Alert(str(exc), color="warning")
+
+
+@app.callback(
+    Output("modal-context", "data"),
+    Output("revision", "data"),
+    Output("modal-feedback", "children"),
+    Input({"type": "open-modal", "kind": ALL, "key": ALL}, "n_clicks"),
+    Input({"type": "action", "kind": ALL, "key": ALL}, "n_clicks"),
+    Input("close-modal", "n_clicks"),
+    State({"type": "field", "name": ALL}, "id"),
+    State({"type": "field", "name": ALL}, "value"),
+    State("modal-context", "data"),
+    State("revision", "data"),
+    prevent_initial_call=True,
+)
+def modal_actions(
+    open_clicks, action_clicks, close_clicks, field_ids, field_values, context, rev
+):
+    trigger = ctx.triggered_id
+    if trigger == "close-modal":
+        return None, no_update, ""
+    if not isinstance(trigger, dict):
+        return no_update, no_update, no_update
+    # Una actualización del layout también cambia el conjunto de IDs dinámicos.
+    # Solo se procesa un clic verdadero del botón correspondiente.
+    group = ctx.inputs_list[0 if trigger.get("type") == "open-modal" else 1]
+    if not any(x.get("id") == trigger and x.get("value", 0) for x in group):
+        return no_update, no_update, no_update
+    kind = trigger.get("kind")
+    key = str(trigger.get("key"))
+    parts = key.split("|")
+    first = parts[0]
+    if trigger.get("type") == "open-modal":
+        return {"kind": kind, "key": key}, no_update, ""
+    f = {x["name"]: v for x, v in zip(field_ids, field_values)}
+
+    def next_context(k, v):
+        return {"kind": k, "key": str(v)}
+
+    try:
+        with connection() as con:
+            # Serializa escrituras y validación de horarios.
+            con.execute("BEGIN IMMEDIATE")
+            newcontext = no_update
+            message = "Cambios guardados."
+            if kind == "add":
+                cid = add_client(con, f)
+                newcontext = next_context("client", cid)
+                message = f"Cliente {cid} creado correctamente."
+            elif kind == "edit":
+                c = get_client(first, con)
+                name = str(f.get("name") or "").strip()
+                if not name:
+                    raise ValueError("Indica un nombre.")
+                con.execute(
+                    "UPDATE clientes SET nombre_completo=?,correo=?,telefono=? WHERE id_cliente=?",
+                    (name, f.get("email") or "", f.get("phone") or "", first),
+                )
+                event(
+                    con,
+                    first,
+                    c["id_instalacion"],
+                    hoy(),
+                    "Cliente",
+                    "Datos de contacto actualizados",
+                    "Registro modificado por el técnico.",
+                )
+                newcontext = next_context("client", first)
+            elif kind == "note":
+                c = get_client(first, con)
+                note = str(f.get("note") or "").strip()
+                if not note:
+                    raise ValueError("Escribe una nota.")
+                event(
+                    con,
+                    first,
+                    c["id_instalacion"],
+                    hoy(),
+                    "Nota técnica",
+                    str(f.get("note-title") or "Observación técnica"),
+                    note,
+                )
+                newcontext = next_context("client", first)
+                message = "Nota agregada a la bitácora."
+            elif kind == "maintenance":
+                mid = register_maintenance(
+                    con,
+                    first,
+                    f.get("maint-kind"),
+                    f.get("maint-date"),
+                    f.get("diagnostic"),
+                    f.get("work"),
+                    f.get("note"),
+                    f.get("clean") == "Sí",
+                    parts[1] if len(parts) > 1 else None,
+                )
+                newcontext = next_context("client", first)
+                message = f"Mantención {mid} registrada. Estado preventivo actualizado."
+            elif kind == "alert":
+                a = con.execute(
+                    "SELECT * FROM alertas WHERE id_alerta=?", (first,)
+                ).fetchone()
+                status = f.get("alert-status")
+                if not a or status not in ["Pendiente", "En revisión", "Atendida"]:
+                    raise ValueError("Selecciona una gestión válida.")
+                note = f.get("note") or ""
+                con.execute(
+                    "INSERT INTO gestion_alertas VALUES (?,?,?,?) ON CONFLICT(id_alerta) DO UPDATE SET gestion=excluded.gestion,fecha=excluded.fecha,nota=excluded.nota",
+                    (first, status, str(hoy()), note),
+                )
+                event(
+                    con,
+                    a["id_cliente"],
+                    a["id_instalacion"],
+                    hoy(),
+                    "Gestión de alerta",
+                    a["tipo_alerta"],
+                    f"{status}. {note}",
+                    first,
+                )
+                message = "Gestión registrada; se conserva el estado de detección."
+                newcontext = next_context("client", a["id_cliente"])
+            elif kind == "contact":
+                coid, vid = register_contact(
+                    con,
+                    first,
+                    parts[1],
+                    f.get("contact-response"),
+                    f.get("contact-date"),
+                    f.get("contact-time"),
+                    f.get("note"),
+                    parts[2] if len(parts) > 2 and parts[2] else None,
+                )
+                message = f"Contacto simulado {coid} registrado." + (
+                    f" Visita {vid} confirmada." if vid else ""
+                )
+                newcontext = next_context("client", first)
+            elif kind == "schedule":
+                if f.get("schedule-confirm") != "Sí":
+                    raise ValueError("Registra primero la confirmación del cliente.")
+                vid = book(
+                    con,
+                    f.get("schedule-client"),
+                    f.get("schedule-date"),
+                    f.get("schedule-time"),
+                    f.get("schedule-duration"),
+                    f.get("schedule-motive") or "Visita técnica",
+                    note=f.get("note") or "Confirmación registrada por el técnico.",
+                )
+                message = f"Visita {vid} confirmada."
+                newcontext = next_context("day", f.get("schedule-date"))
+            elif kind in ["cancel", "reschedule"]:
+                r = con.execute(
+                    "SELECT fecha FROM agenda WHERE id_visita=?", (first,)
+                ).fetchone()
+                if not r:
+                    raise ValueError("Visita no encontrada.")
+                visit_change(
+                    con, first, kind, f.get("schedule-date"), f.get("schedule-time")
+                )
+                newcontext = next_context(
+                    "day",
+                    f.get("schedule-date")
+                    if kind == "reschedule"
+                    else str(r["fecha"])[:10],
+                )
+                message = (
+                    "Visita reprogramada."
+                    if kind == "reschedule"
+                    else "Visita cancelada. Bloque liberado."
+                )
+            else:
+                raise ValueError("Acción desconocida.")
+        return (
+            newcontext,
+            (rev or 0) + 1,
+            dbc.Alert(message, color="success", className="mb-3"),
+        )
+    except (ValueError, TypeError, sqlite3.Error) as exc:
+        return (
+            no_update,
+            no_update,
+            dbc.Alert(str(exc), color="warning", className="mb-3"),
+        )
+
+
+# ---------- Estilos internos (se pueden mover a assets/ más adelante) ----------
+app.index_string = """<!DOCTYPE html><html lang="es"><head>{%metas%}<title>{%title%}</title>{%favicon%}{%css%}
+<style>
+:root{--green:#16845b;--deep:#164d3a;--bg:#f3f7f5;--line:#dce7e1;--muted:#65776e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#24352c;font-family:Segoe UI,Arial,sans-serif}.app-shell{min-height:100vh}.sidebar{background:#fff;border-right:1px solid var(--line);min-height:100vh;padding:25px 14px;position:sticky;top:0;display:flex;flex-direction:column}.brand{display:flex;gap:10px;align-items:center;margin-bottom:30px}.brand h4{font-size:17px;font-weight:750;color:var(--deep)}.brand-sun{color:#e0aa35;font-size:34px}.muted{color:var(--muted)}.nav-menu{display:flex;flex-direction:column;gap:5px}.nav-radio{position:absolute;opacity:0;width:1px;height:1px}.nav-label{display:block;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;color:#486255}.nav-label:hover{background:#edf5f0}.nav-label:has(input:checked){background:#deeee4;color:#126c4c}.nav-symbol{display:inline-block;width:24px;font-size:19px}.sidebar-foot{margin-top:auto;color:var(--muted);font-size:12px;padding:25px 8px 0}.main-area{min-height:100vh}.topbar{display:flex;align-items:center;justify-content:space-between;padding:17px 26px;background:#fff;border-bottom:1px solid var(--line)}.topbrand{font-weight:700;color:var(--deep)}.demo-tag{background:#edf5f0;color:#47715c;font-size:12px;padding:7px 10px;border-radius:18px}.main-body{padding:24px;max-width:1600px;margin:auto}.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:17px;box-shadow:0 2px 6px #123a2710;height:auto}.kpi{font-size:29px;font-weight:750;color:var(--deep);line-height:1.2;margin:7px 0}.status{color:white;display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:650;white-space:nowrap}.table{font-size:13px;--bs-table-bg:transparent;--bs-table-hover-bg:#f2f7f3}.table thead th{color:#557062;background:#f0f6f2;font-size:12px;font-weight:650;white-space:nowrap}.table td,.table th{padding:10px 8px!important}.btn-success{--bs-btn-bg:#16845b;--bs-btn-border-color:#16845b;--bs-btn-hover-bg:#116344;--bs-btn-hover-border-color:#116344}.btn-link{color:#146b4b;text-decoration:none}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:5px}.weekday{text-align:center;font-weight:600;color:var(--muted);font-size:12px;padding:6px}.day-cell{min-height:112px;text-align:left;padding:8px;background:#fff;color:#24352c;border:1px solid var(--line);border-radius:8px;overflow:hidden;vertical-align:top;display:flex;flex-direction:column;gap:4px;cursor:pointer}.day-cell:hover{background:#edf5f0;border-color:var(--green)}.current-day{border:2px solid var(--green)}.other-month{opacity:.45}.day-event{background:#e3f1e8;border-left:3px solid #16845b;border-radius:3px;font-size:11px;padding:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cancelled{background:#f0f0f0;border-left-color:#999;text-decoration:line-through}.timeline{border-left:2px solid #c7e3d3;margin:20px 8px;padding-left:19px}.timeline-event{position:relative;background:#f5f9f6;border:1px solid var(--line);border-radius:8px;margin:0 0 12px;padding:12px}.timeline-event:before{content:'';position:absolute;left:-26px;top:18px;width:12px;height:12px;border-radius:50%;background:#16845b;border:2px solid white}.timeline-event p{white-space:pre-wrap}.draft{white-space:pre-wrap;background:#f3f7f5;padding:14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px}.slot{display:flex;flex-direction:column;gap:5px}.modal-content{border-radius:12px}.nav-tabs .nav-link{color:var(--deep)}@media(max-width:767px){.sidebar{min-height:auto;position:static;padding:12px}.brand{margin-bottom:10px}.nav-menu{flex-direction:row;overflow-x:auto}.nav-label{white-space:nowrap;padding:8px}.sidebar-foot{display:none}.main-body{padding:12px}.topbar{padding:12px}.day-cell{min-height:68px;padding:3px}.day-event{font-size:9px}}
+</style></head><body>{%app_entry%}<footer>{%config%}{%scripts%}{%renderer%}</footer></body></html>"""
 
 if __name__ == "__main__":
-    app.run(debug=True, host="127.0.0.1", port=8050)
+    init_db()
+    print(f"Solar Manager · {DB.name} · {len(read('clientes'))} clientes")
+    # Dash 2 y 3/4: usar run() cuando está disponible.
+    app.run(host="127.0.0.1", port=8050, debug=False)

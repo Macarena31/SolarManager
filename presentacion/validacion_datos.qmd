@@ -1,0 +1,757 @@
+---
+lang: es
+format:
+  revealjs:
+    theme: [default, estilos.scss]
+    width: 1280
+    height: 720
+    margin: 0.045
+    slide-number: c/t
+    transition: none
+    controls: true
+    controls-layout: bottom-right
+    progress: true
+    embed-resources: true
+    center: false
+    footer: "Solar Manager | IECD-421 · Visualización de Datos · Universidad de Valparaíso"
+jupyter: python3
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Base de referencia: Net Billing de la SEC
+
+```{python}
+#| include: false
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
+
+# Funciona desde la raíz o desde presentacion/.
+BASE = next(
+    (
+        p
+        for p in [Path.cwd(), *Path.cwd().parents]
+        if (p / "ingenieria_datos" / "datos_sinteticos").is_dir()
+    ),
+    None,
+)
+if BASE is None:
+    raise FileNotFoundError("Ejecuta desde SolarManager o su carpeta presentacion.")
+DATA = BASE / "ingenieria_datos" / "datos_sinteticos"
+
+
+def leer(nombre, fechas=()):
+    return pd.read_csv(
+        DATA / (nombre + ".csv"), encoding="utf-8-sig", parse_dates=list(fechas)
+    )
+
+
+inst = leer("instalaciones", ["fecha_instalacion"])
+cli = leer("clientes")
+met = leer("meteorologia", ["fecha"])
+mon = leer("monitoreo", ["fecha"])
+ctrl = leer("control_simulacion", ["fecha"])
+mant = leer("mantenimientos", ["fecha"])
+inc = leer("incidentes", ["fecha_inicio", "fecha_resolucion"])
+alt = leer("alertas", ["fecha_deteccion"])
+bit = leer("bitacora", ["fecha"])
+agenda = leer("agenda", ["fecha"])
+contactos = leer("contactos", ["fecha"])
+disp = leer("disponibilidad", ["fecha"])
+estado = leer("estado_mantenimiento", ["fecha_instalacion"])
+geo = leer("ubicaciones_referencia")
+
+VERDE = "#176A60"
+AZUL = "#244A67"
+AMBAR = "#C28A25"
+TINTA = "#23343A"
+GRIS = "#60747A"
+plt.rcParams.update(
+    {
+        "font.family": "DejaVu Sans",
+        "font.size": 11,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.labelcolor": TINTA,
+        "xtick.color": GRIS,
+        "ytick.color": GRIS,
+        "axes.titlecolor": TINTA,
+        "axes.edgecolor": "#CBD7D5",
+        "figure.facecolor": "white",
+        "axes.facecolor": "white",
+        "grid.color": "#E2EAE8",
+        "grid.linewidth": 0.7,
+        "savefig.dpi": 160,
+    }
+)
+
+
+def mostrar(fig):
+    plt.show()
+    plt.close(fig)
+
+
+# No se reconsulta ninguna API. Los conteos SEC se verificaron en el CSV original.
+```
+
+::: {.eyebrow}
+01 / DATOS DE ORIGEN Y LIMPIEZA
+:::
+
+:::: {.columns .layout-body}
+::: {.column width="42%"}
+::: {.block-title}
+Selección y depuración
+:::
+
+| Etapa | Registros |
+|:--|--:|
+| Base original SEC | 46.548 |
+| FV habitacional · Región de Valparaíso | 4.692 |
+| Después de la limpieza | 3.920 |
+| Selección de nueve comunas | 2.246 |
+
+::: {.small}
+**Limpieza:** 702 filas repetidas, 3 potencias de 0 kW y 67 superiores a 10,875 kW (criterio de Tukey).
+:::
+
+::: {.inline-stat}
+**2.246 registros** · referencia para muestrear comuna y potencia.
+:::
+:::
+::: {.column width="54%"}
+::: {.block-title}
+Estadística descriptiva de la potencia
+:::
+
+```{python}
+#| fig-width: 6.6
+#| fig-height: 2.55
+# Estadísticos ya calculados en el QMD 01 (2.246 registros).
+# Bigotes y atípicos según Tukey (1,5 veces el rango intercuartílico).
+res = {
+    "count": 2246,
+    "mean": 4.290016,
+    "std": 2.256087,
+    "min": 0.46,
+    "25%": 2.67,
+    "50%": 4.165,
+    "75%": 5.50,
+    "max": 10.53,
+}
+
+stats_potencia = [
+    {
+        "label": "Potencia instalada",
+        "med": res["50%"],
+        "q1": res["25%"],
+        "q3": res["75%"],
+        "whislo": 0.46,
+        "whishi": 9.60,
+        "fliers": [9.81, 9.84] + [9.90] * 8 + [9.94] + [10.0] * 17 + [10.53],
+    }
+]
+
+fig, ax = plt.subplots(figsize=(6.6, 2.55), layout="constrained")
+ax.bxp(
+    stats_potencia,
+    vert=False,
+    widths=0.42,
+    patch_artist=True,
+    boxprops={"facecolor": "#D5E8E2", "edgecolor": VERDE},
+    medianprops={"color": AZUL, "linewidth": 2},
+    whiskerprops={"color": VERDE},
+    capprops={"color": VERDE},
+    flierprops={
+        "marker": "o",
+        "markersize": 3,
+        "markerfacecolor": "#B4C5C0",
+        "markeredgecolor": "#819C95",
+        "alpha": 0.6,
+    },
+)
+ax.scatter(res["mean"], 1, marker="D", s=45, color=AMBAR, zorder=5, label="Media")
+ax.set(xlabel="Potencia instalada (kW)", yticks=[], ylim=(0.6, 1.6), xlim=(0, 11.2))
+ax.grid(axis="x")
+ax.set_axisbelow(True)
+ax.legend(loc="upper right", frameon=False, fontsize=10)
+for valor, texto in [(res["25%"], "Q1"), (res["50%"], "Mediana"), (res["75%"], "Q3")]:
+    ax.text(valor, 1.27, texto, ha="center", va="bottom", fontsize=9, color=AZUL)
+mostrar(fig)
+```
+
+```{python}
+from IPython.display import display, HTML
+
+
+def dec(n, d=2):
+    return f"{n:.{d}f}".replace(".", ",")
+
+
+items = [
+    ("Media", res["mean"], 2),
+    ("Q1 · 25%", res["25%"], 2),
+    ("Mediana · 50%", res["50%"], 3),
+    ("Q3 · 75%", res["75%"], 2),
+]
+display(
+    HTML(
+        '<div class="quartiles">'
+        + "".join(
+            f"<div><strong>{dec(v, k)}</strong><span>{n} · kW</span></div>"
+            for n, v, k in items
+        )
+        + "</div>"
+    )
+)
+```
+::: {.small}
+**Lectura del boxplot:** el 50% central se encuentra entre 2,67 y 5,50 kW. Los puntos son valores atípicos, no necesariamente errores.
+:::
+:::
+::::
+
+::: {.takeaway}
+**Método:** estadística descriptiva (`pandas.describe()`) y diagrama de caja. El muestreo utiliza toda la distribución, no solo la media de 4,29 kW.
+:::
+
+::: {.source}
+Fuente: SEC, Net Billing · QMD 01. Boxplot reconstruido con estadísticos y atípicos verificados (Matplotlib `bxp()`). Las filas repetidas no son duplicados de instalaciones confirmados.
+:::
+
+::: {.notes}
+Q1: 25% de las potencias queda en o bajo 2,67 kW; Q3: 75% en o bajo 5,50 kW. La media no se impone a todas las instalaciones. Tukey se aplicó antes de seleccionar comunas; el boxplot final puede mostrar valores atípicos respecto de su propia distribución.
+:::
+
+## Equipos comerciales y compatibilidad eléctrica
+
+::: {.eyebrow}
+02 / CARACTERIZACIÓN TÉCNICA
+:::
+
+:::: {.columns .layout-body .equipment}
+::: {.column width="46%"}
+::: {.block-title}
+Paneles seleccionados
+:::
+
+| Modelo comercial | Potencia nominal |
+|:--|--:|
+| Canadian Solar CS6W | 550 Wp |
+| Trina Solar DE18M | 500 Wp |
+| Jinko Solar 72HL4 | 585 Wp |
+
+::: {.unit-list}
+**Wp** · potencia nominal de un panel en condiciones estándar.
+
+**kWp** · potencia nominal DC del conjunto de paneles.
+
+**kW AC** · potencia nominal del inversor.
+:::
+
+::: {.inline-stat}
+**Ejemplo de dimensionamiento**
+
+8 paneles × 550 Wp = **4,4 kWp DC**
+:::
+:::
+
+::: {.column width="50%"}
+::: {.block-title}
+Cómo se seleccionaron las configuraciones
+:::
+
+::: {.step-list}
+::: {.diagram-step}
+**01 · Catálogo de inversores**
+
+18 variantes Solis con sus potencias y límites eléctricos.
+:::
+
+::: {.diagram-step}
+**02 · Comprobación de restricciones**
+
+Relación DC/AC de 0,8 a 1,5; voltajes, corrientes y paneles conectados en serie.
+:::
+
+::: {.diagram-step}
+**03 · Búsqueda combinatoria**
+
+Se enumeraron y filtraron las combinaciones de paneles e inversores.
+:::
+:::
+
+::: {.stat}
+**453 configuraciones admisibles**
+
+Combinaciones que superaron los filtros eléctricos preliminares.
+:::
+:::
+::::
+
+::: {.takeaway}
+**Resultado:** un catálogo de configuraciones comerciales para aproximar distintas potencias de la base SEC, no únicamente la media de 4,29 kW.
+:::
+
+::: {.source}
+Fuentes: fichas técnicas Canadian Solar, Trina Solar, Jinko Solar y Solis; SEC RGR 02/2024 · QMD 02 y 03. Compatibilidad preliminar, no certificación eléctrica.
+:::
+
+::: {.notes}
+Wp y kWp expresan potencia nominal en condiciones estándar. kW también se utiliza para otras potencias, como la AC del inversor. En el algoritmo se supone que la potencia de instalación es min(DC nominal, AC nominal). El ejemplo de 4,4 kWp no garantiza una potencia de instalación de 4,4 kW. Las restricciones se aplicaron a todo el catálogo, no solo a configuraciones próximas a la media.
+:::
+
+## Generación de las instalaciones sintéticas
+
+::: {.eyebrow}
+03 / MUESTREO EMPÍRICO · MINIMIZACIÓN DEL ERROR
+:::
+
+:::: {.columns .layout-body}
+::: {.column width="48%"}
+```{python}
+#| fig-width: 6.3
+#| fig-height: 3.55
+x = inst["potencia_referencia_kw"]
+y = inst["potencia_instalacion_kw"]
+e = y - x
+mae = e.abs().mean()
+rmse = np.sqrt((e**2).mean())
+lim = max(x.max(), y.max()) * 1.06
+fig, ax = plt.subplots(figsize=(6.3, 3.55), layout="constrained")
+ax.plot([0, lim], [0, lim], "--", color="#A3B3B1", label="Igualdad ideal (y = x)")
+ax.scatter(x, y, s=32, alpha=0.82, color=VERDE, edgecolor="white", linewidth=0.5)
+ax.set(
+    xlim=(0, lim),
+    ylim=(0, lim),
+    xlabel="Potencia objetivo (kW)",
+    ylabel="Potencia asignada (kW)",
+    title="Potencia solicitada y asignada",
+)
+ax.grid()
+ax.set_axisbelow(True)
+ax.legend(loc="upper left", frameon=False)
+mostrar(fig)
+```
+::: {.small}
+**Muestreo con reemplazo:** 50 pares comuna–potencia (`sample()`). **Asignación:** selección de la configuración con menor error absoluto de potencia.
+:::
+```{python}
+#| echo: false
+from IPython.display import display, HTML
+
+display(
+    HTML(
+        f'<div class="inline-stat"><strong>MAE: {dec(mae, 3)} kW</strong> · RMSE: {dec(rmse, 3)} kW<br><span>Error absoluto medio y raíz del error cuadrático medio.</span></div>'
+    )
+)
+```
+
+:::
+::: {.column width="48%"}
+```{python}
+#| fig-width: 5.7
+#| fig-height: 3.55
+fig, ax = plt.subplots(figsize=(5.7, 3.55), layout="constrained")
+pal = [
+    "#176A60",
+    "#244A67",
+    "#C28A25",
+    "#B66A55",
+    "#6C859D",
+    "#64A08C",
+    "#806B9D",
+    "#7C8D52",
+    "#527F86",
+]
+for (nombre, g), c in zip(inst.groupby("comuna", sort=True), pal):
+    ax.scatter(
+        g.lon,
+        g.lat,
+        s=36,
+        alpha=0.88,
+        label=nombre,
+        color=c,
+        edgecolor="white",
+        linewidth=0.4,
+    )
+ax.set(
+    xlabel="Longitud (°)", ylabel="Latitud (°)", title="Ubicación de las instalaciones"
+)
+ax.set_aspect(1 / np.cos(np.deg2rad(inst.lat.mean())), adjustable="datalim")
+ax.grid()
+ax.set_axisbelow(True)
+ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=8)
+mostrar(fig)
+```
+::: {.small}
+**Georreferenciación:** 47 ubicaciones de OpenStreetMap y 3 de selección satelital manual. Sin coordenadas vacías ni repetidas.
+:::
+::: {.inline-stat}
+**50 instalaciones** · 9 comunas · 50 clientes ficticios
+:::
+:::
+::::
+
+::: {.takeaway}
+**Resultado:** la potencia asignada difiere en promedio 56 W de la potencia objetivo (MAE). Esto respalda la coherencia del algoritmo de asignación.
+:::
+
+::: {.source}
+Fuente: instalaciones.csv · QMD 03. No implica representatividad regional. Orientación, inclinación y antigüedad simuladas; las ubicaciones no identifican instalaciones solares reales.
+:::
+
+::: {.notes}
+La diferencia absoluta media es aproximadamente 56 W (0,056 kW). El RMSE es 0,098 kW y penaliza más los errores grandes. Son medidas de ajuste de potencia, no de predicción energética. Las coordenadas no se verificaron individualmente contra todos los límites administrativos.
+:::
+
+## Estimación de la producción energética esperada
+
+::: {.eyebrow}
+04 / METEOROLOGÍA Y CÁLCULO DE ENERGÍA
+:::
+
+:::: {.columns .layout-body}
+::: {.column width="44%"}
+::: {.stat}
+**438.000 registros horarios**
+
+Un año de datos meteorológicos para 50 instalaciones, sin valores faltantes.
+:::
+
+::: {.block-title}
+Modelo físico simplificado
+:::
+
+- **Open-Meteo:** radiación, temperatura y viento.
+- **Faiman:** estima la temperatura del panel.
+- **PVWatts:** calcula la potencia con la radiación y la temperatura del panel.
+- Inversor: eficiencia y límite de potencia AC.
+
+::: {.inline-stat}
+**18.250 registros diarios** · 50 instalaciones × 365 días.
+:::
+:::
+::: {.column width="52%"}
+```{python}
+#| fig-width: 6.2
+#| fig-height: 3.45
+m = (
+    met.assign(mes=met.fecha.dt.to_period("M"))
+    .groupby("mes")[["irradiacion_horizontal_kwh_m2", "irradiacion_panel_kwh_m2"]]
+    .mean()
+)
+fig, ax = plt.subplots(figsize=(6.2, 3.45), layout="constrained")
+z = np.arange(len(m))
+ax.plot(z, m.iloc[:, 0], marker="o", ms=4, lw=1.8, color="#94A5AE", label="Horizontal")
+ax.plot(
+    z, m.iloc[:, 1], marker="o", ms=4, lw=2.2, color=VERDE, label="Sobre los paneles"
+)
+meses = [
+    "Ene",
+    "Feb",
+    "Mar",
+    "Abr",
+    "May",
+    "Jun",
+    "Jul",
+    "Ago",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dic",
+]
+ax.set_xticks(z, [meses[p.month - 1] for p in m.index], fontsize=9)
+ax.set(ylabel="kWh/m²/día", title="Irradiación diaria media por mes", ylim=(0, None))
+ax.grid(axis="y")
+ax.set_axisbelow(True)
+ax.legend(frameon=False, loc="upper center", fontsize=9)
+mostrar(fig)
+```
+::: {.small}
+**Lectura del gráfico:** la irradiación solar disminuye en invierno. La inclinación y orientación modifican la energía que reciben los paneles.
+:::
+:::
+::::
+
+::: {.takeaway}
+**Método:** modelo físico determinista y agregación diaria de la energía horaria (`pandas.groupby()`). Se obtiene una referencia de funcionamiento normal.
+:::
+
+::: {.source}
+Fuentes: Open-Meteo (ECMWF IFS, estimaciones históricas), Faiman y PVWatts (documentación pvlib) · dic. 2025–nov. 2026 · QMD 05.
+:::
+
+::: {.notes}
+Faiman: T_m = T_a + G_POA/(25 + 6,84v). PVWatts: P_DC = P_STC × G_POA/1000 × [1 + γ(T_m − 25)]. G_POA es irradiancia sobre los paneles en W/m². Se aplica la eficiencia europea constante del inversor, un factor adicional 0,95 y el límite AC. El viento a 10 m se usa como aproximación. La orientación ya está incluida en la irradiancia inclinada.
+:::
+
+## Simulación de la producción observada y de incidentes
+
+::: {.eyebrow}
+05 / SIMULACIÓN ESTOCÁSTICA BASADA EN REGLAS
+:::
+
+:::: {.columns .layout-body}
+::: {.column width="58%"}
+```{python}
+#| fig-width: 8.2
+#| fig-height: 3.65
+# Ejemplo determinista: incidente eléctrico resuelto más largo dentro del período.
+inicio, fin = mon.fecha.min(), mon.fecha.max()
+c = inc.loc[
+    inc.fecha_resolucion.notna()
+    & inc.fecha_inicio.ge(inicio)
+    & inc.fecha_resolucion.le(fin)
+    & inc.factor_generacion.lt(1)
+].copy()
+if not c.empty:
+    c["duracion"] = (c.fecha_resolucion - c.fecha_inicio).dt.days
+    caso = c.sort_values(["duracion", "id_incidente"], ascending=[False, True]).iloc[0]
+else:
+    c = inc.loc[inc.fecha_inicio.between(inicio, fin) & inc.factor_generacion.lt(1)]
+    caso = (
+        c.sort_values(["fecha_inicio", "id_incidente"]).iloc[0] if not c.empty else None
+    )
+id_ = caso.id_instalacion if caso is not None else mon.id_instalacion.iloc[0]
+g = mon.loc[mon.id_instalacion.eq(id_)].sort_values("fecha")
+if caso is not None:
+    cierre = (
+        caso.fecha_resolucion
+        if pd.notna(caso.fecha_resolucion)
+        else fin + pd.Timedelta(days=1)
+    )
+    g = g.loc[
+        g.fecha.between(
+            caso.fecha_inicio - pd.Timedelta(days=10), cierre + pd.Timedelta(days=10)
+        )
+    ]
+fig, ax = plt.subplots(figsize=(8.2, 3.65), layout="constrained")
+ax.plot(g.fecha, g.energia_esperada_kwh, color=AZUL, lw=2, label="Esperada")
+ax.plot(
+    g.fecha,
+    g.energia_observada_kwh,
+    color=VERDE,
+    lw=2,
+    marker=".",
+    ms=3,
+    label="Observada sintética",
+)
+if caso is not None:
+    ax.axvspan(
+        caso.fecha_inicio, cierre, color=AMBAR, alpha=0.16, label="Incidente simulado"
+    )
+    if pd.notna(caso.fecha_resolucion):
+        ax.axvline(cierre, color=AMBAR, ls="--", lw=1.5)
+ax.set(ylabel="Energía diaria (kWh)")
+fig.suptitle(
+    f"{id_} · " + (caso.tipo_incidente if caso is not None else "Monitoreo"),
+    fontsize=13,
+    color=TINTA,
+)
+ax.grid(axis="y")
+ax.set_axisbelow(True)
+ax.legend(
+    frameon=False, fontsize=9, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3
+)
+from matplotlib.dates import AutoDateLocator, DateFormatter
+
+ax.xaxis.set_major_locator(AutoDateLocator(minticks=4, maxticks=7))
+ax.xaxis.set_major_formatter(DateFormatter("%d/%m"))
+fig.autofmt_xdate(rotation=0, ha="center")
+mostrar(fig)
+```
+::: {.small}
+**Lectura del gráfico:** el área sombreada representa una falla simulada. Tras la reparación, la producción se recupera parcialmente; otras pérdidas pueden permanecer.
+:::
+:::
+::: {.column width="38%"}
+::: {.block-title}
+Modelo multiplicativo de pérdidas
+:::
+
+- Suciedad acumulada y degradación de paneles.
+- Lluvia y limpiezas: reducción de suciedad.
+- Fallas: reducción parcial o total de generación.
+- Variación aleatoria uniforme: ±2%.
+
+::: {.stat}
+**35 mantenciones**
+
+27 preventivas y 8 correctivas.
+:::
+
+::: {.stat}
+**14 incidentes**
+
+8 resueltos y 6 todavía abiertos.
+:::
+:::
+::::
+
+::: {.takeaway}
+**Método:** simulación basada en reglas y variaciones aleatorias reproducibles (NumPy). Una pérdida de WiFi genera datos faltantes, no generación cero.
+:::
+
+::: {.source}
+Fuente: monitoreo.csv e incidentes.csv · QMD 04 y 05. Parámetros de simulación (`default_rng`, `choice`, `uniform`), no tasas de falla observadas ni predicción entrenada.
+:::
+
+::: {.notes}
+Caso seleccionado de manera determinista: incidente eléctrico resuelto de mayor duración dentro del período. La energía esperada es estimada y la observada es sintética. La recuperación parcial tras la intervención es parte del modelo simulado, no una comprobación experimental.
+:::
+
+## Pruebas de integridad y consistencia de los datos
+
+::: {.eyebrow}
+06 / VALIDACIÓN PROGRAMÁTICA · RESULTADO FINAL
+:::
+
+:::: {.columns .layout-body}
+::: {.column width="52%"}
+```{python}
+#| output: true
+#| echo: false
+# Controles sobre los CSV entregados (no confundir con validación externa).
+ids = set(inst.id_instalacion)
+pruebas = [
+    (
+        "50 instalaciones con ID único",
+        len(inst) == 50 and inst.id_instalacion.is_unique,
+    ),
+    (
+        "Un cliente por instalación",
+        len(cli) == 50
+        and cli.id_cliente.is_unique
+        and cli.id_instalacion.is_unique
+        and set(cli.id_instalacion) == ids,
+    ),
+    (
+        "Coordenadas completas y únicas",
+        inst[["lat", "lon"]].notna().all().all()
+        and not inst.duplicated(["lat", "lon"]).any(),
+    ),
+    (
+        "365 días por instalación, sin repeticiones",
+        set(mon.id_instalacion) == ids
+        and len(mon) == 18250
+        and mon.groupby("id_instalacion").fecha.nunique().eq(365).all()
+        and not mon.duplicated(["id_instalacion", "fecha"]).any(),
+    ),
+    (
+        "Energía sin valores negativos",
+        mon.energia_esperada_kwh.notna().all()
+        and mon.energia_esperada_kwh.ge(0).all()
+        and mon.energia_observada_kwh.dropna().ge(0).all(),
+    ),
+    (
+        "Sin datos no equivale a cero",
+        mon.energia_observada_kwh.isna()
+        .eq(mon.estado_comunicacion.eq("Sin comunicación"))
+        .all(),
+    ),
+    (
+        "Mantenciones desde la instalación",
+        set(mant.id_instalacion).issubset(ids)
+        and (
+            mant.merge(
+                inst[["id_instalacion", "fecha_instalacion"]],
+                on="id_instalacion",
+                validate="many_to_one",
+            ).eval("fecha >= fecha_instalacion")
+        ).all(),
+    ),
+    (
+        "Historial para los 50 clientes",
+        set(bit.id_cliente) == set(cli.id_cliente) and bit.id_evento.is_unique,
+    ),
+]
+from IPython.display import display, HTML
+from html import escape
+
+rows = "".join(
+    f'<tr><td>{escape(n)}</td><td class="{"ok" if v else "fail"}">{"Correcto" if v else "Revisar"}</td></tr>'
+    for n, v in pruebas
+)
+display(
+    HTML(
+        '<table class="checks"><thead><tr><th>Control sobre CSV</th><th>Resultado</th></tr></thead><tbody>'
+        + rows
+        + "</tbody></table>"
+    )
+)
+```
+:::
+::: {.column width="44%"}
+```{python}
+#| echo: false
+from IPython.display import display, HTML
+
+n_archivos = sum(
+    (DATA / (n + ".csv")).exists()
+    for n in [
+        "instalaciones",
+        "clientes",
+        "ubicaciones_referencia",
+        "mantenimientos",
+        "estado_mantenimiento",
+        "meteorologia",
+        "monitoreo",
+        "incidentes",
+        "control_simulacion",
+        "alertas",
+        "contactos",
+        "agenda",
+        "bitacora",
+        "disponibilidad",
+    ]
+)
+act = alt.loc[alt.estado.eq("Activa")]
+ops = act.loc[act.origen.eq("Monitoreo energético")]
+prev = act.loc[act.origen.eq("Mantenimiento preventivo")]
+
+
+def fmt(n):
+    return f"{n:,}".replace(",", ".")
+
+
+items = [
+    (n_archivos, "archivos CSV relacionados"),
+    (len(mon), "registros diarios de energía"),
+    (len(bit), "eventos en las fichas"),
+    (len(act), "alertas activas"),
+]
+display(
+    HTML(
+        '<div class="summary-grid">'
+        + "".join(
+            f"<div><strong>{fmt(n)}</strong><span>{label}</span></div>"
+            for n, label in items
+        )
+        + "</div>"
+        + f'<p class="small">De las {len(act)} alertas activas, {len(ops)} son operacionales y {len(prev)} corresponden a mantenimiento.</p>'
+    )
+)
+```
+::: {.small}
+**Método:** pruebas programáticas con pandas (`is_unique`, `duplicated`, `groupby`, `merge`) y comprobaciones mediante `assert` durante la generación.
+:::
+:::
+::::
+
+::: {.takeaway}
+**Resultado:** base consistente para probar Solar Manager. Pendiente: evaluar la detección de incidentes y contrastar el modelo con mediciones reales.
+:::
+
+::: {.source}
+Pruebas recalculadas desde los CSV (no tests de hipótesis). Referencia: 01/12/2026 · semilla base: 42. Reproducción completa requiere conservar la meteorología horaria. QMD 03–06.
+:::
+
+::: {.notes}
+El siguiente paso académico es comparar alertas con incidentes simulados, medir precisión y sensibilidad, y comparar la planificación por prioridades con una referencia. Los controles de integridad no equivalen a una validación externa.
+:::

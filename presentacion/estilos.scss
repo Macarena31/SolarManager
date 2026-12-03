@@ -1,0 +1,355 @@
+/*-- scss:defaults --*/
+$backgroundColor: #ffffff;
+$mainColor: #23343a;
+$headingColor: #173d37;
+$linkColor: #176a60;
+$mainFont: "Aptos", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+$headingFont: $mainFont;
+$mainFontSize: 20px;
+$heading2Size: 1.65em;
+$headingFontWeight: 650;
+$headingTextTransform: none;
+
+/*-- scss:rules --*/
+.reveal .slides {
+    text-align: left;
+}
+
+.reveal .slides section {
+    box-sizing: border-box;
+}
+
+.reveal .slides section h2 {
+    font-size: 34px;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+    margin: 0 0 8px;
+    font-weight: 700;
+}
+
+.reveal p {
+    line-height: 1.35;
+    margin: 0 0 10px;
+}
+
+.reveal .eyebrow {
+    color: #60747a;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .10em;
+    line-height: 1.15;
+    border-bottom: 1px solid #d7e3e0;
+    padding: 0 0 13px;
+    margin: 0 0 20px;
+}
+
+.reveal .eyebrow p {
+    margin: 0;
+    line-height: 1.15;
+}
+
+/* Shared content area: the closing rule has the same height on every slide. */
+.reveal .layout-body {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 28px;
+    min-height: 438px;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.reveal .layout-body>.column {
+    min-width: 0;
+    flex-shrink: 1;
+    box-sizing: border-box;
+}
+
+.reveal .equipment>.column {
+    display: flex;
+    flex-direction: column;
+    min-height: 408px;
+}
+
+.reveal .equipment>.column>.stat,
+.reveal .equipment>.column>.inline-stat {
+    margin-top: auto;
+    margin-bottom: 0;
+}
+
+.reveal .block-title {
+    font-size: 21px;
+    color: #23343a;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0 0 12px;
+}
+
+.reveal .block-title p {
+    margin: 0;
+    line-height: 1.2;
+}
+
+.reveal .stat,
+.reveal .inline-stat,
+.reveal .summary-grid>div,
+.reveal .quartiles>div {
+    background: #f3f7f6;
+    border: 1px solid #dbe7e3;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.reveal .stat {
+    border-left: 4px solid #176a60;
+    padding: 11px 14px;
+    margin: 0 0 12px;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+.reveal .stat strong {
+    color: #176a60;
+    font-size: 23px;
+    line-height: 1.18;
+}
+
+.reveal .stat p,
+.reveal .inline-stat p {
+    margin: 0;
+}
+
+.reveal .stat p+p,
+.reveal .inline-stat p+p {
+    margin-top: 5px;
+}
+
+.reveal .inline-stat {
+    padding: 10px 12px;
+    font-size: 17px;
+    margin: 10px 0 0;
+    line-height: 1.3;
+}
+
+.reveal .inline-stat strong {
+    color: #176a60;
+    font-size: 20px;
+}
+
+.reveal .inline-stat span {
+    color: #60747a;
+    font-size: 14px;
+}
+
+.reveal .unit-list {
+    font-size: 17px;
+    line-height: 1.3;
+    color: #435c60;
+    margin: 15px 0 14px;
+}
+
+.reveal .unit-list p {
+    margin: 0 0 6px;
+}
+
+.reveal .diagram-step {
+    border-left: 2px solid #79a99e;
+    padding: 2px 0 2px 13px;
+    margin: 0 0 15px;
+    font-size: 18px;
+    line-height: 1.3;
+}
+
+.reveal .diagram-step p {
+    margin: 0;
+    line-height: 1.3;
+}
+
+.reveal .diagram-step p+p {
+    margin-top: 4px;
+}
+
+.reveal .diagram-step strong {
+    color: #173d37;
+}
+
+.reveal .step-list {
+    margin: 0 0 15px;
+}
+
+.reveal .takeaway {
+    border-top: 2px solid #176a60;
+    padding-top: 11px;
+    margin: 0;
+    min-height: 61px;
+    box-sizing: border-box;
+    font-size: 19px;
+    line-height: 1.3;
+}
+
+.reveal .takeaway p {
+    margin: 0;
+    line-height: 1.3;
+}
+
+.reveal .takeaway strong {
+    color: #173d37;
+}
+
+.reveal .source {
+    font-size: 12px;
+    color: #60747a;
+    line-height: 1.3;
+    margin: 9px 0 0;
+}
+
+.reveal .source p {
+    margin: 0;
+    line-height: 1.3;
+}
+
+.reveal .small {
+    font-size: 17px;
+    line-height: 1.32;
+    color: #435c60;
+}
+
+.reveal .small p {
+    margin: 4px 0 0;
+    line-height: 1.32;
+}
+
+.reveal ol,
+.reveal ul {
+    margin: 0 0 13px 1.05em;
+    padding: 0;
+}
+
+.reveal li {
+    margin: 0 0 8px;
+    line-height: 1.32;
+}
+
+.reveal table {
+    font-size: 18px;
+    width: 100%;
+    margin: 8px 0 12px;
+    border-collapse: collapse;
+}
+
+.reveal table th {
+    color: #173d37;
+    font-weight: 700;
+    background: #f1f6f4;
+}
+
+.reveal table th,
+.reveal table td {
+    padding: 8px 9px;
+    border-bottom: 1px solid #dce7e3;
+    line-height: 1.22;
+}
+
+.reveal table tr:last-child td {
+    border-bottom: 0;
+}
+
+.reveal table.checks {
+    font-size: 17px;
+    margin-top: 0;
+}
+
+.reveal table.checks th,
+.reveal table.checks td {
+    padding: 8px 9px;
+}
+
+.reveal .ok {
+    color: #176a60;
+    font-weight: 700;
+}
+
+.reveal .fail {
+    color: #b24731;
+    font-weight: 700;
+}
+
+.reveal .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.reveal .summary-grid>div {
+    padding: 12px 14px;
+}
+
+.reveal .summary-grid strong {
+    display: block;
+    color: #176a60;
+    font-size: 25px;
+    line-height: 1.1;
+}
+
+.reveal .summary-grid span {
+    display: block;
+    font-size: 16px;
+    line-height: 1.23;
+    margin-top: 5px;
+}
+
+.reveal .quartiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 6px 0 10px;
+}
+
+.reveal .quartiles>div {
+    padding: 10px 8px;
+}
+
+.reveal .quartiles strong {
+    display: block;
+    font-size: 22px;
+    color: #176a60;
+    line-height: 1.15;
+}
+
+.reveal .quartiles span {
+    display: block;
+    font-size: 12px;
+    color: #435c60;
+    margin-top: 4px;
+}
+
+.reveal .cell,
+.reveal .cell-output,
+.reveal .cell-output-display,
+.reveal .cell-output-display p {
+    margin: 0;
+}
+
+.reveal .cell-output-display img {
+    display: block;
+    margin: 0 auto 8px;
+    max-width: 100%;
+    max-height: 265px;
+    object-fit: contain;
+}
+
+.reveal .footer {
+    font-size: 13px;
+    color: #60747a;
+}
+
+.reveal .slide-number {
+    color: #60747a;
+    background: transparent;
+    font-size: 13px;
+}
+
+.reveal .progress {
+    color: #176a60;
+}

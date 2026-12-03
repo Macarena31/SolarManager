@@ -1,0 +1,511 @@
+
+---
+title: "Solar Manager - Alertas y gestión de clientes"
+jupyter: python3
+format: html
+---
+
+## 1. Preparación de los datos
+
+```{python}
+import pandas as pd
+import numpy as np
+from pathlib import Path
+
+SEMILLA = 42
+FECHA_REFERENCIA = pd.Timestamp("2026-12-01")
+
+rng = np.random.default_rng(SEMILLA)
+
+BASE = Path.cwd()
+
+if (BASE / "ingenieria_datos").is_dir():
+    BASE = BASE / "ingenieria_datos"
+
+CARPETA = BASE / "datos_sinteticos"
+
+clientes = pd.read_csv(CARPETA / "clientes.csv")
+
+instalaciones = pd.read_csv(CARPETA / "instalaciones.csv")
+
+monitoreo = pd.read_csv(CARPETA / "monitoreo.csv", parse_dates=["fecha"])
+
+estado = pd.read_csv(
+    CARPETA / "estado_mantenimiento.csv", parse_dates=["proxima_preventiva"]
+)
+
+incidentes = pd.read_csv(
+    CARPETA / "incidentes.csv", parse_dates=["fecha_inicio", "fecha_resolucion"]
+)
+
+mantenimientos = pd.read_csv(CARPETA / "mantenimientos.csv", parse_dates=["fecha"])
+```
+
+## 2. Alertas de monitoreo energético
+
+Se aplican reglas de detección sobre la producción
+observada y esperada, sin utilizar los parámetros
+internos de la simulación.
+
+```{python}
+registros = []
+
+for identificador, grupo in monitoreo.groupby("id_instalacion"):
+    grupo = grupo.sort_values("fecha").copy()
+
+    grupo["tipo_alerta"] = np.select(
+        [
+            grupo["energia_observada_kwh"].isna(),
+            grupo["energia_observada_kwh"].eq(0) & grupo["energia_esperada_kwh"].ge(1),
+            grupo["perdida_pct"].gt(15) & grupo["energia_esperada_kwh"].ge(1),
+        ],
+        ["Sin comunicación", "Interrupción de generación", "Bajo rendimiento"],
+        default="Normal",
+    )
+
+    grupo["episodio"] = grupo["tipo_alerta"].ne(grupo["tipo_alerta"].shift()).cumsum()
+
+    reglas = {
+        "Sin comunicación": (2, "Alta"),
+        "Interrupción de generación": (1, "Alta"),
+        "Bajo rendimiento": (3, "Media"),
+    }
+
+    for _, episodio in grupo.groupby("episodio"):
+        tipo = episodio["tipo_alerta"].iloc[0]
+
+        if tipo == "Normal":
+            continue
+
+        minimo, prioridad = reglas[tipo]
+
+        if len(episodio) < minimo:
+            continue
+
+        ultimo_dia = episodio["fecha"].max()
+
+        activa = ultimo_dia == grupo["fecha"].max()
+
+        registros.append(
+            {
+                "id_instalacion": identificador,
+                "fecha_inicio": episodio["fecha"].min(),
+                "fecha_deteccion": episodio["fecha"].iloc[minimo - 1],
+                "fecha_cierre": pd.NaT if activa else ultimo_dia + pd.Timedelta(days=1),
+                "tipo_alerta": tipo,
+                "origen": "Monitoreo energético",
+                "prioridad": prioridad,
+                "estado": "Activa" if activa else "No vigente",
+                "descripcion": f"{tipo}: {len(episodio)} días consecutivos.",
+            }
+        )
+```
+
+## 3. Alertas de mantenimiento
+
+```{python}
+for fila in estado.itertuples(index=False):
+    if fila.estado_preventivo == "Al día":
+        continue
+
+    vencido = fila.estado_preventivo == "Vencido"
+
+    registros.append(
+        {
+            "id_instalacion": fila.id_instalacion,
+            "fecha_inicio": FECHA_REFERENCIA,
+            "fecha_deteccion": FECHA_REFERENCIA,
+            "fecha_cierre": pd.NaT,
+            "tipo_alerta": "Mantención vencida" if vencido else "Mantención próxima",
+            "origen": "Mantenimiento preventivo",
+            "prioridad": "Media" if vencido else "Baja",
+            "estado": "Activa",
+            "descripcion": f"Fecha preventiva: {fila.proxima_preventiva:%d/%m/%Y}",
+        }
+    )
+
+alertas = pd.DataFrame(registros)
+
+alertas = alertas.merge(
+    clientes[["id_cliente", "id_instalacion"]],
+    on="id_instalacion",
+    validate="many_to_one",
+)
+
+alertas = alertas.sort_values(["fecha_deteccion", "id_instalacion"]).reset_index(
+    drop=True
+)
+
+alertas.insert(0, "id_alerta", [f"ALT{i:04d}" for i in range(1, len(alertas) + 1)])
+
+display(pd.crosstab(alertas["tipo_alerta"], alertas["estado"], margins=True))
+```
+
+## 4. Validación y exportación
+
+```{python}
+assert alertas["id_alerta"].is_unique
+
+assert alertas["fecha_deteccion"].le(FECHA_REFERENCIA).all()
+
+assert alertas["fecha_deteccion"].ge(alertas["fecha_inicio"]).all()
+
+assert alertas["fecha_cierre"].isna().eq(alertas["estado"] == "Activa").all()
+
+alertas.to_csv(CARPETA / "alertas.csv", index=False, encoding="utf-8-sig")
+
+print("Total de alertas:", len(alertas))
+
+print("Alertas activas:", alertas["estado"].eq("Activa").sum())
+
+print("Archivo exportado correctamente")
+```
+
+## 5. Historial de comunicaciones
+
+Se simulan comunicaciones entre el técnico y los
+clientes para representar solicitudes, coordinación
+de visitas y seguimiento de problemas.
+
+```{python}
+rng_contactos = np.random.default_rng(SEMILLA + 30)
+
+registros_contactos = []
+
+# Comunicaciones asociadas a mantenimientos realizados
+for fila in mantenimientos.itertuples(index=False):
+    registros_contactos.append(
+        {
+            "id_cliente": fila.id_cliente,
+            "id_instalacion": fila.id_instalacion,
+            "fecha": fila.fecha,
+            "canal": rng_contactos.choice(["WhatsApp", "Teléfono", "Correo"]),
+            "motivo": "Coordinación de mantenimiento",
+            "respuesta": "Aceptada",
+            "nota": "Cliente confirma disponibilidad. Intervención realizada.",
+            "id_mantenimiento": fila.id_mantenimiento,
+            "id_alerta": None,
+        }
+    )
+
+# Comunicaciones asociadas a alertas activas
+respuestas = {
+    "Aceptada": "Cliente acepta coordinar una visita.",
+    "Postergada": "Cliente solicita atención más adelante.",
+    "Sin respuesta": "Contacto realizado sin respuesta.",
+    "Rechazada": "Cliente no desea realizar una visita.",
+}
+
+for fila in alertas[alertas["estado"] == "Activa"].itertuples(index=False):
+    if rng_contactos.random() < 0.65:
+        respuesta = rng_contactos.choice(
+            list(respuestas.keys()), p=[0.45, 0.25, 0.20, 0.10]
+        )
+
+        registros_contactos.append(
+            {
+                "id_cliente": fila.id_cliente,
+                "id_instalacion": fila.id_instalacion,
+                "fecha": FECHA_REFERENCIA,
+                "canal": rng_contactos.choice(["WhatsApp", "Teléfono", "Correo"]),
+                "motivo": fila.tipo_alerta,
+                "respuesta": respuesta,
+                "nota": respuestas[respuesta],
+                "id_mantenimiento": None,
+                "id_alerta": fila.id_alerta,
+            }
+        )
+
+contactos = pd.DataFrame(registros_contactos)
+
+contactos = contactos.sort_values(["fecha", "id_cliente"]).reset_index(drop=True)
+
+contactos.insert(
+    0, "id_contacto", [f"CONT{i:04d}" for i in range(1, len(contactos) + 1)]
+)
+
+print("Total de comunicaciones:", len(contactos))
+
+display(contactos["respuesta"].value_counts())
+
+contactos.to_csv(CARPETA / "contactos.csv", index=False, encoding="utf-8-sig")
+```
+
+Las comunicaciones y sus probabilidades de respuesta
+son supuestos de simulación. No representan contactos
+efectivamente realizados.
+
+
+
+## 6. Generación de la agenda
+
+Se simulan visitas técnicas de lunes a viernes,
+con cuatro horarios disponibles por jornada.
+Las visitas tienen una duración estimada de
+90 minutos.
+
+```{python}
+registros_agenda = []
+
+horarios = ["09:00", "11:00", "14:00", "16:00"]
+
+# Visitas históricas realizadas
+for fecha, grupo in mantenimientos.groupby("fecha"):
+    assert len(grupo) <= len(horarios)
+
+    for i, fila in enumerate(grupo.itertuples(index=False)):
+        registros_agenda.append(
+            {
+                "id_cliente": fila.id_cliente,
+                "id_instalacion": fila.id_instalacion,
+                "fecha": fecha,
+                "hora": horarios[i],
+                "duracion_min": 90,
+                "motivo": fila.motivo,
+                "estado": "Realizada",
+                "id_mantenimiento": fila.id_mantenimiento,
+                "id_alerta": None,
+                "nota": fila.nota_tecnica,
+            }
+        )
+
+# Contactos pendientes asociados a alertas
+pendientes = contactos[contactos["id_alerta"].notna()].merge(
+    alertas[["id_alerta", "prioridad"]], on="id_alerta", validate="many_to_one"
+)
+
+pendientes["orden_prioridad"] = pendientes["prioridad"].map(
+    {"Alta": 1, "Media": 2, "Baja": 3}
+)
+
+confirmadas = (
+    pendientes[pendientes["respuesta"] == "Aceptada"]
+    .sort_values(["orden_prioridad", "id_cliente"])
+    .drop_duplicates("id_cliente")
+)
+
+canceladas = pendientes[
+    (pendientes["respuesta"] == "Postergada")
+    & (~pendientes["id_cliente"].isin(confirmadas["id_cliente"]))
+].drop_duplicates("id_cliente")
+
+# Disponibilidad futura del técnico
+fechas_disponibles = pd.bdate_range(start="2026-12-02", end="2026-12-31")
+
+bloques = [(fecha, hora) for fecha in fechas_disponibles for hora in horarios]
+
+solicitudes = pd.concat(
+    [
+        confirmadas.assign(estado_visita="Confirmada"),
+        canceladas.assign(estado_visita="Cancelada"),
+    ],
+    ignore_index=True,
+)
+
+assert len(solicitudes) <= len(bloques)
+
+for fila, bloque in zip(solicitudes.itertuples(index=False), bloques):
+    fecha, hora = bloque
+
+    registros_agenda.append(
+        {
+            "id_cliente": fila.id_cliente,
+            "id_instalacion": fila.id_instalacion,
+            "fecha": fecha,
+            "hora": hora,
+            "duracion_min": 90,
+            "motivo": fila.motivo,
+            "estado": fila.estado_visita,
+            "id_mantenimiento": None,
+            "id_alerta": fila.id_alerta,
+            "nota": fila.nota,
+        }
+    )
+
+agenda = pd.DataFrame(registros_agenda)
+
+agenda = agenda.sort_values(["fecha", "hora"]).reset_index(drop=True)
+
+agenda.insert(0, "id_visita", [f"VIS{i:04d}" for i in range(1, len(agenda) + 1)])
+
+display(agenda["estado"].value_counts())
+
+agenda.tail(15)
+```
+
+
+### 6.1. Validación y exportación
+
+```{python}
+ocupadas = agenda[agenda["estado"] != "Cancelada"]
+
+assert agenda["id_visita"].is_unique
+
+assert not ocupadas.duplicated(["fecha", "hora"]).any()
+
+agenda.to_csv(CARPETA / "agenda.csv", index=False, encoding="utf-8-sig")
+
+print("Total de visitas:", len(agenda))
+print("Archivo exportado correctamente")
+```
+
+
+## 7. Bitácora de clientes
+
+Se integran los eventos históricos de cada cliente
+en un registro cronológico de actividad.
+
+```{python}
+eventos = []
+
+
+def agregar_eventos(datos, fecha, categoria, titulo, detalle, origen):
+
+    for fila in datos.to_dict("records"):
+        eventos.append(
+            {
+                "id_instalacion": fila["id_instalacion"],
+                "fecha": fila[fecha],
+                "categoria": categoria,
+                "titulo": titulo(fila),
+                "detalle": detalle(fila),
+                "id_origen": fila[origen],
+            }
+        )
+
+
+agregar_eventos(
+    instalaciones,
+    "fecha_instalacion",
+    "Instalación",
+    lambda f: "Puesta en marcha",
+    lambda f: "Instalación fotovoltaica incorporada al sistema.",
+    "id_instalacion",
+)
+
+agregar_eventos(
+    mantenimientos,
+    "fecha",
+    "Mantenimiento",
+    lambda f: f["tipo_mantenimiento"],
+    lambda f: f["trabajos_realizados"] + ". " + f["nota_tecnica"],
+    "id_mantenimiento",
+)
+
+agregar_eventos(
+    incidentes,
+    "fecha_inicio",
+    "Incidente",
+    lambda f: f["tipo_incidente"],
+    lambda f: "Inicio del incidente simulado.",
+    "id_incidente",
+)
+
+agregar_eventos(
+    incidentes[incidentes["fecha_resolucion"].notna()],
+    "fecha_resolucion",
+    "Resolución",
+    lambda f: f["tipo_incidente"] + " resuelto",
+    lambda f: f["diagnostico"] + ". " + f["nota"],
+    "id_incidente",
+)
+
+agregar_eventos(
+    alertas,
+    "fecha_deteccion",
+    "Alerta",
+    lambda f: f["tipo_alerta"],
+    lambda f: "Alerta detectada. Prioridad: " + f["prioridad"],
+    "id_alerta",
+)
+
+agregar_eventos(
+    contactos,
+    "fecha",
+    "Comunicación",
+    lambda f: f["motivo"],
+    lambda f: f["canal"] + ": " + f["nota"],
+    "id_contacto",
+)
+
+bitacora = pd.DataFrame(eventos)
+
+bitacora["fecha"] = pd.to_datetime(bitacora["fecha"])
+
+bitacora = bitacora.merge(
+    clientes[["id_cliente", "id_instalacion"]],
+    on="id_instalacion",
+    validate="many_to_one",
+)
+
+bitacora = bitacora.sort_values(
+    ["fecha", "id_instalacion"], ascending=[False, True]
+).reset_index(drop=True)
+
+bitacora.insert(0, "id_evento", [f"EVT{i:05d}" for i in range(1, len(bitacora) + 1)])
+
+assert bitacora["id_evento"].is_unique
+assert bitacora["id_cliente"].nunique() == 50
+assert bitacora["fecha"].le(FECHA_REFERENCIA).all()
+
+bitacora.to_csv(CARPETA / "bitacora.csv", index=False, encoding="utf-8-sig")
+
+print("Eventos:", len(bitacora))
+display(bitacora["categoria"].value_counts())
+```
+
+
+## 8. Disponibilidad del técnico
+
+Se identifican los bloques horarios disponibles
+y ocupados para la programación de nuevas visitas.
+
+```{python}
+disponibilidad = pd.DataFrame(bloques, columns=["fecha", "hora"])
+
+confirmadas_agenda = agenda[agenda["estado"] == "Confirmada"][
+    ["fecha", "hora", "id_visita"]
+]
+
+disponibilidad = disponibilidad.merge(
+    confirmadas_agenda, on=["fecha", "hora"], how="left", validate="one_to_one"
+)
+
+disponibilidad["estado"] = np.where(
+    disponibilidad["id_visita"].isna(), "Disponible", "Ocupado"
+)
+
+disponibilidad["duracion_min"] = 90
+
+disponibilidad.to_csv(CARPETA / "disponibilidad.csv", index=False, encoding="utf-8-sig")
+
+display(disponibilidad["estado"].value_counts())
+
+print("Archivos exportados correctamente")
+```
+
+
+
+## 9. Inventario de las bases de datos
+
+```{python}
+inventario = []
+
+for ruta in sorted(CARPETA.glob("*.csv")):
+    datos = pd.read_csv(ruta)
+
+    inventario.append(
+        {
+            "Archivo": ruta.name,
+            "Registros": datos.shape[0],
+            "Variables": datos.shape[1],
+            "Tamaño_KB": round(ruta.stat().st_size / 1024, 2),
+        }
+    )
+
+inventario = pd.DataFrame(inventario)
+
+display(inventario)
+
+print("Total de archivos:", len(inventario))
+```
