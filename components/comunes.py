@@ -1,0 +1,124 @@
+"""Solar Manager: components/comunes.py (refactorizacion sin cambios de reglas)."""
+
+from dash import dcc, html
+import dash_bootstrap_components as dbc
+from config import COLORS
+from database import read
+
+
+def action(kind, key, label, color="primary", **kwargs):
+    return dbc.Button(
+        label,
+        id={"type": "action", "kind": kind, "key": str(key)},
+        n_clicks=0,
+        color=color,
+        size="sm",
+        **kwargs,
+    )
+
+
+def opener(kind, key, label, color="secondary", **kwargs):
+    return dbc.Button(
+        label,
+        id={"type": "open-modal", "kind": kind, "key": str(key)},
+        n_clicks=0,
+        color=color,
+        size="sm",
+        **kwargs,
+    )
+
+
+def field(name, label, value=None, typ="text", options=None, **kwargs):
+    ident = {"type": "field", "name": name}
+    if options is not None:
+        control = dcc.Dropdown(
+            id=ident, options=options, value=value, clearable=False, **kwargs
+        )
+    elif typ == "textarea":
+        control = dbc.Textarea(id=ident, value=value, **kwargs)
+    else:
+        control = dbc.Input(id=ident, value=value, type=typ, **kwargs)
+    return html.Div(
+        [dbc.Label(label, className="small fw-semibold"), control], className="mb-2"
+    )
+
+
+def options(values):
+    return [{"label": str(x), "value": str(x)} for x in values]
+
+
+def client_options():
+    return [
+        {"label": f"{r.nombre_completo} · {r.comuna}", "value": r.id_cliente}
+        for r in read("clientes").sort_values("nombre_completo").itertuples()
+    ]
+
+
+def panel(children, extra=""):
+    return html.Div(children, className="panel " + extra)
+
+
+def title(t, s=""):
+    return html.Div([html.H3(t, className="mb-1"), html.P(s, className="muted mb-3")])
+
+
+def kpi(label, value, sub=""):
+    return dbc.Col(
+        panel(
+            [
+                html.Div(label, className="muted small"),
+                html.Div(str(value), className="kpi"),
+                html.Div(sub, className="muted small"),
+            ]
+        ),
+        xs=12,
+        sm=6,
+        lg=3,
+    )
+
+
+def badge(level):
+    return html.Span(
+        level,
+        className="status",
+        style={"backgroundColor": COLORS.get(level, "#64748b")},
+    )
+
+
+def table(headers, rows):
+    return dbc.Table(
+        [
+            html.Thead(html.Tr([html.Th(h) for h in headers])),
+            html.Tbody([html.Tr([html.Td(v) for v in row]) for row in rows]),
+        ],
+        hover=True,
+        responsive=True,
+        size="sm",
+        className="align-middle mb-0",
+    )
+
+
+def empty(message="Sin registros disponibles."):
+    return html.Div(message, className="muted p-3")
+
+
+def link_cliente(cid, nombre, contexto):
+    return html.Button(
+        str(nombre),
+        id={"type": "open-modal", "kind": "client", "key": f"{cid}|{contexto}"},
+        n_clicks=0,
+        type="button",
+        className="context-link",
+        title="Abrir ficha del cliente",
+    )
+
+
+def link_direccion(iid, texto, contexto):
+    return html.Button(
+        [html.Span("⌖ ", **{"aria-hidden": "true"}), str(texto)],
+        id={"type": "open-modal", "kind": "map-location", "key": f"{iid}|{contexto}"},
+        n_clicks=0,
+        type="button",
+        className="context-link address-link",
+        title="Ver ubicación en el mapa",
+    )

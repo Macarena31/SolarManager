@@ -1,0 +1,12 @@
+---
+title: "Perfil operativo y geocodificación inversa"
+format: html
+---
+
+Se amplía la tabla clientes mediante una migración aditiva e idempotente. La generación para CLI001–CLI050 usa una semilla determinista derivada del identificador y del texto SolarManager-perfil-2026. Las altas manuales no reciben características ficticias automáticamente. Los perfiles no alteran la producción energética, alertas ni historial.
+
+Las distribuciones de propiedad (70/15/15) y pisos (55/40/5 para casas y condominios; 1–2 equiprobables para parcelas) son supuestos ilustrativos, no estimaciones poblacionales. La dificultad se condiciona al número de pisos. Todas las instalaciones originales poseen montaje sobre techumbre. La duración preventiva es 30 + 5n + a minutos, con a igual a 0, 15 o 30 según dificultad baja, media o alta, redondeada hacia arriba a múltiplos de 15. No constituye validación de tiempos ni evaluación de seguridad.
+
+La calle se recupera mediante `geocodificar.py` en la raíz del repositorio, ejecutado explícitamente una vez. Se conserva la comuna original y se requiere coincidencia con una localidad devuelta; los restantes casos requieren revisión manual. No se guarda el número real. La numeración es sintética y las coordenadas son referencias, no domicilios verificados. La caché conserva únicamente calles y localidades. Cartografía © OpenStreetMap contributors: https://www.openstreetmap.org/copyright. Política: https://operations.osmfoundation.org/policies/nominatim/.
+
+No se ha validado la cobertura de las consultas externas. El estado activo/inactivo y la duración son informativos en esta versión; aún no gobiernan las reservas.

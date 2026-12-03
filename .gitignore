@@ -53,3 +53,16 @@ desktop.ini
 
 # Datos sinteticos, scripts y archivos QMD
 # Se incluyen en Git.
+
+# Recursos web descargados localmente
+/recursos_web/
+
+# Archivos temporales de geocodificacion
+/ingenieria_datos/datos_sinteticos/cache_calles.tmp
+
+# Archivos comprimidos de respaldo
+/SolarManager*.zip
+
+# Informes de cobertura de pruebas
+.coverage
+htmlcov/
