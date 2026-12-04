@@ -1,0 +1,195 @@
+"""Gestiones vinculadas a recomendaciones; no presume recuperación energética."""
+from database import event, get_client, insert, new_id
+from services.fechas import hoy
+from services.gestion_recomendaciones import guardar_decision
+from services.capacidad_jornadas import esquema, solicitar, responder, ventana, validar, duracion_cliente
+from services.fechas import to_date
+from urllib.parse import urlencode, quote
+import re
+
+PREVENTIVAS={'Mantención vencida','Mantención próxima'}
+
+def preparar_esquema(con):
+    esquema(con)
+    con.execute('CREATE TABLE IF NOT EXISTS solicitud_casos (sid INTEGER, aid TEXT, PRIMARY KEY(sid,aid))')
+    con.execute('CREATE TABLE IF NOT EXISTS solicitud_remota (sid INTEGER PRIMARY KEY)')
+
+def casos_validos(con,cid,aids):
+    result=[]
+    for aid in dict.fromkeys(aids):
+        r=con.execute('SELECT a.*,g.gestion FROM alertas a LEFT JOIN gestion_alertas g USING(id_alerta) WHERE a.id_alerta=?',(aid,)).fetchone()
+        if not r or r['id_cliente']!=cid or r['estado']!='Activa' or r['gestion'] in ('Descartada','Atendida'):
+            raise ValueError('Alguna recomendación ya no está disponible para gestión.')
+        result.append(r)
+    return result
+
+def iniciar(con,cid,aids,remota,fecha,jornada,duracion,motivo,canal,anterior=None):
+    preparar_esquema(con)
+    c=get_client(cid,con)
+    if c.get('estado_cliente')=='Inactivo': raise ValueError('Cliente inactivo.')
+    if canal not in ('Correo','WhatsApp','Teléfono'): raise ValueError('Canal inválido.')
+    rows=casos_validos(con,cid,aids)
+    if remota:
+        if anterior or not rows or any(r['tipo_alerta']!='Sin comunicación' for r in rows): raise ValueError('La gestión remota corresponde a pérdida de comunicación.')
+        if con.execute("SELECT 1 FROM jornada_solicitudes WHERE cid=? AND estado='Pendiente'",(cid,)).fetchone(): raise ValueError('Ya existe una solicitud pendiente para este cliente.')
+        motivo='Verificación de conectividad'
+        sid=con.execute("INSERT INTO jornada_solicitudes(cid,fecha,jornada,duracion,motivo,canal,estado,aid) VALUES (?,?,?,0,?,?,'Pendiente',?)",(cid,str(hoy()),'Remota',motivo,canal,rows[0]['id_alerta'])).lastrowid
+        con.execute('INSERT INTO solicitud_remota VALUES (?)',(sid,))
+        event(con,cid,c['id_instalacion'],hoy(),'Comunicación','Verificación remota preparada',motivo,str(sid))
+    else:
+        if rows: motivo=' / '.join(dict.fromkeys(r['tipo_alerta'] for r in rows))
+        sid=solicitar(con,cid,fecha,jornada,duracion,motivo,canal,rows[0]['id_alerta'] if rows else None,anterior)
+    for r in rows:
+        aid=r['id_alerta']; con.execute('INSERT INTO solicitud_casos VALUES (?,?)',(sid,aid))
+        guardar_decision(con,aid,'Aprobada',f'Gestión iniciada: solicitud {sid}.')
+    return sid
+
+def es_remota(con,sid):
+    preparar_esquema(con)
+    return bool(con.execute('SELECT 1 FROM solicitud_remota WHERE sid=?',(sid,)).fetchone())
+
+def resolver(con,sid,respuesta,nota=''):
+    preparar_esquema(con)
+    r=con.execute('SELECT * FROM jornada_solicitudes WHERE id=?',(sid,)).fetchone()
+    if not r or r['estado']!='Pendiente': raise ValueError('Solicitud no pendiente.')
+    remote=es_remota(con,sid); vid=None
+    if remote:
+        if respuesta not in ('Conectividad restablecida','Persiste el problema','Sin respuesta'): raise ValueError('Respuesta inválida.')
+        if respuesta!='Sin respuesta': con.execute('UPDATE jornada_solicitudes SET estado=? WHERE id=?',(respuesta,sid))
+    else:
+        if respuesta != 'Sin respuesta':
+            vid=responder(con,sid,respuesta)
+    c=get_client(r['cid'],con)
+    aids=[x[0] for x in con.execute('SELECT aid FROM solicitud_casos WHERE sid=?',(sid,))]
+    if not aids and r['aid']: aids=[r['aid']]
+    if (remote and respuesta!='Sin respuesta') or (not remote and respuesta in ('Rechazada','Postergada')):
+        for aid in aids:
+            current=con.execute('SELECT gestion FROM gestion_alertas WHERE id_alerta=?',(aid,)).fetchone()
+            if not current or current[0] not in ('Descartada','Atendida'):
+                guardar_decision(con,aid,'En seguimiento',f'{respuesta}. {nota or ""}'.strip())
+    coid=new_id(con,'contactos','id_contacto','CONT')
+    insert(con,'contactos',dict(id_contacto=coid,id_cliente=r['cid'],id_instalacion=c['id_instalacion'],fecha=str(hoy()),canal=r['canal'],motivo=r['motivo'],respuesta=respuesta,nota=nota or '',id_mantenimiento=None,id_alerta=r['aid']))
+    event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación',r['motivo'],f'{respuesta}. {nota or ""}',coid)
+    return vid
+
+def mensaje(con,r):
+    c=get_client(r['cid'],con)
+    if es_remota(con,r['id']):
+        return f"Hola, {c['nombre_completo']}. No recibimos datos de su instalación fotovoltaica. ¿Podría comprobar si el inversor tiene conexión a Internet y avisarnos? No es necesario manipular equipos eléctricos. Gracias."
+    _,ini,fin,_=ventana(con,to_date(r['fecha']),r['jornada'])
+    return f"Hola, {c['nombre_completo']}. Queremos coordinar una visita técnica ({r['motivo']}) el {to_date(r['fecha']):%d/%m/%Y}, entre {ini} y {fin}. ¿Confirma su disponibilidad? Gracias."
+
+def enlaces_prueba(destino,texto):
+    """Solo destinatario introducido expresamente; nunca el contacto sintético."""
+    d=str(destino or '').strip()
+    if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',d):
+        return 'mailto:'+quote(d,safe='@')+'?'+urlencode({'subject':'Solar Manager - prueba','body':texto},quote_via=quote)
+    if re.fullmatch(r'\+?[0-9 ()-]{8,22}',d):
+        digits=re.sub(r'\D','',d)
+        if 8<=len(digits)<=15: return 'https://wa.me/'+digits+'?'+urlencode({'text':texto},quote_via=quote)
+    raise ValueError('Indica un correo o teléfono internacional de prueba autorizado.')
+
+def cerrar_visita(con,vid,kind,confirmar_energia=False):
+    preparar_esquema(con)
+    aids=[r[0] for r in con.execute('SELECT DISTINCT sc.aid FROM solicitud_casos sc JOIN jornada_solicitudes s ON s.id=sc.sid WHERE s.visita=?',(vid,))]
+    v=con.execute('SELECT id_alerta FROM agenda WHERE id_visita=?',(vid,)).fetchone()
+    if v and v[0] and v[0] not in aids: aids.append(v[0])
+    for aid in aids:
+        r=con.execute('SELECT tipo_alerta FROM alertas WHERE id_alerta=?',(aid,)).fetchone()
+        if not r: continue
+        state=con.execute('SELECT gestion FROM gestion_alertas WHERE id_alerta=?',(aid,)).fetchone()
+        if state and state[0] in ('Descartada','Atendida'): continue
+        if r[0] in PREVENTIVAS and kind=='Preventivo': guardar_decision(con,aid,'Atendida','Mantención preventiva registrada.')
+        elif r[0] not in PREVENTIVAS and confirmar_energia: guardar_decision(con,aid,'Atendida','Técnico confirma gestión técnica realizada; recuperación energética no verificada.')
+        elif r[0] not in PREVENTIVAS: guardar_decision(con,aid,'En seguimiento','Intervención registrada; pendiente verificar resultado energético.')
+
+
+def enlace_contacto(canal, destino, asunto, texto):
+    d = str(destino or '').strip()
+    if not str(texto or '').strip():
+        raise ValueError('Escribe un mensaje.')
+    if canal == 'Correo':
+        if not re.fullmatch(r'[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+', d) or d.lower().endswith(('.invalid', '.example', '.test', '.localhost')):
+            raise ValueError('Introduce un correo real del destinatario de prueba.')
+        return 'https://mail.google.com/mail/?' + urlencode({'view':'cm','fs':'1','to':d,'su':asunto or '', 'body':texto}, quote_via=quote)
+    if canal == 'WhatsApp':
+        if not re.fullmatch(r'\+?[0-9 ()-]{8,22}', d):
+            raise ValueError('Introduce un teléfono internacional válido.')
+        digits = re.sub(r'\D', '', d)
+        if not 8 <= len(digits) <= 15:
+            raise ValueError('Introduce un teléfono internacional válido.')
+        return 'https://wa.me/' + digits + '?' + urlencode({'text':texto}, quote_via=quote)
+    raise ValueError('Este canal no tiene apertura automática.')
+
+
+def registrar_envio(con, sid, destino, asunto, texto):
+    preparar_esquema(con)
+    r = con.execute('SELECT * FROM jornada_solicitudes WHERE id=?', (sid,)).fetchone()
+    if not r or r['estado'] != 'Pendiente':
+        raise ValueError('Solicitud no pendiente.')
+    enlace_contacto(r['canal'], destino, asunto, texto)
+    con.execute('CREATE TABLE IF NOT EXISTS comunicaciones_envio (id INTEGER PRIMARY KEY, sid INTEGER NOT NULL, fecha TEXT, canal TEXT, destino TEXT, asunto TEXT, mensaje TEXT)')
+    con.execute('INSERT INTO comunicaciones_envio(sid,fecha,canal,destino,asunto,mensaje) VALUES (?,?,?,?,?,?)', (sid,str(hoy()),r['canal'],str(destino).strip(),asunto or '',texto))
+    c = get_client(r['cid'], con)
+    event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación','Envío declarado por el técnico',r['canal'],str(sid))
+
+
+def solicitud_pendiente(con, sid):
+    preparar_esquema(con)
+    r = con.execute("SELECT * FROM jornada_solicitudes WHERE id=? AND estado='Pendiente'", (sid,)).fetchone()
+    if not r:
+        raise ValueError('La solicitud ya no está pendiente.')
+    return r
+
+
+def editar_solicitud(con, sid, fecha, jornada, duracion, motivo, canal):
+    r = solicitud_pendiente(con, sid)
+    if canal not in ('Correo','WhatsApp','Teléfono'):
+        raise ValueError('Canal inválido.')
+    c = get_client(r['cid'], con)
+    if es_remota(con, sid):
+        fecha, jornada, duracion, motivo = r['fecha'], r['jornada'], 0, r['motivo']
+    else:
+        duracion = int(duracion or duracion_cliente(c))
+        validar(con, fecha, jornada, r['cid'], duracion, r['anterior'])
+        fecha = str(to_date(fecha))
+    linked=con.execute('SELECT 1 FROM solicitud_casos WHERE sid=?',(sid,)).fetchone()
+    motivo = r['motivo'] if linked else str(motivo or r['motivo']).strip()
+    event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación','Solicitud modificada',
+          f"Anterior: {r['fecha']} / {r['jornada']} / {r['duracion']} min / {r['motivo']} / {r['canal']}. Nueva: {fecha} / {jornada} / {duracion} min / {motivo} / {canal}.",str(sid))
+    con.execute('UPDATE jornada_solicitudes SET fecha=?,jornada=?,duracion=?,motivo=?,canal=? WHERE id=?', (fecha,jornada,duracion,motivo,canal,sid))
+
+
+def cancelar_solicitud(con, sid, nota):
+    r = solicitud_pendiente(con, sid)
+    nota = str(nota or '').strip()
+    if not nota:
+        raise ValueError('Indica el motivo de cancelación.')
+    con.execute("UPDATE jornada_solicitudes SET estado='Cancelada' WHERE id=?",(sid,))
+    c = get_client(r['cid'],con)
+    event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación','Solicitud cancelada',nota,str(sid))
+    aids = {x[0] for x in con.execute('SELECT aid FROM solicitud_casos WHERE sid=?',(sid,))}
+    if r['aid']: aids.add(r['aid'])
+    for aid in aids:
+        other=con.execute("SELECT 1 FROM solicitud_casos sc JOIN jornada_solicitudes s ON s.id=sc.sid LEFT JOIN agenda a ON a.id_visita=s.visita WHERE sc.aid=? AND (s.estado='Pendiente' OR (s.estado='Aceptada' AND a.estado='Confirmada'))",(aid,)).fetchone()
+        direct=con.execute("SELECT 1 FROM agenda WHERE id_alerta=? AND estado='Confirmada'",(aid,)).fetchone()
+        g=con.execute('SELECT gestion FROM gestion_alertas WHERE id_alerta=?',(aid,)).fetchone()
+        if not other and not direct and g and g[0]=='Aprobada':
+            guardar_decision(con,aid,'Pendiente','Solicitud cancelada; requiere nueva gestión.')
+
+
+def ampliar_visita(con, vid, aids, duracion, canal):
+    preparar_esquema(con)
+    v=con.execute("SELECT * FROM agenda WHERE id_visita=? AND estado='Confirmada'",(vid,)).fetchone()
+    if not v or to_date(v['fecha']) < hoy():
+        raise ValueError('Selecciona una visita confirmada futura o de hoy.')
+    from services.capacidad_jornadas import jornada_hora
+    j=con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?',(vid,)).fetchone()
+    jornada=j[0] if j else jornada_hora(v['hora'])
+    rows=casos_validos(con,v['id_cliente'],aids)
+    if not rows: raise ValueError('Selecciona los problemas a incorporar.')
+    # El alcance previo no se borra. El cliente acepta una ampliación explícita.
+    motivo=' / '.join(dict.fromkeys([v['motivo'],*(r['tipo_alerta'] for r in rows)]))
+    sid=iniciar(con,v['id_cliente'],aids,False,v['fecha'],jornada,duracion,motivo,canal,vid)
+    con.execute('UPDATE jornada_solicitudes SET motivo=? WHERE id=?',(motivo,sid))
+    return sid

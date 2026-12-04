@@ -10,14 +10,18 @@ def stylefig(fig, height=340):
     return fig.update_layout(
         template="plotly_white",
         height=height,
-        margin=dict(l=20, r=20, t=25, b=25),
+        margin=dict(l=20, r=20, t=25, b=95),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", y=-0.15),
+        legend=dict(orientation="h", y=-0.28, yanchor="top"),
     )
 
 
-def energy_fig(iid=None, start=None, end=None, *, data=None):
+def energy_fig(iid=None, start=None, end=None, *, data=None, perdida=None):
+    from services.gestion_recomendaciones import criterio_actual
+
+    perdida = criterio_actual()[0] if perdida is None else float(perdida)
+    limite = 1 - perdida / 100
     m = read_filtered("monitoreo", installation=iid) if data is None else data.copy()
     m["fecha"] = pd.to_datetime(m["fecha"])
     if start:
@@ -40,6 +44,19 @@ def energy_fig(iid=None, start=None, end=None, *, data=None):
             line=dict(color="#d69b2e", width=1.6),
         )
     )
+    # El umbral operativo no es un intervalo de confianza.
+    eligible = m["energia_esperada_kwh"].ge(1)
+    fig.add_trace(
+        go.Scatter(
+            x=m["fecha"],
+            y=(limite * m["energia_esperada_kwh"]).where(eligible),
+            name=f"Umbral operativo ({100 - perdida:g} %)",
+            fill="tonexty",
+            fillcolor="rgba(22,132,91,0.10)",
+            line=dict(color="#b56538", dash="dot"),
+            connectgaps=False,
+        )
+    )
     fig.add_trace(
         go.Scatter(
             x=m["fecha"],
@@ -49,21 +66,10 @@ def energy_fig(iid=None, start=None, end=None, *, data=None):
             connectgaps=False,
         )
     )
-    # El umbral operativo no es un intervalo de confianza.
-    eligible = m["energia_esperada_kwh"].ge(1)
-    fig.add_trace(
-        go.Scatter(
-            x=m["fecha"],
-            y=(0.85 * m["energia_esperada_kwh"]).where(eligible),
-            name="Umbral operativo (85 %)",
-            line=dict(color="#b56538", dash="dot"),
-            connectgaps=False,
-        )
-    )
     low = (
         eligible
         & m["energia_observada_kwh"].notna()
-        & m["energia_observada_kwh"].lt(0.85 * m["energia_esperada_kwh"])
+        & m["energia_observada_kwh"].lt(limite * m["energia_esperada_kwh"])
     )
     fig.add_trace(
         go.Scatter(
@@ -87,3 +93,58 @@ def energy_fig(iid=None, start=None, end=None, *, data=None):
     fig.update_yaxes(title="Energía (kWh)")
     fig.update_xaxes(title="Fecha")
     return stylefig(fig, 370)
+
+
+def rendimiento_fig(iid, m, perdida, dias):
+    from services.gestion_recomendaciones import detectar
+
+    m = m.copy().sort_values("fecha")
+    if m.empty:
+        return stylefig(
+            go.Figure().add_annotation(text="Sin monitoreo", showarrow=False)
+        )
+    m["fecha"] = pd.to_datetime(m.fecha)
+    e = m.energia_esperada_kwh
+    o = m.energia_observada_kwh
+    r = 100 * o / e.where(e.ge(1))
+    fig = go.Figure(
+        go.Scatter(
+            x=m.fecha,
+            y=r,
+            name="Rendimiento diario",
+            line=dict(color=GREEN),
+            connectgaps=False,
+        )
+    )
+    fig.add_hline(
+        y=100 - perdida,
+        line_dash="dot",
+        line_color="#b56538",
+        annotation_text=f"Umbral {100 - perdida:g}%",
+    )
+    hist = read_filtered("monitoreo", installation=iid)
+    for ep in detectar(hist, perdida, dias).itertuples():
+        if ep.fin < m.fecha.min() or ep.inicio > m.fecha.max():
+            continue
+        fig.add_vrect(
+            x0=max(ep.inicio, m.fecha.min()),
+            x1=min(ep.fin + pd.Timedelta(days=1), m.fecha.max() + pd.Timedelta(days=1)),
+            fillcolor="#87948e" if ep.tipo_alerta == "Sin comunicación" else "#c43c3c",
+            opacity=0.13,
+            line_width=0,
+        )
+    for x in read_filtered("mantenimientos", installation=iid).itertuples():
+        d = pd.Timestamp(x.fecha)
+        if m.fecha.min() <= d <= m.fecha.max():
+            fig.add_shape(
+                type="line",
+                x0=d,
+                x1=d,
+                y0=0,
+                y1=1,
+                yref="paper",
+                line=dict(color="#337fba", dash="dash"),
+            )
+    fig.update_yaxes(title="Rendimiento (%)", rangemode="tozero")
+    fig.update_xaxes(title="Fecha")
+    return stylefig(fig, 300)

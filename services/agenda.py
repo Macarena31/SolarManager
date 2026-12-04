@@ -23,6 +23,9 @@ def check_slot(con, fecha, hora, duration=90, exclude=None, cid=None):
     if d.weekday() >= 5:
         raise ValueError("La jornada de demostración es de lunes a viernes.")
     start = minutes(hora)
+    from services.tiempo_agenda import ahora, instante
+    if instante(d,hora) <= ahora():
+        raise ValueError("El horario ya comenzó o terminó. Selecciona un horario futuro.")
     duration = int(duration)
     if duration < 30 or duration > 480 or start + duration > 24 * 60:
         raise ValueError("Duración u horario fuera del rango permitido.")

@@ -22,3 +22,8 @@ shapely
 geopandas
 pyarrow
 folium
+# Zona horaria de Chile también en Windows
+tzdata
+
+# Pautas técnicas imprimibles
+reportlab>=4

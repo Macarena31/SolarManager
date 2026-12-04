@@ -1,10 +1,10 @@
-"""Pantalla de decisión y exploración de umbrales."""
+from services.capacidad_jornadas import etiqueta_visita
+from services.prioridad_operativa import clase_atencion, casos_operativos, ordenar_grupos, contexto_operativo, situacion
+"""Recomendaciones orientadas a acciones, con revisión individual de alertas."""
 
 from dash import dcc, html
-import dash_bootstrap_components as dbc
-import plotly.express as px
 import pandas as pd
-from config import FIN
+import dash_bootstrap_components as dbc
 from database import read
 from components.comunes import (
     title,
@@ -17,30 +17,101 @@ from components.comunes import (
     badge,
     options,
 )
-from components.graficos import stylefig
 from services.perfiles import direccion
 from services.formatos import fmt
-from services.gestion_recomendaciones import casos, detectar
+from services.fechas import hoy
+from services.gestion_recomendaciones import (
+    casos,
+    detectar,
+    criterio_actual,
+    vista_previa,
+)
+
+CATEGORIAS = [
+    ("Todas", "todas"),
+    ("Problemas técnicos", "tecnico"),
+    ("Casos preventivos", "preventivo"),
+    ("Revisión urgente", "urgente"),
+    ("Verificación remota", "remota"),
+    ("Evaluar intervención", "evaluar"),
+    ("Mantención preventiva", "mantencion"),
+    ("Intervención conjunta", "conjunta"),
+]
+PREVENTIVAS = {"Mantención vencida", "Mantención próxima"}
 
 
-def page_recommendations():
+def accion_integrada(tipos):
+    tipos = set(tipos)
+    preventiva = bool(tipos & PREVENTIVAS)
+    if "Interrupción de generación" in tipos:
+        return "urgente", "Coordinar una revisión técnica urgente." + (
+            " Evaluar también la mantención preventiva." if preventiva else ""
+        )
+    if "Sin comunicación" in tipos:
+        return (
+            "remota",
+            "Verificar conectividad con el cliente antes de decidir una visita."
+            + (" Revisar también la mantención pendiente." if preventiva else ""),
+        )
+    if "Bajo rendimiento" in tipos and preventiva:
+        return (
+            "conjunta",
+            "Evaluar una intervención conjunta: mantención preventiva e inspección del rendimiento.",
+        )
+    if "Bajo rendimiento" in tipos:
+        return (
+            "evaluar",
+            "Revisar la evolución del rendimiento y evaluar una intervención anticipada.",
+        )
+    return "mantencion", "Coordinar la mantención preventiva."
+
+
+def page_recommendations(category="todas"):
+    categories = [{"label": label, "value": value} for label, value in CATEGORIAS]
+    # Conservar los accesos filtrados desde Inicio.
+    legacy = {
+        "Interrupción de generación": "Interrupción de generación",
+        "Sin comunicación": "Sin comunicación",
+        "Bajo rendimiento": "Bajo rendimiento",
+        "Mantención vencida": "Mantención vencida",
+        "Mantención próxima": "Mantención próxima",
+    }
+    if category in legacy:
+        categories.append({"label": legacy[category], "value": category})
+    elif category not in [x["value"] for x in categories]:
+        category = "todas"
     return [
         title(
             "Recomendaciones",
-            "Revisa la evidencia, decide qué hacer y registra tu decisión. Aprobar no agenda una visita.",
+            "Compara los casos abiertos y revisa cada instalación antes de coordinar su atención.",
         ),
         panel(
             [
+                dbc.RadioItems(
+                    id="rec-status",
+                    options=[
+                        {"label": "Casos abiertos", "value": "abiertas"},
+                        {"label": "Pendientes de revisión", "value": "pendientes"},
+                        {"label": "Decisiones registradas", "value": "historial"},
+                    ],
+                    value="abiertas",
+                    inline=True,
+                    labelStyle={"marginRight": "20px"},
+                ),
+                dbc.Row([
+                    dbc.Col([dbc.Label("Tipo de atención"), dcc.Dropdown(id="rec-type", options=categories, value=category, searchable=False, clearable=False)], md=6),
+                    dbc.Col([dbc.Label("Buscar cliente"), dbc.Input(id="rec-search", type="search", placeholder="Nombre, apellido o comuna", debounce=True, persistence=True, persistence_type="memory")], md=6),
+                ], className="g-2 mt-2"),
                 dbc.Row(
                     [
                         dbc.Col(
                             [
-                                dbc.Label("Orden de atención"),
+                                dbc.Label("Ordenar por"),
                                 dcc.Dropdown(
                                     id="rec-order",
                                     options=[
                                         {
-                                            "label": "Urgencia técnica",
+                                            "label": "Tipo de atención e impacto",
                                             "value": "tecnico",
                                         },
                                         {
@@ -53,6 +124,8 @@ def page_recommendations():
                                         },
                                     ],
                                     value="tecnico",
+                                    persistence=True, persistence_type="memory",
+                                    searchable=False,
                                     clearable=False,
                                 ),
                             ],
@@ -60,132 +133,136 @@ def page_recommendations():
                         ),
                         dbc.Col(
                             [
-                                dbc.Label("Estado de revisión"),
+                                dbc.Label("Instalaciones por página"),
                                 dcc.Dropdown(
-                                    id="rec-status",
+                                    id="rec-size",
                                     options=[
-                                        {
-                                            "label": "Casos abiertos",
-                                            "value": "abiertas",
-                                        },
-                                        {
-                                            "label": "Todos los casos activos",
-                                            "value": "todas",
-                                        },
-                                    ]
-                                    + options(
-                                        [
-                                            "Pendiente",
-                                            "En revisión",
-                                            "Aprobada",
-                                            "En seguimiento",
-                                            "Descartada",
-                                            "Atendida",
-                                        ]
-                                    ),
-                                    value="abiertas",
+                                        {"label": str(n), "value": n}
+                                        for n in (5, 10, 20, 50)
+                                    ],
+                                    value=5,
+                                    persistence=True, persistence_type="memory",
+                                    searchable=False,
                                     clearable=False,
                                 ),
                             ],
-                            md=6,
+                            md=3,
                         ),
                     ],
-                    className="g-3 mb-3",
+                    className="g-2 mt-2 mb-3",
                 ),
                 html.Div(id="rec-content"),
+                dbc.Pagination(
+                    id="rec-page",
+                    active_page=1,
+                    max_value=1,
+                    first_last=True,
+                    previous_next=True,
+                    className="mt-3 mb-0",
+                ),
             ]
         ),
     ]
 
 
-def recommendations_content(criterion, status):
-    a = casos(criterion, status)
+def recommendations_content(criterion, status, category="todas", page=1, size=5, search=None):
+    a = casos_operativos(criterion, status)
     if a.empty:
-        return empty("No hay casos para este filtro.")
-    counts = a.groupby("tipo_alerta").size().reset_index(name="casos")
-    fig = px.bar(
-        counts,
-        x="casos",
-        y="tipo_alerta",
-        orientation="h",
-        labels={"casos": "Casos", "tipo_alerta": ""},
-        color_discrete_sequence=["#16845b"],
-    )
-    fig.update_xaxes(dtick=1)
+        return empty("No hay recomendaciones en esta vista."), 1, 1
+    if search and str(search).strip():
+        import unicodedata
+        def normal(x):
+            return ''.join(c for c in unicodedata.normalize('NFD',str(x).casefold()) if not unicodedata.combining(c))
+        query=normal(search).split()
+        a=a[a.apply(lambda r: all(q in normal(f"{r.nombre_completo} {r.comuna}") for q in query),axis=1)]
+    groups = []
+    for iid, g in a.groupby("id_instalacion", sort=False):
+        tipos = set(g.tipo_alerta)
+        action_type, advice = accion_integrada(tipos)
+        if category == "tecnico":
+            match = g.origen.eq("Monitoreo energético").any()
+        elif category == "preventivo":
+            match = bool(tipos & PREVENTIVAS)
+        elif category in dict((v,l) for l,v in CATEGORIAS):
+            match = category == "todas" or category == action_type
+        else:
+            match = category in tipos
+        if match:
+            groups.append((iid,g,action_type,advice))
+    if not groups:
+        return empty("No hay recomendaciones para esta vista."), 1, 1
+    groups = ordenar_grupos(groups, criterion)
+    size = int(size) if str(size) in ("5", "10", "20", "50") else 5
+    pages = max(1, (len(groups)+size-1)//size)
+    page = max(1,min(int(page or 1),pages))
+    contexto = contexto_operativo()
+    rows = []
+    for iid,g,_,advice in groups[(page-1)*size:page*size]:
+        r=g.iloc[0]
+        _,tipo,razon=clase_atencion(g.tipo_alerta)
+        op=situacion(g,contexto)
+        rows.append([
+            html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+iid),html.Small(r.comuna,className='d-block muted')]),
+            html.Div([html.Strong(tipo,style={'color': {'Interrupción':'#b83d35','Pérdida comprobada':'#925a12','Verificación remota':'#365a76'}.get(tipo,'#43574e')}),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
+            html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
+            html.Div([html.Strong(op['estado'] if status!='historial' else ' / '.join(dict.fromkeys(g.gestion))),html.Small(razon,className='d-block muted')]),
+            opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
+        ])
     return [
-        html.P(
-            f"{len(a)} casos · {a.id_instalacion.nunique()} instalaciones. Una instalación puede tener varios casos.",
-            className="muted",
-        ),
-        dcc.Graph(figure=stylefig(fig, 230), config={"displayModeBar": False}),
-        html.Small(
-            "Déficit: suma de diferencias positivas observadas en los últimos 7 días registrados. No equivale a energía recuperable; sin datos no significa cero.",
-            className="muted",
-        ),
-        table(
-            [
-                "Cliente / ubicación",
-                "Evidencia",
-                "Prioridad",
-                "Déficit (7 días)",
-                "Acción sugerida",
-                "Decisión",
-            ],
-            [
-                [
-                    html.Div(
-                        [
-                            link_cliente(
-                                r.id_cliente, r.nombre_completo, "rec-" + r.id_alerta
-                            ),
-                            html.Div(
-                                link_direccion(
-                                    r.id_instalacion,
-                                    direccion(r.calle, r.numero_sintetico, r.comuna),
-                                    "rec-" + r.id_alerta,
-                                )
-                            ),
-                        ]
-                    ),
-                    html.Div(
-                        [
-                            html.Strong(r.tipo_alerta),
-                            html.Div(r.descripcion, className="small"),
-                            html.Small(f"Detectada: {r.fecha_deteccion}"),
-                        ]
-                    ),
-                    badge(r.prioridad),
-                    html.Div(
-                        [
-                            fmt(r.deficit_7d, 1, " kWh"),
-                            html.Div(
-                                f"{r.dias_validos}/7 días con datos",
-                                className="small muted",
-                            ),
-                        ]
-                    ),
-                    r.recomendacion,
-                    html.Div(
-                        [
-                            html.Div(r.gestion),
-                            opener(
-                                "alert", r.id_alerta, "Revisar / decidir", outline=True
-                            ),
-                        ]
-                    ),
-                ]
-                for r in a.itertuples()
-            ],
-        ),
+        html.P(f"{len(groups)} instalaciones · {sum(len(g) for _,g,_,_ in groups)} casos (incluye asociados) · página {page} de {pages}" + (f" · {sum(int(g.origen.eq('Monitoreo energético').sum()) for _,g,_,_ in groups)} problemas técnicos" if category=="tecnico" else f" · {sum(int(g.tipo_alerta.isin(PREVENTIVAS).sum()) for _,g,_,_ in groups)} preventivos" if category=="preventivo" else ""),className='muted mb-2'),
+        html.Small('Orden operativo propuesto: interrupción registrada, pérdida comprobada, verificación remota y preventivas. La falta de comunicación requiere contacto pronto; no demuestra pérdida de generación. Dentro de cada grupo se prioriza el déficit registrado.',className='muted d-block mb-2') if criterion=='tecnico' else html.Div(),
+        table(['Cliente','Tipo de atención / problemas','Déficit · 7 días','Gestión y criterio','Acción'],rows),
+    ], page, pages
+
+
+def vista_caso_integrado(key):
+    cid, category, ids = key.split('|',2)
+    a=pd.concat([casos_operativos(estado='todas'),casos_operativos(estado='historial')]).drop_duplicates('id_alerta')
+    g=a[a.id_cliente.eq(cid)&a.id_alerta.isin(ids.split(','))]
+    if g.empty:
+        return 'Caso no disponible', empty('El caso ya no está disponible. Vuelve al listado.')
+    r=g.iloc[0]; iid=r.id_instalacion
+    _,advice=accion_integrada(g.tipo_alerta)
+    _,tipo,razon=clase_atencion(g.tipo_alerta)
+    op=situacion(g,contexto_operativo())
+    evidencias=[]
+    for x in g.itertuples():
+        evidencias.append([x.tipo_alerta,x.descripcion,pd.Timestamp(x.fecha_deteccion).strftime('%d/%m/%Y'),f'{x.estado} / {x.gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
+    actions=[opener('analisis-caso',f'{cid}|{category}|{ids}','Análisis energético',color='success',outline=True),opener('pauta-tecnica',f'{cid}|rec|{ids}','Ver pauta técnica',outline=True)]
+    activos=g[g.estado.eq('Activa') & ~g.gestion.isin(['Descartada','Atendida'])]
+    if op['pendientes'] and not activos.empty:
+        actions.append(opener('respuesta-jornada',op['pendientes'][0]['id'],'Continuar solicitud',color='success'))
+    elif op['todos'] <= op['cubiertos']:
+        pass
+    elif not op['visitas'] and not activos.empty and op['estado']!='En seguimiento energético':
+        actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Coordinar atención',color='success'))
+    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas']]
+    if visits and not op['todos'] <= op['cubiertos']:
+        visits.append(html.Small('Hay una visita cuyo alcance no incluye todos estos casos. Revisa la duración y confirma la ampliación con el cliente.',className='text-warning d-block'))
+        if not op['pendientes'] and not activos.empty:
+            for v,cover in op['visitas']:
+                missing=set(activos.id_alerta.astype(str))-cover
+                if missing and v.estado_temporal!='Pendiente de registrar resultado':
+                    visits.append(opener('ampliar-visita',f"{v.id_visita}|{','.join(sorted(missing))}",'Ampliar alcance de visita','success',className='mt-2'))
+    return 'Revisar instalación',[
+        html.H4(link_cliente(cid,r.nombre_completo,'caso-integrado')),
+        link_direccion(iid,direccion(r.calle,r.numero_sintetico,r.comuna),'caso-integrado'),
+        html.H6(tipo,className='mt-3'),html.P(razon),
+        html.H6('Evidencia técnica'),table(['Problema','Evidencia','Detección','Estado técnico / gestión','Detalle'],evidencias),
+        html.P(f"Déficit registrado: {fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'} · {r.dias_validos}/7 días con datos",className='mt-3'),
+        html.H6('Acción recomendada'),html.P(advice),
+        html.H6('Situación operativa'),html.P(op['estado']),*visits,
+        html.Div(actions,className='d-flex flex-wrap gap-2 mt-3'),
     ]
 
 
 def exploration_panel():
+    loss, days = criterio_actual()
     return panel(
         [
-            html.H5("Explorar criterios de detección"),
+            html.H5("Configuración avanzada del detector"),
             html.P(
-                "Compara el detector original (15 %, 3 días) con otros criterios sobre el mismo historial. Esta exploración no modifica las alertas oficiales ni la agenda.",
+                "Cambia la sensibilidad de la detección de bajo rendimiento. Los criterios de interrupción y pérdida de comunicación no cambian.",
                 className="muted",
             ),
             dbc.Row(
@@ -198,7 +275,7 @@ def exploration_panel():
                                 min=5,
                                 max=40,
                                 step=5,
-                                value=15,
+                                value=loss,
                                 marks={5: "5%", 15: "15%", 25: "25%", 40: "40%"},
                             ),
                         ],
@@ -206,13 +283,14 @@ def exploration_panel():
                     ),
                     dbc.Col(
                         [
-                            dbc.Label("Días consecutivos"),
+                            dbc.Label("Duración mínima"),
                             dcc.RadioItems(
                                 id="expl-days",
                                 options=[
-                                    {"label": str(i), "value": i} for i in [2, 3, 5, 7]
+                                    {"label": f"{i} días", "value": i}
+                                    for i in [2, 3, 5, 7]
                                 ],
-                                value=3,
+                                value=days,
                                 inline=True,
                                 labelStyle={"marginRight": "16px"},
                             ),
@@ -223,56 +301,76 @@ def exploration_panel():
                 className="g-3",
             ),
             html.Div(id="expl-content", className="mt-3"),
+            dbc.Button(
+                "Aplicar criterio a recomendaciones",
+                id="expl-apply",
+                color="success",
+                n_clicks=0,
+            ),
+            dcc.ConfirmDialog(
+                id="expl-confirm",
+                message="¿Aplicar el criterio a los casos activos de bajo rendimiento? Se conservará el historial de decisiones.",
+            ),
+            html.Div(id="expl-feedback", className="mt-2"),
         ],
         "mt-3",
     )
 
 
 def exploration_content(loss, days):
-    m = read("monitoreo")
-    base = detectar(m, 15, 3)
-    alt = detectar(m, loss, days)
-    rows = []
-    for label, df in [("Referencia", base), ("Criterio elegido", alt)]:
-        for tipo in [
-            "Bajo rendimiento",
-            "Interrupción de generación",
-            "Sin comunicación",
-        ]:
-            subset = df[df.tipo_alerta.eq(tipo)]
-            rows.append({"Criterio": label, "Tipo": tipo, "Episodios": len(subset)})
-    fig = px.bar(
-        pd.DataFrame(rows),
-        x="Episodios",
-        y="Tipo",
-        color="Criterio",
-        barmode="group",
-        orientation="h",
-        color_discrete_sequence=["#84958f", "#16845b"],
-    )
-    current = alt[alt.fin.eq(pd.Timestamp(FIN))].merge(
-        read("clientes")[["id_instalacion", "id_cliente", "nombre_completo"]],
-        on="id_instalacion",
-        how="left",
-    )
-    return [
-        dcc.Graph(figure=stylefig(fig, 260), config={"displayModeBar": False}),
+    current_loss, current_days = criterio_actual()
+    result = [
         html.P(
-            f"{len(current)} episodios llegan al cierre del historial con el criterio elegido; referencia: {int(base.fin.eq(pd.Timestamp(FIN)).sum())}. Cambiar el umbral no demuestra por sí solo mayor exactitud."
+            f"Criterio vigente: {current_loss:g}% de pérdida / {current_days} días consecutivos."
         ),
-        table(
-            ["Cliente", "Señal", "Inicio", "Detectada", "Días"],
-            [
+        html.P(
+            f"Con el criterio propuesto se detectará bajo rendimiento cuando la producción sea positiva pero inferior al {100 - float(loss):g}% de la esperada durante {days} días consecutivos con energía esperada de al menos 1 kWh."
+        ),
+        html.Small(
+            "El criterio inicial (15%, 3 días) es un supuesto operativo; su calibración aún debe evaluarse.",
+            className="muted d-block mb-3",
+        ),
+    ]
+    if float(loss) == current_loss and int(days) == current_days:
+        return result + [
+            html.P(
+                "No has modificado el criterio vigente. No hay cambios que aplicar.",
+                className="muted",
+            )
+        ]
+    old, new = vista_previa(loss, days)
+    clients = read("clientes").set_index("id_instalacion")
+    added, removed = new.keys() - old.keys(), old.keys() - new.keys()
+    rows = []
+    for label, keys in [
+        ("Incorporado / revisado", added),
+        ("Retirado por criterio", removed),
+    ]:
+        for i, key in enumerate(sorted(keys)):
+            iid, start, det = key
+            if iid not in clients.index:
+                continue
+            c = clients.loc[iid]
+            rows.append(
                 [
-                    link_cliente(r.id_cliente, r.nombre_completo, "expl-" + str(i)),
-                    r.tipo_alerta,
-                    str(r.inicio.date()),
-                    str(r.deteccion.date()),
-                    r.dias,
+                    link_cliente(
+                        c.id_cliente, c.nombre_completo, f"preview-{label}-{i}"
+                    ),
+                    label,
+                    start,
+                    det,
                 ]
-                for i, r in enumerate(current.itertuples())
-            ],
-        )
-        if len(current)
-        else empty("Sin episodios al cierre del historial."),
+            )
+    return result + [
+        html.H6("Consecuencias al cierre del historial"),
+        html.P(
+            f"{len(added)} incorporados o revisados · {len(removed)} retirados · {len(new.keys() & old.keys())} sin cambios."
+        ),
+        table(["Cliente", "Cambio", "Inicio", "Detección"], rows)
+        if rows
+        else empty("El cambio no afecta los casos vigentes."),
+        html.Small(
+            "Retirar un caso por cambio de criterio no demuestra recuperación energética.",
+            className="muted d-block mb-3",
+        ),
     ]

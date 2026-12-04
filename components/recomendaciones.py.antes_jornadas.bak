@@ -1,0 +1,443 @@
+"""Recomendaciones orientadas a acciones, con revisión individual de alertas."""
+
+from dash import dcc, html
+import dash_bootstrap_components as dbc
+from database import read
+from components.comunes import (
+    title,
+    panel,
+    table,
+    empty,
+    link_cliente,
+    link_direccion,
+    opener,
+    badge,
+    options,
+)
+from services.perfiles import direccion
+from services.formatos import fmt
+from services.fechas import hoy
+from services.gestion_recomendaciones import (
+    casos,
+    detectar,
+    criterio_actual,
+    vista_previa,
+)
+
+CATEGORIAS = [
+    ("Todas", "todas"),
+    ("Revisión urgente", "urgente"),
+    ("Verificación remota", "remota"),
+    ("Evaluar intervención", "evaluar"),
+    ("Mantención preventiva", "mantencion"),
+    ("Intervención conjunta", "conjunta"),
+]
+PREVENTIVAS = {"Mantención vencida", "Mantención próxima"}
+
+
+def accion_integrada(tipos):
+    tipos = set(tipos)
+    preventiva = bool(tipos & PREVENTIVAS)
+    if "Interrupción de generación" in tipos:
+        return "urgente", "Coordinar una revisión técnica urgente." + (
+            " Evaluar también la mantención preventiva." if preventiva else ""
+        )
+    if "Sin comunicación" in tipos:
+        return (
+            "remota",
+            "Verificar conectividad con el cliente antes de decidir una visita."
+            + (" Revisar también la mantención pendiente." if preventiva else ""),
+        )
+    if "Bajo rendimiento" in tipos and preventiva:
+        return (
+            "conjunta",
+            "Evaluar una intervención conjunta: mantención preventiva e inspección del rendimiento.",
+        )
+    if "Bajo rendimiento" in tipos:
+        return (
+            "evaluar",
+            "Revisar la evolución del rendimiento y evaluar una intervención anticipada.",
+        )
+    return "mantencion", "Coordinar la mantención preventiva."
+
+
+def page_recommendations(category="todas"):
+    categories = [{"label": label, "value": value} for label, value in CATEGORIAS]
+    # Conservar los accesos filtrados desde Inicio.
+    legacy = {
+        "tecnico": "Problemas técnicos",
+        "preventivo": "Casos preventivos",
+        "Interrupción de generación": "Interrupción de generación",
+        "Sin comunicación": "Sin comunicación",
+        "Bajo rendimiento": "Bajo rendimiento",
+        "Mantención vencida": "Mantención vencida",
+        "Mantención próxima": "Mantención próxima",
+    }
+    if category in legacy:
+        categories.append({"label": legacy[category], "value": category})
+    elif category not in [x["value"] for x in categories]:
+        category = "todas"
+    return [
+        title(
+            "Recomendaciones",
+            "Revisa las acciones propuestas y decide cómo atender cada instalación.",
+        ),
+        panel(
+            [
+                dbc.RadioItems(
+                    id="rec-status",
+                    options=[
+                        {"label": "Pendientes de revisión", "value": "pendientes"},
+                        {"label": "Historial de decisiones", "value": "historial"},
+                    ],
+                    value="pendientes",
+                    inline=True,
+                    labelStyle={"marginRight": "20px"},
+                ),
+                html.H6("Acción recomendada", className="mt-3"),
+                dbc.RadioItems(
+                    id="rec-type",
+                    options=categories,
+                    value=category,
+                    inline=True,
+                    labelStyle={"marginRight": "14px"},
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            [
+                                dbc.Label("Ordenar por"),
+                                dcc.Dropdown(
+                                    id="rec-order",
+                                    options=[
+                                        {
+                                            "label": "Urgencia técnica",
+                                            "value": "tecnico",
+                                        },
+                                        {
+                                            "label": "Déficit energético registrado",
+                                            "value": "energia",
+                                        },
+                                        {
+                                            "label": "Vencimiento preventivo",
+                                            "value": "preventivo",
+                                        },
+                                    ],
+                                    value="tecnico",
+                                    searchable=False,
+                                    clearable=False,
+                                ),
+                            ],
+                            md=6,
+                        ),
+                        dbc.Col(
+                            [
+                                dbc.Label("Instalaciones por página"),
+                                dcc.Dropdown(
+                                    id="rec-size",
+                                    options=[
+                                        {"label": str(n), "value": n}
+                                        for n in (5, 10, 20, 50)
+                                    ],
+                                    value=5,
+                                    searchable=False,
+                                    clearable=False,
+                                ),
+                            ],
+                            md=3,
+                        ),
+                    ],
+                    className="g-2 mt-2 mb-3",
+                ),
+                html.Div(id="rec-content"),
+                dbc.Pagination(
+                    id="rec-page",
+                    active_page=1,
+                    max_value=1,
+                    first_last=True,
+                    previous_next=True,
+                    className="mt-3 mb-0",
+                ),
+            ]
+        ),
+    ]
+
+
+def recommendations_content(criterion, status, category="todas", page=1, size=5):
+    a = casos(criterion, status)
+    if a.empty:
+        return empty("No hay recomendaciones en esta vista."), 1, 1
+    # Las decisiones se guardan por alerta, pero la propuesta se presenta por instalación.
+    groups = []
+    for iid, g in a.groupby("id_instalacion", sort=False):
+        tipos = set(g.tipo_alerta)
+        action_type, advice = accion_integrada(tipos)
+        if category == "tecnico":
+            match = g.origen.eq("Monitoreo energético").any()
+        elif category == "preventivo":
+            match = bool(tipos & PREVENTIVAS)
+        elif category in dict((v, l) for l, v in CATEGORIAS):
+            match = category == "todas" or category == action_type
+        else:
+            match = category in tipos
+        if match:
+            groups.append((iid, g, action_type, advice))
+    if not groups:
+        return empty("No hay recomendaciones para esta acción."), 1, 1
+    size = int(size) if str(size) in ("5", "10", "20", "50") else 5
+    pages = max(1, (len(groups) + size - 1) // size)
+    page = max(1, min(int(page or 1), pages))
+    agenda = read("agenda")
+    agenda = agenda[
+        agenda.estado.eq("Confirmada")
+        & agenda.fecha.astype(str).str[:10].ge(str(hoy()))
+    ]
+    cards = []
+    for iid, g, action_type, advice in groups[(page - 1) * size : page * size]:
+        r = g.iloc[0]
+        priority = min(
+            g.prioridad, key=lambda x: {"Alta": 0, "Media": 1, "Baja": 2}.get(x, 3)
+        )
+        visits = agenda[agenda.id_cliente.eq(r.id_cliente)].sort_values(
+            ["fecha", "hora"]
+        )
+        preventive_visit = visits[
+            visits.motivo.astype(str)
+            .str.lower()
+            .str.contains("mantenci|mantenimiento|preventiv", regex=True)
+        ]
+        already = (
+            action_type == "mantencion"
+            and not preventive_visit.empty
+            and status != "historial"
+        )
+        if already:
+            advice = "Mantención ya coordinada: verificar la visita confirmada."
+        visit_info = [
+            html.Small(
+                f"Visita confirmada: {v.fecha} · {v.hora} · {v.motivo}",
+                className="d-block text-success",
+            )
+            for v in visits.itertuples()
+        ]
+        evidence = [
+            html.Div(
+                [
+                    html.Strong(x.tipo_alerta),
+                    html.Div(x.descripcion, className="small"),
+                    html.Small(
+                        f"Detectada: {x.fecha_deteccion} · {x.gestion}",
+                        className="muted",
+                    ),
+                    html.Div(
+                        opener("alert", x.id_alerta, "Revisar / decidir", outline=True),
+                        className="mt-1",
+                    ),
+                ],
+                className="mb-2",
+            )
+            for x in g.itertuples()
+        ]
+        contact = (
+            []
+            if already or status == "historial"
+            else [
+                opener(
+                    "contact",
+                    f"{r.id_cliente}|WhatsApp||recomendaciones",
+                    "Contactar cliente",
+                    outline=True,
+                )
+            ]
+        )
+        cards.append(
+            html.Div(
+                [
+                    html.Div(
+                        [html.H5(advice, className="mb-1"), badge(priority)],
+                        className="d-flex justify-content-between align-items-start gap-2",
+                    ),
+                    html.Div(
+                        link_cliente(r.id_cliente, r.nombre_completo, "group-" + iid)
+                    ),
+                    html.Div(
+                        link_direccion(
+                            iid,
+                            direccion(r.calle, r.numero_sintetico, r.comuna),
+                            "group-" + iid,
+                        )
+                    ),
+                    dbc.Row(
+                        [
+                            dbc.Col(evidence, md=8),
+                            dbc.Col(
+                                [
+                                    html.Small(
+                                        "Déficit registrado · 7 días", className="muted"
+                                    ),
+                                    html.H5(
+                                        fmt(r.deficit_7d, 1, " kWh")
+                                        if r.dias_validos
+                                        else "Sin datos"
+                                    ),
+                                    html.Small(
+                                        f"{r.dias_validos}/7 días con datos",
+                                        className="muted",
+                                    ),
+                                ],
+                                md=4,
+                            ),
+                        ],
+                        className="mt-2",
+                    ),
+                    *visit_info,
+                    *(
+                        [
+                            html.Small(
+                                "Comprueba si la visita existente cubre esta acción antes de coordinar otra.",
+                                className="d-block muted mb-2",
+                            )
+                        ]
+                        if visit_info and not already
+                        else []
+                    ),
+                    *contact,
+                ],
+                className="border rounded p-3 mb-2",
+            )
+        )
+    return (
+        [
+            html.P(
+                f"{len(groups)} instalaciones · {sum(len(g) for _, g, _, _ in groups)} casos · página {page} de {pages}",
+                className="muted",
+            ),
+            *cards,
+            html.Small(
+                "Déficit observado por instalación; no equivale a energía recuperable. Las decisiones se conservan por caso.",
+                className="muted",
+            ),
+        ],
+        page,
+        pages,
+    )
+
+
+def exploration_panel():
+    loss, days = criterio_actual()
+    return panel(
+        [
+            html.H5("Configuración avanzada del detector"),
+            html.P(
+                "Cambia la sensibilidad de la detección de bajo rendimiento. Los criterios de interrupción y pérdida de comunicación no cambian.",
+                className="muted",
+            ),
+            dbc.Row(
+                [
+                    dbc.Col(
+                        [
+                            dbc.Label("Pérdida tolerada (%)"),
+                            dcc.Slider(
+                                id="expl-loss",
+                                min=5,
+                                max=40,
+                                step=5,
+                                value=loss,
+                                marks={5: "5%", 15: "15%", 25: "25%", 40: "40%"},
+                            ),
+                        ],
+                        md=6,
+                    ),
+                    dbc.Col(
+                        [
+                            dbc.Label("Duración mínima"),
+                            dcc.RadioItems(
+                                id="expl-days",
+                                options=[
+                                    {"label": f"{i} días", "value": i}
+                                    for i in [2, 3, 5, 7]
+                                ],
+                                value=days,
+                                inline=True,
+                                labelStyle={"marginRight": "16px"},
+                            ),
+                        ],
+                        md=6,
+                    ),
+                ],
+                className="g-3",
+            ),
+            html.Div(id="expl-content", className="mt-3"),
+            dbc.Button(
+                "Aplicar criterio a recomendaciones",
+                id="expl-apply",
+                color="success",
+                n_clicks=0,
+            ),
+            dcc.ConfirmDialog(
+                id="expl-confirm",
+                message="¿Aplicar el criterio a los casos activos de bajo rendimiento? Se conservará el historial de decisiones.",
+            ),
+            html.Div(id="expl-feedback", className="mt-2"),
+        ],
+        "mt-3",
+    )
+
+
+def exploration_content(loss, days):
+    current_loss, current_days = criterio_actual()
+    result = [
+        html.P(
+            f"Criterio vigente: {current_loss:g}% de pérdida / {current_days} días consecutivos."
+        ),
+        html.P(
+            f"Con el criterio propuesto se detectará bajo rendimiento cuando la producción sea positiva pero inferior al {100 - float(loss):g}% de la esperada durante {days} días consecutivos con energía esperada de al menos 1 kWh."
+        ),
+        html.Small(
+            "El criterio inicial (15%, 3 días) es un supuesto operativo; su calibración aún debe evaluarse.",
+            className="muted d-block mb-3",
+        ),
+    ]
+    if float(loss) == current_loss and int(days) == current_days:
+        return result + [
+            html.P(
+                "No has modificado el criterio vigente. No hay cambios que aplicar.",
+                className="muted",
+            )
+        ]
+    old, new = vista_previa(loss, days)
+    clients = read("clientes").set_index("id_instalacion")
+    added, removed = new.keys() - old.keys(), old.keys() - new.keys()
+    rows = []
+    for label, keys in [
+        ("Incorporado / revisado", added),
+        ("Retirado por criterio", removed),
+    ]:
+        for i, key in enumerate(sorted(keys)):
+            iid, start, det = key
+            if iid not in clients.index:
+                continue
+            c = clients.loc[iid]
+            rows.append(
+                [
+                    link_cliente(
+                        c.id_cliente, c.nombre_completo, f"preview-{label}-{i}"
+                    ),
+                    label,
+                    start,
+                    det,
+                ]
+            )
+    return result + [
+        html.H6("Consecuencias al cierre del historial"),
+        html.P(
+            f"{len(added)} incorporados o revisados · {len(removed)} retirados · {len(new.keys() & old.keys())} sin cambios."
+        ),
+        table(["Cliente", "Cambio", "Inicio", "Detección"], rows)
+        if rows
+        else empty("El cambio no afecta los casos vigentes."),
+        html.Small(
+            "Retirar un caso por cambio de criterio no demuestra recuperación energética.",
+            className="muted d-block mb-3",
+        ),
+    ]

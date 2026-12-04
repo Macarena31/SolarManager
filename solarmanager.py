@@ -38,6 +38,7 @@ from database import (
     get_client,
 )
 from services.fechas import hoy, to_date
+from services.fechas import modo_reloj
 from services.formatos import as_num, txt, fmt
 from services.alertas import active_alerts, alert_view
 from services.mantenimientos import sync_maintenance, register_maintenance
@@ -49,6 +50,12 @@ from services.perfiles import actualizar, direccion
 
 # ---------- Datos y reglas de negocio (independientes de Dash) ----------
 
+
+if __name__ == "__main__" and "--check-data" not in sys.argv:
+    from reloj_operativo import preparar_reloj
+    preparar_reloj(real=True)
+    from services.monitoreo_vivo import iniciar_emulador
+    iniciar_emulador()
 
 # ---------- Interfaz Dash ----------
 # Los imports se dejan aquí para que la lógica de datos pueda probarse por separado.
@@ -84,15 +91,23 @@ from components.comunes import (
 )
 from components.mapas import mapa_frame
 from components.comunes import link_cliente, link_direccion
-from components.graficos import stylefig, energy_fig
+from components.graficos import stylefig, energy_fig, rendimiento_fig
+from components.vista_monitoreo_vivo import panel_vivo, registrar_callbacks
+from services.monitoreo_vivo import ultimo_dia_monitoreo
 from components.recomendaciones import (
     page_recommendations,
     recommendations_content,
     exploration_panel,
     exploration_content,
 )
-from services.gestion_recomendaciones import guardar_decision
+from services.gestion_recomendaciones import (
+    guardar_decision,
+    casos,
+    ACCIONES,
+    aplicar_criterio,
+)
 from components.calendario import day_rows
+from components.cartera_clientes import page_clients, client_list
 from components.modales import nav_back, client_modal, client_tab, render_modal_content
 from recursos_locales import VENDOR, local_or_remote
 from flask import send_from_directory
@@ -105,206 +120,175 @@ app = Dash(
 )
 
 
+registrar_callbacks(app)
+from components.vista_pauta_tecnica import registrar_rutas_pauta
+registrar_rutas_pauta(app)
+
+
 @app.server.route("/solar-static/<path:filename>")
 def solar_static(filename):
     return send_from_directory(VENDOR, filename, max_age=86400)
 
 
-def page_home():
-    c = cartera()
-    a = active_alerts()
+def confirmed_visits():
+    from services.tiempo_agenda import estado_visita
+    from services.capacidad_jornadas import etiqueta_visita
     ag = read("agenda")
-    op = a[a["origen"].eq("Monitoreo energético")]
-    prev = a[a["origen"].eq("Mantenimiento preventivo")]
-    future = ag[
-        ag["estado"].eq("Confirmada") & ag["fecha"].astype(str).str[:10].ge(str(hoy()))
-    ].sort_values(["fecha", "hora"])
-    upcoming = future.head(6).merge(
-        c[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
+    ag = ag[ag.estado.eq("Confirmada") & ag.fecha.astype(str).str[:10].ge(str(hoy()))].copy()
+    with connection() as con:
+        ag["estado_temporal"] = [estado_visita(con,r) for r in ag.to_dict('records')]
+    ag = ag[ag.estado_temporal.ne('Pendiente de registrar resultado')].copy()
+    ag['ventana_etiqueta']=[etiqueta_visita(r.id_visita,r.hora) for r in ag.itertuples()]
+    return ag.sort_values(["fecha", "hora"]).merge(read("clientes")[["id_cliente", "nombre_completo"]],on="id_cliente",how="left")
+
+
+def home_link(key, label):
+    return html.Button(
+        label,
+        id={"type": "home-nav", "key": key},
+        n_clicks=0,
+        className="context-link home-link",
+        type="button",
     )
-    urgent = c[c["nivel"].isin(["Alta", "Media", "Baja"])].head(8)
-    counts = a.groupby(["tipo_alerta", "prioridad"]).size().reset_index(name="cantidad")
-    fig = (
-        px.bar(
-            counts,
-            x="cantidad",
-            y="tipo_alerta",
-            color="prioridad",
-            orientation="h",
-            color_discrete_map=COLORS,
-            labels={"cantidad": "Alertas", "tipo_alerta": "", "prioridad": "Prioridad"},
+
+
+def visit_table(visits, context):
+    return (
+        table(
+            ["Fecha", "Ventana / hora anterior", "Cliente"],
+            [
+                [
+                    pd.Timestamp(r.fecha).strftime("%d/%m/%Y"),
+                    getattr(r,"ventana_etiqueta",r.hora),
+                    link_cliente(
+                        r.id_cliente, txt(r.nombre_completo), f"{context}-{r.id_visita}"
+                    ),
+                ]
+                for r in visits.itertuples()
+            ],
         )
-        if len(counts)
-        else go.Figure().add_annotation(text="Sin alertas activas", showarrow=False)
+        if not visits.empty
+        else empty("Sin visitas confirmadas próximas.")
     )
-    return [
-        title(
-            "Panel general",
+
+
+def page_home():
+    a = casos(gestion="abiertas")
+    op = a[a.origen.eq("Monitoreo energético")]
+    prev = a[a.origen.eq("Mantenimiento preventivo")]
+    future = confirmed_visits()
+    from services.prioridad_operativa import contexto_operativo
+    visitas_abiertas, _, _ = contexto_operativo()
+    por_registrar = int(visitas_abiertas.estado_temporal.eq("Pendiente de registrar resultado").sum())
+    counts = [
+        (
+            "Problemas técnicos abiertos",
+            len(op),
+            f"{int(op.tipo_alerta.eq('Interrupción de generación').sum())} interrupciones · {int(op.tipo_alerta.eq('Sin comunicación').sum())} sin comunicación",
+            "tecnico",
+            "#b83d35",
         ),
-        dbc.Row(
-            [
-                kpi("Instalaciones", len(c), "Cartera residencial"),
-                kpi(
-                    "Alertas operacionales",
-                    len(op),
-                    f"{int(op.prioridad.eq('Alta').sum())} de prioridad alta",
-                ),
-                kpi("Mantenciones pendientes", len(prev), "Vencidas o próximas"),
-                kpi("Visitas confirmadas", len(future), "Agenda futura"),
-            ],
-            className="g-3 mb-3",
+        (
+            "Mantenciones pendientes",
+            len(prev),
+            "Vencidas o próximas",
+            "preventivo",
+            "#a36c19",
         ),
-        dbc.Row(
-            [
-                dbc.Col(
-                    panel(
-                        [
-                            html.H5("Alertas activas"),
-                            dcc.Graph(
-                                figure=stylefig(fig), config={"displayModeBar": False}
-                            ),
-                        ]
-                    ),
-                    lg=7,
-                ),
-                dbc.Col(
-                    panel(
-                        [
-                            html.H5("Próximas visitas"),
-                            table(
-                                ["Fecha", "Cliente", "Hora"],
-                                [
-                                    [
-                                        txt(r.fecha),
-                                        link_cliente(
-                                            r.id_cliente,
-                                            r.nombre_completo,
-                                            f"home|{r.id_visita}",
-                                        ),
-                                        r.hora,
-                                    ]
-                                    for r in upcoming.itertuples()
-                                ],
-                            )
-                            if not upcoming.empty
-                            else empty(),
-                        ]
-                    ),
-                    lg=5,
-                ),
-            ],
-            className="g-3 mb-3",
-        ),
-        panel(
-            [
-                html.H5("Clientes que requieren atención"),
-                table(
-                    ["Cliente", "Comuna", "Prioridad", "Alertas"],
-                    [
-                        [
-                            link_cliente(r.id_cliente, r.nombre_completo, f"home2"),
-                            r.comuna,
-                            badge(r.nivel),
-                            r.n_alertas,
-                        ]
-                        for r in urgent.itertuples()
-                    ],
-                ),
-            ]
+        (
+            "Visitas confirmadas",
+            len(future),
+            f"{por_registrar} pendientes de registrar resultado",
+            "visitas",
+            "#176c58",
         ),
     ]
-
-
-def page_clients():
-    c = read("clientes")
+    rows = []
+    for tipo, label in [
+        ("Interrupción de generación", "Revisión técnica"),
+        ("Sin comunicación", "Verificar conectividad"),
+        ("Bajo rendimiento", "Analizar evidencia"),
+        ("Mantención vencida", "Coordinar mantención"),
+        ("Mantención próxima", "Preparar mantención"),
+    ]:
+        n = int(a.tipo_alerta.eq(tipo).sum())
+        rows.append([home_link(tipo, tipo), n, label])
     return [
-        title("Clientes", "Cartera y fichas individuales."),
-        panel(
+        html.Div(
             [
+                html.Div(
+                    [
+                        html.H3("Resumen operativo", className="mb-0"),
+                        html.Small(
+                            f"Cartera: {len(read('clientes'))} instalaciones registradas",
+                            className="muted",
+                        ),
+                    ],
+                    className="home-heading",
+                ),
                 dbc.Row(
                     [
                         dbc.Col(
-                            dcc.Dropdown(
-                                id="client-search",
-                                options=[
-                                    {
-                                        "label": f"{r.nombre_completo} · {r.id_cliente} · {r.comuna}",
-                                        "value": r.id_cliente,
-                                    }
-                                    for r in c.sort_values(
-                                        "nombre_completo"
-                                    ).itertuples()
+                            panel(
+                                [
+                                    html.Div(label, className="muted small"),
+                                    html.Div(
+                                        str(n), className="kpi", style={"color": color}
+                                    ),
+                                    html.Div(sub, className="muted small"),
+                                    home_link(
+                                        key,
+                                        "Ver agenda →"
+                                        if key == "visitas"
+                                        else "Revisar casos →",
+                                    ),
                                 ],
-                                placeholder="Escribe nombre, apellido o identificador",
-                                searchable=True,
-                                clearable=True,
+                                "home-kpi",
                             ),
-                            md=6,
-                        ),
-                        dbc.Col(
-                            dcc.Dropdown(
-                                id="client-town",
-                                options=options(sorted(c.comuna.dropna().unique())),
-                                placeholder="Todas las comunas",
-                            ),
+                            xs=12,
                             md=4,
+                        )
+                        for label, n, sub, key, color in counts
+                    ],
+                    className="g-3 mb-3",
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            panel(
+                                [
+                                    html.H5("Situaciones que requieren atención"),
+                                    html.Small(
+                                        "Casos abiertos; una instalación puede tener más de un caso.",
+                                        className="muted",
+                                    ),
+                                    table(
+                                        ["Situación", "Casos", "Acción sugerida"], rows
+                                    ),
+                                ]
+                            ),
+                            lg=7,
                         ),
                         dbc.Col(
-                            opener(
-                                "add",
-                                "new",
-                                "＋ Gestión de clientes",
-                                "success",
-                                className="w-100",
+                            panel(
+                                [
+                                    html.H5("Próximas visitas"),
+                                    visit_table(future.head(6), "home"),
+                                    html.Small(
+                                        f"Mostrando {min(6, len(future))} de {len(future)} visitas confirmadas",
+                                        className="muted",
+                                    ),
+                                ]
                             ),
-                            md=2,
+                            lg=5,
                         ),
                     ],
-                    className="g-2",
+                    className="g-3",
                 ),
-                html.Div(id="client-list", className="mt-3"),
-            ]
-        ),
+            ],
+            className="home-page",
+        )
     ]
-
-
-def client_list(search=None, town=None):
-    c = cartera()
-    if town:
-        c = c[c.comuna.eq(town)]
-    if search:
-        q = str(search).strip()
-        c = c[
-            c.nombre_completo.str.contains(q, case=False, regex=False, na=False)
-            | c.id_cliente.str.contains(q, case=False, regex=False, na=False)
-        ]
-    if c.empty:
-        return empty("No se encontraron clientes.")
-    return table(
-        [
-            "Cliente",
-            "Dirección referencial",
-            "Paneles",
-            "Potencia (kW)",
-            "Prioridad",
-            "Ficha",
-        ],
-        [
-            [
-                link_cliente(r.id_cliente, r.nombre_completo, f"name"),
-                link_direccion(
-                    r.id_instalacion,
-                    direccion(r.calle, r.numero_sintetico, r.comuna),
-                    "cartera",
-                ),
-                txt(r.cantidad_paneles),
-                fmt(r.potencia_instalacion_kw, 2),
-                badge(r.nivel),
-                opener("client", r.id_cliente, "Ver ficha", outline=True),
-            ]
-            for r in c.itertuples()
-        ],
-    )
 
 
 def page_diagnostic():
@@ -342,9 +326,9 @@ def page_diagnostic():
                     className="d-flex flex-wrap gap-2 mb-2",
                 ),
                 dcc.Graph(
+                    config={"displayModeBar": False},
                     id={"type": "client-graph", "scope": "diagnostic"},
                     figure=stylefig(fig, max(440, len(p) * 18)),
-                    config={"displayModeBar": False},
                 ),
                 html.Small(
                     "La pérdida de los últimos 7 días usa únicamente días con producción observada.",
@@ -371,88 +355,186 @@ def page_diagnostic():
     ]
 
 
-def page_monitor():
+def page_monitor(cid=None, retorno=None, caso=None):
     o = client_options()
+    cierre = ultimo_dia_monitoreo()
+    elegido = cid if any(x["value"] == cid for x in o) else (o[0]["value"] if o else None)
     return [
+        html.Div([home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones"), opener("regresar-caso", caso, "Volver al caso", outline=True)] if caso else [home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones")], className="d-flex gap-3 mb-2") if retorno is not None else html.Div(),
         title(
             "Análisis energético",
-            "Producción diaria esperada y observada simulada. Los datos faltantes se mantienen como vacíos.",
+            "Consulta el rendimiento de una instalación y la evidencia de sus problemas.",
         ),
-        panel(
+        dbc.Tabs(
             [
-                dbc.Row(
-                    [
-                        dbc.Col(
-                            dcc.Dropdown(
-                                id="monitor-client",
-                                options=o,
-                                value=o[0]["value"] if o else None,
-                                clearable=False,
+                dbc.Tab(panel_vivo(elegido), label="Monitoreo en vivo", tab_id="vivo"),
+                dbc.Tab(
+                    panel(
+                        [
+                            dbc.Row(
+                                [
+                                    dbc.Col(
+                                        [
+                                            html.Label(
+                                                "Instalación", className="small muted"
+                                            ),
+                                            dcc.Dropdown(
+                                                id="monitor-client",
+                                                options=o,
+                                                value=elegido,
+                                                clearable=False,
+                                                searchable=True,
+                                            ),
+                                        ],
+                                        md=6,
+                                    ),
+                                    dbc.Col(
+                                        [
+                                            html.Label(
+                                                "Período de análisis",
+                                                className="small muted",
+                                            ),
+                                            dcc.DatePickerRange(
+                                                id="monitor-range",
+                                                start_date=INICIO,
+                                                end_date=cierre,
+                                                min_date_allowed=INICIO,
+                                                max_date_allowed=cierre,
+                                                display_format="DD/MM/YYYY",
+                                            ),
+                                        ],
+                                        md=6,
+                                    ),
+                                ],
+                                className="g-2",
                             ),
-                            md=6,
-                        ),
-                        dbc.Col(
-                            dcc.DatePickerRange(
-                                id="monitor-range",
-                                start_date=INICIO,
-                                end_date=FIN,
-                                min_date_allowed=INICIO,
-                                max_date_allowed=FIN,
-                                display_format="DD/MM/YYYY",
-                            ),
-                            md=6,
-                        ),
-                    ],
-                    className="g-2",
+                            html.Div(id="monitor-content", className="mt-3"),
+                        ]
+                    ),
+                    label="Análisis de instalación",
+                    tab_id="individual",
                 ),
-                html.Div(id="monitor-content", className="mt-3"),
-            ]
+                dbc.Tab(
+                    exploration_panel(),
+                    label="Configurar detección",
+                    tab_id="criterios",
+                ),
+            ],
+            id="monitor-tabs",
+            active_tab="individual" if cid else "vivo",
         ),
-        exploration_panel(),
     ]
 
 
-def monitor_content(cid, start, end):
+def monitor_content(cid, start, end, perdida=15, dias=3):
     if not cid:
-        return empty()
+        return empty("Selecciona un cliente.")
     c = get_client(cid)
-    m = read_filtered(
-        "monitoreo",
-        installation=c["id_instalacion"],
-        start=start or INICIO,
-        end=str(end or FIN) + "T23:59:59",
+    iid = c["id_instalacion"]
+    hist = read_filtered("monitoreo", installation=iid)
+    if hist.empty:
+        return [
+            link_cliente(cid, c["nombre_completo"], "monitor"),
+            empty("Esta instalación aún no tiene datos energéticos."),
+        ]
+    hist["fecha"] = pd.to_datetime(hist.fecha).dt.normalize()
+    cierre = ultimo_dia_monitoreo()
+    start, end = pd.Timestamp(start or INICIO), pd.Timestamp(end or cierre)
+    m = hist[hist.fecha.between(start, end)].sort_values("fecha")
+    if m.empty:
+        return empty("No hay registros en el período seleccionado.")
+    v = m[m.energia_observada_kwh.notna() & m.energia_esperada_kwh.notna()]
+    expected = v.energia_esperada_kwh.sum()
+    observed = v.energia_observada_kwh.sum()
+    ratio = 100 * observed / expected if len(v) and expected > 0 else None
+    deficit = expected - observed if len(v) else None
+    from services.gestion_recomendaciones import detectar
+
+    eps = detectar(hist, perdida, dias)
+    closure = eps[eps.fin.eq(pd.Timestamp(cierre))]
+    last = hist.sort_values("fecha").iloc[-1]
+    if not closure.empty:
+        signals = "; ".join(
+            f"{r.tipo_alerta}: {r.dias} días consecutivos" for r in closure.itertuples()
+        )
+        status = dbc.Alert(
+            [
+                html.Strong("Requiere revisión al cierre del historial. "),
+                signals + ". ",
+                html.Span("Consulta Recomendaciones para decidir la acción."),
+            ],
+            color="warning",
+        )
+    elif last.fecha != pd.Timestamp(cierre) or pd.isna(last.energia_observada_kwh):
+        status = dbc.Alert(
+            "Información insuficiente para confirmar el estado al cierre del historial.",
+            color="secondary",
+        )
+    else:
+        status = dbc.Alert(
+            "Sin episodios energéticos vigentes al cierre del historial según el criterio aplicado. Esto no garantiza ausencia de fallas.",
+            color="light",
+        )
+    selected = eps[eps.inicio.le(end) & eps.fin.ge(start) & eps.deteccion.le(end)]
+    counts = selected.tipo_alerta.value_counts()
+    summary = "; ".join(f"{int(n)} de {t.lower()}" for t, n in counts.items())
+    description = (
+        f"En el período seleccionado se identifican {len(selected)} episodios: {summary}."
+        if len(selected)
+        else "No se identifican episodios que cumplan las reglas en el período seleccionado."
     )
-    m = m[m.fecha.astype(str).str[:10].between(str(start or INICIO), str(end or FIN))]
-    v = m[m.energia_observada_kwh.notna()]
-    loss = (
-        100 * (1 - v.energia_observada_kwh.sum() / v.energia_esperada_kwh.sum())
-        if len(v) and v.energia_esperada_kwh.sum() > 0
-        else None
-    )
+    if len(v) == 0:
+        description += " No hay mediciones observadas comparables."
     return [
+        html.Div(
+            [
+                link_cliente(cid, c["nombre_completo"], "monitor"),
+                html.Div(
+                    link_direccion(
+                        iid,
+                        direccion(
+                            c.get("calle"), c.get("numero_sintetico"), c.get("comuna")
+                        ),
+                        "monitor",
+                    )
+                ),
+            ],
+            className="mb-2",
+        ),
+        status,
+        html.Small(
+            f"Estado al {cierre:%d/%m/%Y} · criterio vigente: pérdida superior al {perdida:g}% durante {dias} días consecutivos elegibles.",
+            className="muted d-block mb-2",
+        ),
         dbc.Row(
             [
+                kpi("Rendimiento del período", fmt(ratio, 1, " %")),
+                kpi("Déficit neto comparable", fmt(deficit, 1, " kWh")),
+                kpi("Energía observada", fmt(observed if len(v) else None, 1, " kWh")),
                 kpi(
-                    "Observada",
-                    fmt(v.energia_observada_kwh.sum() if len(v) else None, 1, " kWh"),
+                    "Días sin dato observado",
+                    int(m.energia_observada_kwh.isna().sum()),
+                    f"De {len(m)} días registrados",
                 ),
-                kpi(
-                    "Esperada comparable",
-                    fmt(v.energia_esperada_kwh.sum() if len(v) else None, 1, " kWh"),
-                ),
-                kpi("Pérdida comparable", fmt(loss, 1, " %")),
-                kpi("Días sin datos", int(m.energia_observada_kwh.isna().sum())),
             ],
-            className="g-2 mb-2",
+            className="g-2 mb-3",
         ),
-        dcc.Graph(figure=energy_fig(c["id_instalacion"], start, end, data=m)),
-        link_cliente(cid, c["nombre_completo"], "monitor"),
-        html.Div(
-            link_direccion(
-                c["id_instalacion"],
-                direccion(c.get("calle"), c.get("numero_sintetico"), c.get("comuna")),
-                "monitor",
-            )
+        html.H5("¿Cómo ha variado el rendimiento?"),
+        html.P(description, className="muted"),
+        dcc.Graph(config={"displayModeBar": False}, figure=rendimiento_fig(iid, m, perdida, dias)),
+        html.Small(
+            "Rojo: episodios de bajo rendimiento o interrupción. Gris: episodios sin comunicación. Azul: mantenciones. Un valor de 100% indica producción igual a la esperada.",
+            className="muted d-block mb-3",
+        ),
+        html.H5("Producción diaria: esperada y observada"),
+        html.P(
+            f"Energía esperada en días comparables: {fmt(expected if len(v) else None, 1, ' kWh')}. Los días sin dato observado no se cuentan como producción cero.",
+            className="muted",
+        ),
+        dcc.Graph(config={"displayModeBar": False}, figure=energy_fig(iid, start, end, data=m, perdida=perdida)),
+        html.Small(
+            "La banda es una tolerancia operativa, no un intervalo de confianza. Los puntos rojos indican días bajo el umbral, no necesariamente episodios confirmados.",
+            className="muted",
         ),
     ]
 
@@ -488,6 +570,7 @@ def map_content(town=None, level=None):
                     "Vista alternativa de coordenadas (si no carga el mapa base)"
                 ),
                 dcc.Graph(
+                    config={"displayModeBar": False},
                     id={"type": "client-graph", "scope": "map"}, figure=stylefig(fig)
                 ),
             ]
@@ -536,6 +619,7 @@ def page_map():
                                 id="map-level",
                                 options=options(COLORS),
                                 placeholder="Todas las prioridades",
+                                searchable=False,
                             ),
                             md=6,
                         ),
@@ -582,6 +666,7 @@ def page_alerts():
                                 id="alert-level",
                                 options=options(["Alta", "Media", "Baja"]),
                                 placeholder="Todas las prioridades",
+                                searchable=False,
                             ),
                             md=4,
                         ),
@@ -712,101 +797,15 @@ def page_requests():
 
 
 def calendar_content(mode, anchor):
-    d = to_date(anchor) or hoy()
-    a = read("agenda")
-    a = a.merge(
-        read("clientes")[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
-    )
-    if mode == "Día":
-        return [
-            html.H5(f"{d:%d/%m/%Y}"),
-            opener("day", str(d), "Abrir detalle del día", "success", className="mb-2"),
-            table(
-                ["Hora", "Cliente", "Estado"],
-                [
-                    [
-                        r.hora,
-                        link_cliente(
-                            r.id_cliente,
-                            txt(r.nombre_completo),
-                            f"calendar-day-{r.id_visita}",
-                        ),
-                        r.estado,
-                    ]
-                    for r in day_agenda(d).itertuples()
-                ],
-            ),
-        ]
-    if mode == "Semana":
-        first = d - timedelta(days=d.weekday())
-        weeks = [[first + timedelta(days=i) for i in range(7)]]
-    else:
-        weeks = calendar.Calendar().monthdatescalendar(d.year, d.month)
-    grid = [
-        html.Div(
-            [
-                html.Div(x, className="weekday")
-                for x in ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
-            ],
-            className="calendar-grid",
-        )
-    ]
-    for week in weeks:
-        cells = []
-        for day in week:
-            subset = a[a.fecha.astype(str).str[:10].eq(str(day))].sort_values("hora")
-            entries = [
-                html.Div(
-                    [
-                        html.Span(f"{r.hora} · "),
-                        link_cliente(
-                            r.id_cliente,
-                            txt(r.nombre_completo),
-                            f"calendar-{r.id_visita}",
-                        ),
-                    ],
-                    className="day-event cancelled"
-                    if r.estado == "Cancelada"
-                    else "day-event",
-                )
-                for r in subset.head(3).itertuples()
-            ]
-            if len(subset) > 3:
-                entries.append(html.Small(f"+{len(subset) - 3} visitas"))
-            cells.append(
-                html.Div(
-                    [
-                        html.Button(
-                            str(day.day),
-                            id={"type": "open-modal", "kind": "day", "key": str(day)},
-                            n_clicks=0,
-                            type="button",
-                            className="calendar-day-link",
-                            title="Abrir detalle del día",
-                        ),
-                        *entries,
-                    ],
-                    className="day-cell"
-                    + (" other-month" if mode == "Mes" and day.month != d.month else "")
-                    + (" current-day" if day == hoy() else ""),
-                )
-            )
-        grid.append(html.Div(cells, className="calendar-grid"))
-    return [
-        html.H5(
-            f"{MESES[d.month]} {d.year}"
-            if mode == "Mes"
-            else f"Semana {weeks[0][0]:%d/%m} – {weeks[0][-1]:%d/%m}"
-        ),
-        *grid,
-    ]
+    from components.calendario import vista_calendario
+    return vista_calendario(mode, anchor)
 
 
 def page_calendar():
     return [
         title(
             "Calendario",
-            "Haz clic en un día para ampliar sus visitas, agendar, reagendar o cancelar.",
+            "Selecciona un día para ver sus jornadas o una visita para preparar la intervención.",
         ),
         panel(
             [
@@ -816,7 +815,9 @@ def page_calendar():
                             dcc.RadioItems(
                                 id="calendar-mode",
                                 options=options(["Mes", "Semana", "Día"]),
-                                value="Mes",
+                                value="Día",
+                                persistence=True,
+                                persistence_type="session",
                                 inline=True,
                                 inputStyle={"marginRight": "5px"},
                                 labelStyle={"marginRight": "15px"},
@@ -827,23 +828,23 @@ def page_calendar():
                             dcc.DatePickerSingle(
                                 id="calendar-anchor",
                                 date=hoy(),
+                                persistence=True,
+                                persistence_type="session",
                                 display_format="DD/MM/YYYY",
                             ),
                             md=4,
                         ),
                         dbc.Col(
-                            dbc.Button(
-                                "Hoy",
-                                id="calendar-today",
-                                color="secondary",
-                                outline=True,
-                                size="sm",
-                            ),
+                            html.Div([
+                                dbc.Button("Hoy", id="calendar-today", color="secondary", outline=True, size="sm"),
+                                dbc.Button("Mañana", id="calendar-tomorrow", color="success", outline=True, size="sm"),
+                            ], className="d-flex gap-2"),
                             md=3,
                         ),
                     ],
                     className="g-2 mb-3",
                 ),
+                dcc.Interval(id="agenda-pulso",interval=60000,n_intervals=0),
                 html.Div(id="calendar-content"),
             ]
         ),
@@ -1033,7 +1034,7 @@ def page_results():
         panel(
             [
                 html.H5("Producción mensual"),
-                dcc.Graph(figure=stylefig(fig, 360)),
+                dcc.Graph(config={"displayModeBar": False}, figure=stylefig(fig, 360)),
                 html.Small(
                     "Comparación solo en registros con observación disponible.",
                     className="muted",
@@ -1044,7 +1045,7 @@ def page_results():
         panel(
             [
                 html.H5("Actividad de visitas por mes"),
-                dcc.Graph(figure=stylefig(visits, 330)),
+                dcc.Graph(config={"displayModeBar": False}, figure=stylefig(visits, 330)),
             ]
         ),
     ]
@@ -1053,24 +1054,16 @@ def page_results():
 # ---------- Ventanas modales ----------
 
 
-def page_agenda():
-    return [
-        title("Agenda", "Coordina y ejecuta las decisiones técnicas."),
-        dcc.Tabs(
-            value="cal",
-            children=[
-                dcc.Tab(label="Calendario", value="cal", children=page_calendar()),
-                dcc.Tab(
-                    label="Contactos y solicitudes",
-                    value="contacts",
-                    children=page_requests(),
-                ),
-                dcc.Tab(
-                    label="Proponer jornada", value="plan", children=page_optimization()
-                ),
-            ],
-        ),
-    ]
+from components.agenda_jornadas import solicitudes, disponibilidad, accion_jornada
+from services.capacidad_jornadas import etiqueta_visita
+
+def page_agenda(section="cal"):
+    return [title("Agenda", "Coordina ventanas de atención y capacidad de trabajo."), dcc.Tabs(value="cal" if section == "confirmed" else section, children=[
+        dcc.Tab(label="Calendario", value="cal", children=page_calendar()),
+        dcc.Tab(label="Solicitudes", value="contacts", children=solicitudes()),
+        dcc.Tab(label="Disponibilidad", value="availability", children=disponibilidad()),
+    ])]
+
 
 
 PAGES = {
@@ -1093,7 +1086,10 @@ ICONS = {
 app.layout = html.Div(
     [
         dcc.Store(id="revision", data=0),
+        dcc.Store(id="cierre-monitoreo"),
+        dcc.Interval(id="pulso-operativo", interval=60000, n_intervals=0),
         dcc.Store(id="modal-context"),
+        dcc.Store(id="home-destination"),
         dbc.Row(
             [
                 dbc.Col(
@@ -1150,9 +1146,10 @@ app.layout = html.Div(
                         [
                             html.Div(
                                 [
-                                    html.Div("Solar Manager", className="topbrand"),
+                                    html.Div("Gestión técnica", className="topbrand"),
                                     html.Span(
-                                        "Demostración · 01/12/2026",
+                                        f"{modo_reloj().capitalize()} · {hoy():%d/%m/%Y}",
+                                        id="fecha-operativa-etiqueta",
                                         className="demo-tag",
                                     ),
                                 ],
@@ -1198,37 +1195,114 @@ app.layout = html.Div(
 
 
 @app.callback(
-    Output("page-body", "children"), Input("page", "value"), Input("revision", "data")
+    Output("cierre-monitoreo", "data"),
+    Output("fecha-operativa-etiqueta", "children"),
+    Input("pulso-operativo", "n_intervals"),
+    State("cierre-monitoreo", "data"),
 )
-def render_page(page, revision):
+def actualizar_cierre_operativo(n, anterior):
+    estado = {"cierre": str(ultimo_dia_monitoreo()), "fecha": str(hoy())}
+    from services.tiempo_agenda import ahora
+    etiqueta = f"Real · {ahora():%d/%m/%Y %H:%M} · Chile" if modo_reloj()=="real" else f"Demostración · {hoy():%d/%m/%Y}"
+    return (estado if estado != anterior else no_update), etiqueta
+
+
+@app.callback(Output('page','options'), Input('page','value'))
+def menu_activo(page):
+    return [{'label':html.Span([html.Span(ICONS[k],className='nav-symbol'),k],className='nav-selected' if k==page else 'nav-unselected'),'value':k} for k in PAGES]
+
+
+@app.callback(
+    Output("page-body", "children"),
+    Input("page", "value"),
+    Input("revision", "data"),
+    Input("home-destination", "data"),
+    Input("cierre-monitoreo", "data"),
+)
+def render_page(page, revision, destination, cierre):
+    destination = destination or {}
+    if page == "Recomendaciones":
+        return page_recommendations(destination.get("filter", "todas"))
+    if page == "Análisis energético":
+        return page_monitor(destination.get("cid"), destination.get("retorno"), destination.get("caso"))
+    if page == "Agenda":
+        return page_agenda(
+            "confirmed" if destination.get("filter") == "visitas" else "cal"
+        )
     return PAGES.get(page, page_home)()
 
 
 @app.callback(
     Output("rec-content", "children"),
+    Output("rec-page", "active_page"),
+    Output("rec-page", "max_value"),
     Input("rec-order", "value"),
     Input("rec-status", "value"),
+    Input("rec-type", "value"),
+    Input("rec-page", "active_page"),
+    Input("rec-size", "value"),
+    Input("rec-search", "value"),
 )
-def filter_recommendations(criterion, status):
-    return recommendations_content(criterion, status)
+def filter_recommendations(criterion, status, category, page, size, search):
+    if ctx.triggered_id != "rec-page":
+        page = 1
+    return recommendations_content(criterion, status, category, page, size, search)
 
 
 @app.callback(
     Output("expl-content", "children"),
     Input("expl-loss", "value"),
     Input("expl-days", "value"),
+    Input("expl-feedback", "children"),
 )
-def filter_exploration(loss, days):
+def filter_exploration(loss, days, feedback):
     return exploration_content(loss, days)
 
 
 @app.callback(
+    Output("expl-confirm", "displayed"),
+    Input("expl-apply", "n_clicks"),
+    prevent_initial_call=True,
+)
+def confirm_criterion(n):
+    return bool(n)
+
+
+@app.callback(
+    Output("expl-feedback", "children"),
+    Input("expl-confirm", "submit_n_clicks"),
+    State("expl-loss", "value"),
+    State("expl-days", "value"),
+    prevent_initial_call=True,
+)
+def save_criterion(n, loss, days):
+    if not n:
+        return no_update
+    try:
+        added, removed = aplicar_criterio(loss, days)
+        return dbc.Alert(
+            f"Criterio guardado. {added} incorporados, {removed} retirados. Consulta Recomendaciones.",
+            color="success",
+        )
+    except Exception as e:
+        return dbc.Alert(str(e), color="danger")
+
+
+@app.callback(
     Output("client-list", "children"),
+    Output("client-pagination", "active_page"),
+    Output("client-pagination", "max_value"),
     Input("client-search", "value"),
     Input("client-town", "value"),
+    Input("client-state", "value"),
+    Input("client-order", "value"),
+    Input("client-pagination", "active_page"),
+    Input("client-size", "value"),
 )
-def filter_clients(search, town):
-    return client_list(search, town)
+def filter_clients(search, town, estado, orden, page, size):
+    if ctx.triggered_id != "client-pagination":
+        page = 1
+    return client_list(search, town, estado, orden, page, size)
 
 
 @app.callback(
@@ -1236,9 +1310,14 @@ def filter_clients(search, town):
     Input("monitor-client", "value"),
     Input("monitor-range", "start_date"),
     Input("monitor-range", "end_date"),
+    Input("expl-feedback", "children"),
+    Input("monitor-tabs", "active_tab"),
 )
-def filter_monitor(cid, start, end):
-    return monitor_content(cid, start, end)
+def filter_monitor(cid, start, end, feedback, tab):
+    from services.gestion_recomendaciones import criterio_actual
+
+    perdida, dias = criterio_actual()
+    return monitor_content(cid, start, end, perdida, dias)
 
 
 @app.callback(
@@ -1264,18 +1343,23 @@ def filter_alerts(status, origin, level):
     Output("calendar-content", "children"),
     Input("calendar-mode", "value"),
     Input("calendar-anchor", "date"),
+    Input("agenda-pulso", "n_intervals"),
 )
-def filter_calendar(mode, anchor):
+def filter_calendar(mode, anchor, pulso):
     return calendar_content(mode, anchor)
 
 
 @app.callback(
     Output("calendar-anchor", "date"),
+    Output("calendar-mode", "value"),
     Input("calendar-today", "n_clicks"),
+    Input("calendar-tomorrow", "n_clicks"),
     prevent_initial_call=True,
 )
-def calendar_today(n):
-    return str(hoy()) if n else no_update
+def calendar_today(n, tomorrow):
+    if ctx.triggered_id == "calendar-tomorrow" and tomorrow:
+        return str(hoy()+timedelta(days=1)), "Día"
+    return (str(hoy()), "Día") if ctx.triggered_id == "calendar-today" and n else (no_update, no_update)
 
 
 @app.callback(
@@ -1311,16 +1395,31 @@ def update_draft(d, h, context):
 
 @app.callback(
     Output("page", "value"),
+    Output("home-destination", "data"),
     Input({"type": "open-modal", "kind": "map-general", "key": ALL}, "n_clicks"),
+    Input({"type": "home-nav", "key": ALL}, "n_clicks"),
+    Input({"type": "open-modal", "kind": "analisis-caso", "key": ALL}, "n_clicks"),
+    Input({"type": "open-modal", "kind": "regresar-caso", "key": ALL}, "n_clicks"),
     prevent_initial_call=True,
 )
-def open_general_map(clicks):
+def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
     trigger = ctx.triggered_id
-    if isinstance(trigger, dict) and any(
-        x.get("id") == trigger and x.get("value", 0) for x in ctx.inputs_list[0]
-    ):
-        return "Mapa"
-    return no_update
+    if not isinstance(trigger, dict):
+        return no_update, no_update
+    group = ctx.inputs_list[1 if trigger.get("type") == "home-nav" else 2 if trigger.get("kind") == "analisis-caso" else 3 if trigger.get("kind") == "regresar-caso" else 0]
+    if not any(x.get("id") == trigger and x.get("value", 0) for x in group):
+        return no_update, no_update
+    if trigger.get("kind") == "regresar-caso":
+        return "Recomendaciones", {"filter": trigger["key"].split("|",2)[1]}
+    if trigger.get("kind") == "analisis-caso":
+        cid, category, ids = trigger["key"].split("|", 2)
+        return "Análisis energético", {"cid": cid, "retorno": category, "caso": trigger["key"]}
+    if trigger.get("type") == "home-nav":
+        key = trigger["key"]
+        if key.startswith("volver-rec|"):
+            return "Recomendaciones", {"filter": key.split("|",1)[1]}
+        return ("Agenda" if key == "visitas" else "Recomendaciones"), {"filter": key}
+    return "Mapa", None
 
 
 @app.callback(
@@ -1378,7 +1477,7 @@ def modal_actions(
 ):
     trigger = ctx.triggered_id
     if trigger == "close-modal":
-        return None, no_update, ""
+        return (context or {}).get("parent"), no_update, ""
     if not isinstance(trigger, dict):
         return no_update, no_update, no_update
     if trigger.get("type") == "client-graph":
@@ -1401,9 +1500,16 @@ def modal_actions(
     parts = key.split("|")
     first = parts[0]
     if trigger.get("type") == "open-modal":
-        if kind == "map-general":
+        if kind in ("map-general", "analisis-caso"):
             return None, no_update, ""
-        return {"kind": kind, "key": key}, no_update, ""
+        if kind == "regresar-caso":
+            return {"kind":"caso-integrado","key":key}, no_update, ""
+        ancestor = context
+        while ancestor:
+            if ancestor.get('kind') == kind and ancestor.get('key') == key:
+                return ancestor, no_update, ""
+            ancestor = ancestor.get('parent')
+        return {"kind": kind, "key": key, "parent": context}, no_update, ""
     f = {x["name"]: v for x, v in zip(field_ids, field_values)}
 
     def next_context(k, v):
@@ -1415,7 +1521,9 @@ def modal_actions(
             con.execute("BEGIN IMMEDIATE")
             newcontext = no_update
             message = "Cambios guardados."
-            if kind == "add":
+            if kind in ("crear-jornada", "crear-remota", "registrar-envio", "resolver-jornada", "guardar-jornada", "guardar-bloqueo", "editar-solicitud", "cancelar-solicitud", "ampliar-visita"):
+                newcontext, message = accion_jornada(con, kind, key, f)
+            elif kind == "add":
                 cid = add_client(con, f)
                 newcontext = next_context("client", cid)
                 message = f"Cliente {cid} creado correctamente."
@@ -1456,19 +1564,10 @@ def modal_actions(
                 newcontext = next_context("client", first)
                 message = "Nota agregada a la bitácora."
             elif kind == "maintenance":
-                mid = register_maintenance(
-                    con,
-                    first,
-                    f.get("maint-kind"),
-                    f.get("maint-date"),
-                    f.get("diagnostic"),
-                    f.get("work"),
-                    f.get("note"),
-                    f.get("clean") == "Sí",
-                    parts[1] if len(parts) > 1 else None,
-                )
-                newcontext = next_context("client", first)
-                message = f"Mantención {mid} registrada. Estado preventivo actualizado."
+                from services.registro_intervenciones import registrar_intervencion
+                mid=registrar_intervencion(con,first,parts[1] if len(parts)>1 else None,f)
+                newcontext=next_context('detalle-intervencion',mid)
+                message=f"Intervención {mid} registrada. El historial y los estados se actualizaron; la recuperación energética requiere evidencia."
             elif kind == "alert":
                 cid = guardar_decision(con, first, f.get("alert-status"), f.get("note"))
                 message = "Decisión registrada; se conserva el estado de detección y no se crea una visita automáticamente."
@@ -1524,6 +1623,14 @@ def modal_actions(
                 )
             else:
                 raise ValueError("Acción desconocida.")
+        if isinstance(newcontext, dict):
+            # Los pasos de una gestión reemplazan el paso anterior, no apilan formularios obsoletos.
+            parent=(context or {}).get('parent')
+            if kind in ('editar-solicitud','cancelar-solicitud') and parent and parent.get('kind')=='respuesta-jornada':
+                parent=parent.get('parent')
+            newcontext={**newcontext,'parent':parent}
+        elif newcontext is None and context:
+            newcontext=context.get('parent')
         return (
             newcontext,
             (rev or 0) + 1,
@@ -1535,6 +1642,23 @@ def modal_actions(
             no_update,
             dbc.Alert(str(exc), color="warning", className="mb-3"),
         )
+
+
+@app.callback(
+    Output("com-abrir", "href"),
+    Output("com-abrir", "style"),
+    Output("com-aviso", "children"),
+    Input("com-canal", "data"),
+    Input({"type":"field", "name":"com-destino"}, "value"),
+    Input({"type":"field", "name":"com-asunto"}, "value"),
+    Input({"type":"field", "name":"com-mensaje"}, "value"),
+)
+def preparar_enlace_comunicacion(canal, destino, asunto, texto):
+    from services.gestion_comunicaciones import enlace_contacto
+    try:
+        return enlace_contacto(canal,destino,asunto,texto), {}, "Borrador preparado; todavía no enviado."
+    except ValueError as exc:
+        return None, {"display":"none"}, str(exc)
 
 
 # ---------- Plantilla HTML; estilos en assets/style.css ----------

@@ -1,11 +1,29 @@
-"""Solar Manager: services/fechas.py (refactorizacion sin cambios de reglas)."""
-
+"""Reloj operativo separado del cierre del historial energético."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 import pandas as pd
 from config import CORTE
 
+_fecha_operativa = CORTE
+_modo = 'demostración'
+
+
 def hoy():
-    # Reloj de trabajo reproducible para esta demostración. No es un servicio en vivo.
-    return CORTE
+    return datetime.now(ZoneInfo("America/Santiago")).date() if _modo == "real" else _fecha_operativa
+
+
+def modo_reloj():
+    return _modo
+
+
+def configurar_fecha(fecha=None, *, real=False):
+    global _fecha_operativa, _modo
+    d = datetime.now(ZoneInfo("America/Santiago")).date() if real else to_date(fecha)
+    if d is None or d < CORTE:
+        raise ValueError(f'La fecha operativa debe ser igual o posterior a {CORTE}.')
+    _fecha_operativa = d
+    _modo = 'real' if real else 'demostración'
+    return d
 
 
 def to_date(x):

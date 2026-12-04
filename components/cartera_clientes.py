@@ -1,0 +1,230 @@
+"""Vista administrativa de clientes."""
+
+from dash import dcc, html
+import dash_bootstrap_components as dbc
+from database import read
+from components.comunes import (
+    title,
+    panel,
+    options,
+    opener,
+    link_cliente,
+    link_direccion,
+    table,
+    empty,
+)
+from services.perfiles import direccion
+from services.formatos import fmt, txt
+from services.consulta_cartera import datos_cartera, filtrar_cartera, paginar
+
+ORDENES = [
+    ("Nombre A–Z", "nombre"),
+    ("Nombre Z–A", "nombre_desc"),
+    ("Potencia ↑", "potencia"),
+    ("Potencia ↓", "potencia_desc"),
+    ("Paneles ↑", "paneles"),
+    ("Paneles ↓", "paneles_desc"),
+]
+
+
+def page_clients():
+    c = read("clientes")
+
+    return [
+        title("Clientes", "Cartera y fichas individuales."),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        # Buscador de clientes: CON buscador
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="client-search",
+                                options=[
+                                    {
+                                        "label": f"{r.nombre_completo} · {r.id_cliente} · {r.comuna}",
+                                        "value": r.id_cliente,
+                                    }
+                                    for r in c.sort_values(
+                                        "nombre_completo"
+                                    ).itertuples()
+                                ],
+                                placeholder="Escribe nombre, apellido o identificador",
+                                searchable=True,
+                                clearable=True,
+                            ),
+                            lg=7,
+                        ),
+                        # Comunas: SIN buscador
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="client-town",
+                                options=options(sorted(c.comuna.dropna().unique())),
+                                placeholder="Todas las comunas",
+                                searchable=False,
+                                clearable=True,
+                            ),
+                            lg=3,
+                        ),
+                        # Boton nuevo cliente
+                        dbc.Col(
+                            opener(
+                                "add",
+                                "new",
+                                "+ Nuevo cliente",
+                                "success",
+                                className="w-100",
+                            ),
+                            lg=2,
+                        ),
+                    ],
+                    className="g-2 align-items-center",
+                ),
+                dbc.Row(
+                    [
+                        # Estado del cliente: SIN buscador
+                        dbc.Col(
+                            [
+                                html.Label(
+                                    "Estado del cliente", className="small muted"
+                                ),
+                                dcc.Dropdown(
+                                    id="client-state",
+                                    options=[
+                                        {"label": "Todos", "value": "todos"},
+                                        *options(["Activo", "Inactivo"]),
+                                    ],
+                                    value="todos",
+                                    searchable=False,
+                                    clearable=False,
+                                ),
+                            ],
+                            md=4,
+                        ),
+                        # Ordenamiento: SIN buscador
+                        dbc.Col(
+                            [
+                                html.Label("Ordenar por", className="small muted"),
+                                dcc.Dropdown(
+                                    id="client-order",
+                                    options=[
+                                        {"label": l, "value": v} for l, v in ORDENES
+                                    ],
+                                    value="nombre",
+                                    searchable=False,
+                                    clearable=False,
+                                ),
+                            ],
+                            md=5,
+                        ),
+                        # Clientes por pagina: SIN buscador
+                        dbc.Col(
+                            [
+                                html.Label(
+                                    "Clientes por página", className="small muted"
+                                ),
+                                dcc.Dropdown(
+                                    id="client-size",
+                                    options=[
+                                        {"label": str(n), "value": n}
+                                        for n in (5, 10, 20, 50)
+                                    ],
+                                    value=5,
+                                    searchable=False,
+                                    clearable=False,
+                                ),
+                            ],
+                            md=3,
+                        ),
+                    ],
+                    className="g-2 mt-2",
+                ),
+                # Tabla de clientes
+                html.Div(id="client-list", className="mt-3"),
+                # Paginacion
+                dbc.Pagination(
+                    id="client-pagination",
+                    active_page=1,
+                    max_value=1,
+                    first_last=True,
+                    previous_next=True,
+                    size="sm",
+                    className="mt-3 mb-0",
+                ),
+            ],
+            "client-directory",
+        ),
+    ]
+
+
+def client_list(search, town, estado, orden, page, size):
+    c = datos_cartera()
+    filtered = filtrar_cartera(c, search, town, estado, orden)
+    rows, page, pages, start = paginar(filtered, page, size)
+    colors = {
+        "Interrupción de generación": "critical",
+        "Sin comunicación": "critical",
+        "Bajo rendimiento": "warning",
+        "Sin alertas energéticas": "normal",
+        "Sin datos observados": "unknown",
+    }
+    body = []
+    for r in rows.itertuples():
+        body.append(
+            [
+                html.Div(
+                    [
+                        link_cliente(r.id_cliente, r.nombre_completo, "name"),
+                        html.Small(" · Inactivo", className="muted")
+                        if r.estado_cliente == "Inactivo"
+                        else None,
+                        html.Div(
+                            link_direccion(
+                                r.id_instalacion,
+                                direccion(r.calle, r.numero_sintetico, r.comuna),
+                                "cartera",
+                            ),
+                            className="client-address",
+                        ),
+                    ]
+                ),
+                txt(r.cantidad_paneles),
+                fmt(r.potencia_mostrada, 2),
+                html.Div(
+                    [
+                        html.Div(
+                            [html.Span(className="client-state-dot"), label],
+                            className="client-state " + colors[label],
+                        )
+                        for label in r.estado_tecnico
+                    ]
+                ),
+            ]
+        )
+    count = (
+        f"Mostrando {start + 1}–{start + len(rows)} de {len(filtered)} clientes · Cartera: {len(c)}"
+        if len(rows)
+        else f"0 de {len(c)} clientes"
+    )
+    return (
+        [
+            html.Div(count, className="muted small mb-2"),
+            table(
+                [
+                    "Cliente y dirección referencial",
+                    "Paneles",
+                    "Potencia DC (kWp)",
+                    "Estado energético",
+                ],
+                body,
+            )
+            if body
+            else empty("No se encontraron clientes."),
+            html.Small(
+                "Estado según alertas energéticas activas del escenario histórico; ausencia de alertas no garantiza ausencia de fallas. Las mantenciones se gestionan en Recomendaciones.",
+                className="muted client-note",
+            ),
+        ],
+        page,
+        pages,
+    )

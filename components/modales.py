@@ -39,6 +39,7 @@ def perfil_fields(c=None):
                     ETIQUETAS[k],
                     c.get(k),
                     options=options(OPCIONES[k]) if k in OPCIONES else None,
+                    **({"searchable": False} if k in OPCIONES else {}),
                 ),
                 md=6,
             )
@@ -195,7 +196,7 @@ def client_tab(cid, tab, r=None):
         ]
     if tab == "monitoreo":
         return [
-            dcc.Graph(figure=energy_fig(get_client(cid)["id_instalacion"])),
+            dcc.Graph(config={"displayModeBar": False}, figure=energy_fig(get_client(cid)["id_instalacion"])),
             html.Small(
                 "Producción observada sintética; una interrupción de la línea indica datos faltantes.",
                 className="muted",
@@ -205,15 +206,20 @@ def client_tab(cid, tab, r=None):
         m = read_filtered("mantenimientos", client=cid).sort_values(
             "fecha", ascending=False
         )
+        from services.registro_intervenciones import migrar_registro
+        with connection() as con:
+            migrar_registro(con)
+            detallados={r[0] for r in con.execute("SELECT mid FROM detalle_intervenciones WHERE cid=?",(cid,))}
         return (
             table(
-                ["Fecha", "Tipo", "Diagnóstico", "Trabajos"],
+                ["Fecha", "Tipo", "Diagnóstico", "Trabajos", "Detalle"],
                 [
                     [
                         x.fecha,
                         x.tipo_mantenimiento,
                         txt(x.diagnostico),
                         txt(x.trabajos_realizados),
+                        opener("detalle-intervencion",x.id_mantenimiento,"Ver registro",outline=True) if x.id_mantenimiento in detallados else "—",
                     ]
                     for x in m.itertuples()
                 ],
@@ -268,8 +274,8 @@ def client_tab(cid, tab, r=None):
         )
         visits = (
             table(
-                ["Fecha", "Hora", "Estado", "Motivo"],
-                [[x.fecha, x.hora, x.estado, x.motivo] for x in ag.itertuples()],
+                ["Fecha", "Ventana / hora anterior", "Estado", "Motivo"],
+                [[x.fecha, etiqueta_visita(x.id_visita, x.hora), x.estado, x.motivo] for x in ag.itertuples()],
             )
             if len(ag)
             else empty()
@@ -299,7 +305,20 @@ def client_tab(cid, tab, r=None):
     return empty()
 
 
+from components.agenda_jornadas import modal_jornada
+from services.capacidad_jornadas import etiqueta_visita
+
 def render_modal_content(context):
+    if context and context.get('kind') == 'caso-integrado':
+        from components.recomendaciones import vista_caso_integrado
+        return vista_caso_integrado(context['key'])
+    if context and context.get('kind') == 'pauta-tecnica':
+        from components.vista_pauta_tecnica import vista_pauta
+        return vista_pauta(context['key'])
+    if context:
+        resultado = modal_jornada(context)
+        if resultado is not None:
+            return resultado
     if not context:
         return "", []
     kind = context["kind"]
@@ -320,8 +339,8 @@ def render_modal_content(context):
                 [
                     dbc.Col(field("name", "Nombre completo"), md=6),
                     dbc.Col(field("comuna", "Comuna"), md=6),
-                    dbc.Col(field("email", "Correo de demostración"), md=6),
-                    dbc.Col(field("phone", "Teléfono de demostración"), md=6),
+                    dbc.Col(field("email", "Correo"), md=6),
+                    dbc.Col(field("phone", "Teléfono"), md=6),
                     dbc.Col(
                         field(
                             "panels", "Cantidad de paneles", 12, "number", min=1, step=1
@@ -385,44 +404,16 @@ def render_modal_content(context):
             ),
         ]
     if kind == "maintenance":
-        vid = parts[1] if len(parts) > 1 else None
-        default_date = str(hoy())
-        if vid:
-            a = read("agenda")
-            default_date = str(a.loc[a.id_visita.eq(vid), "fecha"].iloc[0])[:10]
-        return "Registrar mantención", [
-            html.P(
-                link_cliente(first, get_client(first)["nombre_completo"], "modal-name")
-            ),
-            field(
-                "maint-kind",
-                "Tipo",
-                "Preventivo",
-                options=options(["Preventivo", "Correctivo"]),
-            ),
-            field("maint-date", "Fecha", default_date, "date"),
-            field("diagnostic", "Diagnóstico", typ="textarea", rows=2),
-            field("work", "Trabajos realizados", typ="textarea", rows=3),
-            field("note", "Nota técnica", typ="textarea", rows=2),
-            field(
-                "clean",
-                "¿Se limpiaron los paneles?",
-                "No",
-                options=options(["No", "Sí"]),
-            ),
-            html.Div(
-                [
-                    nav_back(first),
-                    action("maintenance", key, "Guardar intervención", "success"),
-                ],
-                className="d-flex gap-2",
-            ),
-        ]
-    if kind == "alert":
+        from components.formulario_intervencion import formulario
+        return formulario(first, parts[1] if len(parts)>1 else None)
+    if kind == 'detalle-intervencion':
+        from components.formulario_intervencion import detalle_registrado
+        return detalle_registrado(first)
+    if kind in ("alert", "evidencia-alerta"):
         a = alert_view()
         r = a[a.id_alerta.eq(first)].iloc[0]
         cid = r.id_cliente
-        return "Revisar recomendación", [
+        contenido = [
             html.H5(r.tipo_alerta),
             html.P(
                 [
@@ -433,7 +424,7 @@ def render_modal_content(context):
             badge(r.prioridad),
             html.P(txt(r.descripcion), className="mt-2"),
             dbc.Alert(recomendacion(r.tipo_alerta), color="light"),
-            dcc.Graph(
+            dcc.Graph(config={"displayModeBar": False}, 
                 figure=energy_fig(r.id_instalacion, start=r.fecha_inicio, end=None)
             )
             if r.origen == "Monitoreo energético"
@@ -442,11 +433,16 @@ def render_modal_content(context):
                 f"Detección: {r.estado}. La gestión manual no altera la señal energética histórica.",
                 className="muted",
             ),
+        ]
+        if kind == 'evidencia-alerta':
+            return 'Evidencia técnica', contenido
+        return 'Revisar recomendación', contenido + [
             field(
                 "alert-status",
                 "Decisión del técnico",
                 r.gestion,
                 options=options(GESTIONES),
+                searchable=False,
             ),
             field("note", "Nota de seguimiento", txt(r.nota, ""), "textarea", rows=3),
             html.Div(
@@ -522,6 +518,7 @@ def render_modal_content(context):
                 options=options(
                     ["Sin respuesta", "Aceptada", "Rechazada", "Postergada"]
                 ),
+                searchable=False,
             ),
             field("note", "Observación", typ="textarea", rows=2),
             html.Small(
@@ -600,6 +597,7 @@ def render_modal_content(context):
                 "Cliente",
                 cid or (client_options()[0]["value"] if client_options() else None),
                 options=client_options(),
+                searchable=True,
             ),
             dbc.Row(
                 [
@@ -625,6 +623,7 @@ def render_modal_content(context):
                 "¿El cliente confirmó la visita?",
                 "No",
                 options=options(["No", "Sí"]),
+                searchable=False,
             ),
             field("note", "Nota", typ="textarea", rows=2),
             html.Small(

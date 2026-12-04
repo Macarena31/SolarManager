@@ -3,6 +3,7 @@
 from datetime import timedelta
 import numpy as np
 from config import FIN
+
 from database import read, read_filtered, event, insert, new_id
 from services.alertas import active_alerts
 from services.fechas import hoy, to_date
@@ -36,18 +37,20 @@ def cartera(cid=None, *, include_loss=True):
         df["id_cliente"].map(a.groupby("id_cliente").size()).fillna(0).astype(int)
     )
     if include_loss:
+        from services.monitoreo_vivo import ultimo_dia_monitoreo
+        cierre = ultimo_dia_monitoreo()
         m = read_filtered(
             "monitoreo",
             installation=iid,
-            start=FIN - timedelta(days=6),
-            end=str(FIN) + "T23:59:59",
+            start=cierre - timedelta(days=6),
+            end=str(cierre) + "T23:59:59",
         )
         # Últimos siete días comunes: solo datos observados, no la verdad interna.
         recent = m[
             m["fecha"]
             .astype(str)
             .str[:10]
-            .between(str(FIN - timedelta(days=6)), str(FIN))
+            .between(str(cierre - timedelta(days=6)), str(cierre))
         ]
         valid = recent[recent["energia_observada_kwh"].notna()]
         totals = valid.groupby("id_instalacion")[

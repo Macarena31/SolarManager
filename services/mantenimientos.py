@@ -51,16 +51,20 @@ def sync_maintenance(con, cid):
         "Próximo a vencer": "Mantención próxima",
     }.get(status)
     oldalerts = con.execute(
-        "SELECT id_alerta,tipo_alerta FROM alertas WHERE id_cliente=? AND origen='Mantenimiento preventivo' AND estado='Activa'",
+        "SELECT id_alerta,tipo_alerta,descripcion FROM alertas WHERE id_cliente=? AND origen='Mantenimiento preventivo' AND estado='Activa'",
         (cid,),
     ).fetchall()
+    descripcion = f"Fecha preventiva: {due:%d/%m/%Y}"
+    conservada = False
     for a in oldalerts:
-        if a["tipo_alerta"] != desired:
+        if a["tipo_alerta"] == desired and not conservada and a["descripcion"] == descripcion:
+            conservada = True
+        else:
             con.execute(
                 "UPDATE alertas SET estado='No vigente',fecha_cierre=? WHERE id_alerta=?",
                 (str(hoy()), a["id_alerta"]),
             )
-    if desired and not any(a["tipo_alerta"] == desired for a in oldalerts):
+    if desired and not conservada:
         aid = new_id(con, "alertas", "id_alerta", "ALT")
         insert(
             con,
@@ -76,7 +80,7 @@ def sync_maintenance(con, cid):
                 origen="Mantenimiento preventivo",
                 prioridad="Media" if status == "Vencido" else "Baja",
                 estado="Activa",
-                descripcion=f"Fecha preventiva: {due:%d/%m/%Y}",
+                descripcion=descripcion,
             ),
         )
         event(con, cid, iid, hoy(), "Alerta", desired, f"Vencimiento: {due}.", aid)
@@ -97,7 +101,7 @@ def register_maintenance(
         raise ValueError(
             "La mantención debe estar entre la instalación y el día de trabajo."
         )
-    if kind not in ["Preventivo", "Correctivo"] or not str(work or "").strip():
+    if kind not in ["Preventivo", "Correctivo", "Preventiva parcial", "Inspección"] or not str(work or "").strip():
         raise ValueError("Indica el tipo y los trabajos realizados.")
     if vid:
         v = con.execute("SELECT * FROM agenda WHERE id_visita=?", (vid,)).fetchone()
@@ -136,3 +140,12 @@ def register_maintenance(
         )
     sync_maintenance(con, cid)
     return mid
+
+
+def sincronizar_cartera(con):
+    """Actualiza vencimientos y antigüedad sin cambiar las mediciones históricas."""
+    clientes = con.execute("SELECT id_cliente,id_instalacion FROM clientes ORDER BY id_cliente").fetchall()
+    for c in clientes:
+        sync_maintenance(con, c["id_cliente"])
+    con.execute("UPDATE instalaciones SET antiguedad_dias=CAST(julianday(?) - julianday(substr(fecha_instalacion,1,10)) AS INTEGER), antiguedad_meses=ROUND((julianday(?) - julianday(substr(fecha_instalacion,1,10)))/30.4375,1)", (str(hoy()),str(hoy())))
+    return len(clientes)
