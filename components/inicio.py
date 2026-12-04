@@ -95,7 +95,7 @@ def page_home():
                     [
                         html.H3("Resumen operativo", className="mb-0"),
                         html.Small(
-                            f"Cartera: {len(read('clientes'))} instalaciones registradas",
+                            f"Cartera: {int(read('clientes').estado_cliente.ne('Inactivo').sum())} instalaciones activas",
                             className="muted",
                         ),
                     ],

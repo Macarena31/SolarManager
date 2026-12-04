@@ -135,6 +135,9 @@ def guardar_decision(con, aid, status, note=""):
     a = con.execute("SELECT * FROM alertas WHERE id_alerta=?", (aid,)).fetchone()
     if not a or status not in GESTIONES:
         raise ValueError("Selecciona una decisión válida.")
+    from database import get_client
+    if get_client(a["id_cliente"], con).get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada.")
     note = str(note or "").strip()
     if status == "Descartada" and not note:
         raise ValueError("Justifica por qué descartas la recomendación.")
@@ -181,7 +184,9 @@ def vista_previa(perdida, dias, con=None):
             return vista_previa(perdida, dias, c)
     from services.monitoreo_vivo import ultimo_dia_monitoreo
     cierre = ultimo_dia_monitoreo(con)
-    episodes = detectar(read("monitoreo", con), perdida, dias)
+    activos = set(r[0] for r in con.execute("SELECT id_instalacion FROM clientes WHERE COALESCE(estado_cliente,'Activo')<>'Inactivo'"))
+    m = read("monitoreo", con)
+    episodes = detectar(m[m.id_instalacion.isin(activos)], perdida, dias)
     episodes = episodes[
         episodes.tipo_alerta.eq("Bajo rendimiento") & episodes.fin.eq(pd.Timestamp(cierre))
     ]

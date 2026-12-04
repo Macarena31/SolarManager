@@ -13,7 +13,7 @@ from services.perfiles import actualizar, guardar
 import math
 import unicodedata
 import pandas as pd
-from database import connection
+from database import connection, get_client
 
 
 def cartera(cid=None, *, include_loss=True):
@@ -79,78 +79,207 @@ def cartera(cid=None, *, include_loss=True):
     )
 
 
+# Catálogo del escenario existente, no una certificación de equipos comerciales.
+CAMPOS_PANEL = ("id_modelo_panel", "marca_panel", "modelo_panel", "tecnologia",
+                "potencia_wp", "eficiencia_pct", "vmp_v", "imp_a", "voc_v", "isc_a",
+                "coef_temp_potencia", "coef_temp_voc", "coef_temp_isc", "voc_frio_v", "isc_calor_a")
+CAMPOS_INVERSOR = ("id_modelo_inversor", "marca_inversor", "modelo_inversor",
+                   "familia_inversor", "potencia_ac_kw", "eficiencia_eu_pct")
+ORIENTACIONES = {"Norte": 0, "Noreste": 45, "Este": 90, "Sureste": 135,
+                 "Sur": 180, "Suroeste": 225, "Oeste": 270, "Noroeste": 315}
+
+
+def catalogo_equipos(con=None):
+    if con is None:
+        with connection() as c:
+            return catalogo_equipos(c)
+    def modelos(campos, condicion):
+        filas = con.execute("SELECT DISTINCT " + ",".join(campos) +
+                            " FROM instalaciones WHERE " + condicion +
+                            " ORDER BY " + campos[0]).fetchall()
+        result = {}
+        for fila in filas:
+            dato = dict(fila)
+            clave = dato[campos[0]]
+            if clave in result and result[clave] != dato:
+                raise ValueError("Catálogo inconsistente: " + str(clave))
+            result[clave] = dato
+        return result
+    return (modelos(CAMPOS_PANEL, "id_modelo_panel IS NOT NULL AND potencia_wp>0 AND coef_temp_potencia IS NOT NULL"),
+            modelos(CAMPOS_INVERSOR, "id_modelo_inversor IS NOT NULL AND potencia_ac_kw>0 AND eficiencia_eu_pct>0"))
+
+
+def datos_equipamiento(con, f):
+    paneles, inversores = catalogo_equipos(con)
+    panel = paneles.get(f.get("alta-panel"))
+    inversor = inversores.get(f.get("alta-inversor"))
+    n = as_num(f.get("panels"))
+    if panel is None or inversor is None:
+        raise ValueError("Equipamiento: selecciona un modelo de panel y de inversor del catálogo.")
+    if n is None or n < 1 or n != int(n):
+        raise ValueError("Equipamiento: indica una cantidad entera positiva de paneles.")
+    inclinacion = as_num(f.get("alta-inclinacion"))
+    orientacion = f.get("alta-orientacion")
+    if inclinacion is None or not 0 <= inclinacion <= 90 or orientacion not in ORIENTACIONES:
+        raise ValueError("Equipamiento: completa orientación e inclinación entre 0 y 90 grados.")
+    montaje = f.get("perfil-ubicacion_paneles")
+    if montaje not in ("Sobre techumbre", "Sobre suelo"):
+        raise ValueError("Propiedad: selecciona un montaje fijo sobre techumbre o suelo.")
+    potencia = int(n) * panel["potencia_wp"] / 1000
+    return dict(**panel, **inversor, cantidad_paneles=int(n), potencia_dc_kwp=potencia,
+                potencia_instalacion_kw=potencia, ratio_dc_ac=potencia/inversor["potencia_ac_kw"],
+                orientacion=orientacion, azimut_grados=ORIENTACIONES[orientacion],
+                inclinacion_grados=inclinacion, tipo_montaje="Fijo sobre " + montaje.split(" ", 1)[1],
+                id_configuracion=None, n_strings=None, paneles_por_string=None)
+
+
 def add_client(con, f):
     name = str(f.get("name") or "").strip()
     comuna = str(f.get("comuna") or "").strip()
     if not name or not comuna:
-        raise ValueError("Completa nombre y comuna.")
-    power = as_num(f.get("power"))
-    panels = as_num(f.get("panels"))
-    lat = as_num(f.get("lat"))
-    lon = as_num(f.get("lon"))
+        raise ValueError("Cliente y propiedad: completa nombre y comuna.")
+    if not con.execute("SELECT 1 FROM instalaciones WHERE comuna=?", (comuna,)).fetchone():
+        raise ValueError("Propiedad: selecciona una comuna de la cobertura actual.")
+    lat, lon = as_num(f.get("lat")), as_num(f.get("lon"))
+    if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("Propiedad: completa ambas coordenadas válidas para el mapa y el emulador.")
+    # Evitar guardar coordenadas de una selección anterior si el formulario
+    # todavía está procesando una edición de la dirección.
+    if f.get("alta-fuente-ubicacion") and not seleccion_corresponde_direccion(f):
+        raise ValueError("Propiedad: verifica y conserva las coordenadas para la dirección actual, o selecciona una nueva coincidencia.")
+    if not str(f.get("perfil-calle") or "").strip():
+        raise ValueError("Propiedad: indica la calle de referencia.")
     d = to_date(f.get("install-date"))
-    if (
-        power is None
-        or power <= 0
-        or panels is None
-        or panels < 1
-        or panels != int(panels)
-    ):
-        raise ValueError("Indica potencia positiva y número entero de paneles.")
-    if (lat is None) != (lon is None) or (
-        lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180)
-    ):
-        raise ValueError("Completa ambas coordenadas válidas o deja ambas vacías.")
     if not d or d > hoy():
-        raise ValueError("Fecha de instalación inválida.")
+        raise ValueError("Activación: fecha de instalación inválida.")
+    tecnico = datos_equipamiento(con, f)
     cid = new_id(con, "clientes", "id_cliente", "CLI", 3)
     iid = new_id(con, "instalaciones", "id_instalacion", "INST", 3)
-    insert(
-        con,
-        "clientes",
-        dict(
-            id_cliente=cid,
-            id_instalacion=iid,
-            nombre=name,
-            apellido_paterno=None,
-            apellido_materno=None,
-            nombre_completo=name,
-            comuna=comuna,
-            correo=f.get("email") or "",
-            telefono=f.get("phone") or "",
-        ),
-    )
-    insert(
-        con,
-        "instalaciones",
-        dict(
-            id_instalacion=iid,
-            comuna=comuna,
-            fecha_instalacion=str(d),
-            cantidad_paneles=int(panels),
-            potencia_instalacion_kw=power,
-            lat=lat,
-            lon=lon,
-            fuente_ubicacion="Registro manual",
-            antiguedad_dias=(hoy() - d).days,
-            antiguedad_meses=round((hoy() - d).days / 30.4375, 1),
-        ),
-    )
+    # El alta es una sola transacción gestionada por el llamador.
+    insert(con, "clientes", dict(id_cliente=cid, id_instalacion=iid, nombre=name,
+        apellido_paterno=None, apellido_materno=None, nombre_completo=name, comuna=comuna,
+        correo=str(f.get("email") or "").strip(), telefono=str(f.get("phone") or "").strip()))
+    insert(con, "instalaciones", dict(id_instalacion=iid, comuna=comuna,
+        fecha_instalacion=str(d), lat=lat, lon=lon, fuente_ubicacion=fuente_direccion(f),
+        antiguedad_dias=(hoy()-d).days, antiguedad_meses=round((hoy()-d).days/30.4375, 1),
+        **tecnico))
     guardar(con, cid, {"perfil_origen": "Manual", "estado_cliente": "Activo"})
-    actualizar(con, cid, f)
-    event(
-        con,
-        cid,
-        iid,
-        d,
-        "Instalación",
-        "Puesta en marcha",
-        "Registro manual. Sin serie energética simulada.",
-        iid,
-    )
+    actualizar(con, cid, {k: v for k, v in f.items() if k != "perfil-estado_cliente"})
+    if fuente_direccion(f) != "Registro manual":
+        guardar(con, cid, {"fuente_calle": fuente_direccion(f)})
+    event(con, cid, iid, hoy(), "Instalación", "Alta en Solar Manager",
+          "Registro manual. Monitoreo sintético desde la incorporación; sin historial retrospectivo. Configuración de strings no verificada.", iid)
     sync_maintenance(con, cid)
     return cid
 
+
+MOTIVOS_REEMPLAZO = ("Ampliación de instalación", "Reemplazo de equipamiento", "Cambio de domicilio")
+
+
+def editar_personal(con, cid, f):
+    c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada y es de consulta.")
+    name = str(f.get("name") or "").strip()
+    if not name:
+        raise ValueError("Indica un nombre.")
+    con.execute("UPDATE clientes SET nombre_completo=?,correo=?,telefono=? WHERE id_cliente=?",
+                (name, str(f.get("email") or "").strip(), str(f.get("phone") or "").strip(), cid))
+    actualizar(con, cid, {k: f[k] for k in ("perfil-canal_preferido", "perfil-disponibilidad_cliente") if k in f})
+    event(con, cid, c["id_instalacion"], hoy(), "Cliente", "Datos personales actualizados", "Nombre, contacto o preferencias de atención.")
+
+
+def ficha_para_alta(cid):
+    with connection() as con:
+        c = get_client(cid, con)
+        if c.get("estado_cliente") == "Inactivo":
+            raise ValueError("Selecciona una ficha activa.")
+        i = dict(con.execute("SELECT * FROM instalaciones WHERE id_instalacion=?", (c["id_instalacion"],)).fetchone())
+    return {**i, **c}
+
+
+def impedimentos_archivo(con, cid):
+    avisos = []
+    visitas = con.execute("SELECT id_visita FROM agenda WHERE id_cliente=? AND estado IN ('Confirmada','Agendada')", (cid,)).fetchall()
+    if visitas:
+        avisos.append("Visitas por resolver: " + ", ".join(r[0] for r in visitas))
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='jornada_solicitudes'").fetchone():
+        solicitudes = con.execute("SELECT id FROM jornada_solicitudes WHERE cid=? AND estado='Pendiente'", (cid,)).fetchall()
+        if solicitudes:
+            avisos.append("Solicitudes pendientes: " + ", ".join(str(r[0]) for r in solicitudes))
+    return avisos
+
+
+def archivar_ficha(con, cid, motivo):
+    c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha ya está archivada.")
+    motivo = str(motivo or "").strip()
+    if not motivo:
+        raise ValueError("Indica el motivo de archivo.")
+    avisos = impedimentos_archivo(con, cid)
+    if avisos:
+        raise ValueError("Antes de archivar, resuelve las gestiones en Agenda. " + "; ".join(avisos))
+    guardar(con, cid, {"estado_cliente": "Inactivo", "fecha_archivo": str(hoy()), "motivo_archivo": motivo})
+    # No confundir el fin del servicio con una reparación técnica.
+    a = con.execute("SELECT id_alerta FROM alertas WHERE id_cliente=? AND estado='Activa'", (cid,)).fetchall()
+    for r in a:
+        con.execute("UPDATE alertas SET estado='No vigente',fecha_cierre=? WHERE id_alerta=?", (str(hoy()), r[0]))
+        event(con, cid, c["id_instalacion"], hoy(), "Archivo", "Alerta retirada por archivo", "Fin de seguimiento de esta ficha; no implica reparación.", r[0])
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='centro_notificaciones'").fetchone():
+        from services.tiempo_agenda import ahora
+        from services.centro_notificaciones import esquema_notificaciones
+        esquema_notificaciones(con)
+        con.execute("UPDATE centro_notificaciones SET archivada_utc=?,motivo_archivo='Ficha archivada' WHERE cid=? AND archivada_utc IS NULL", (int(ahora().timestamp()), cid))
+    event(con, cid, c["id_instalacion"], hoy(), "Archivo", "Ficha archivada", motivo)
+
+
+def reemplazar_ficha(con, cid, f):
+    motivo = f.get("alta-motivo")
+    if motivo not in MOTIVOS_REEMPLAZO or f.get("alta-confirmar") != "Sí":
+        raise ValueError("Selecciona el motivo y confirma el archivo de la ficha anterior.")
+    c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha anterior ya está archivada.")
+    avisos = impedimentos_archivo(con, cid)
+    if avisos:
+        raise ValueError("Resuelve las gestiones en Agenda antes de continuar. " + "; ".join(avisos))
+    anterior = con.execute("SELECT * FROM instalaciones WHERE id_instalacion=?", (c["id_instalacion"],)).fetchone()
+    misma_direccion = clave_direccion(c.get("comuna"), c.get("calle"), c.get("numero_sintetico")) == clave_direccion(f.get("comuna"), f.get("perfil-calle"), f.get("perfil-numero_sintetico"))
+    mismas_coords = all(as_num(f.get(k)) is not None and as_num(anterior[k]) is not None and abs(as_num(f[k])-as_num(anterior[k])) < 1e-8 for k in ("lat", "lon"))
+    if motivo != "Cambio de domicilio" and not (misma_direccion and mismas_coords):
+        raise ValueError("Si cambia la propiedad o su ubicación, selecciona Cambio de domicilio.")
+    if motivo == "Cambio de domicilio" and misma_direccion and mismas_coords:
+        raise ValueError("Indica la nueva propiedad para el cambio de domicilio.")
+    tecnico = datos_equipamiento(con, f)
+    if motivo == "Ampliación de instalación" and tecnico["cantidad_paneles"] <= anterior["cantidad_paneles"]:
+        raise ValueError("Una ampliación debe aumentar la cantidad de paneles.")
+    if motivo == "Reemplazo de equipamiento" and all(tecnico[k] == anterior[k] for k in ("id_modelo_panel","id_modelo_inversor","cantidad_paneles","orientacion","inclinacion_grados","tipo_montaje")):
+        raise ValueError("No se detectaron cambios de equipamiento.")
+    # Fecha de incorporación de la nueva configuración, no la antigüedad física original.
+    f = {**f, "install-date": str(hoy())}
+    con.execute("SAVEPOINT reemplazo_ficha")
+    try:
+        nuevo = add_client(con, f)
+        guardar(con, nuevo, {"ficha_anterior": cid})
+        if misma_direccion and mismas_coords:
+            guardar(con, nuevo, {"fuente_calle": c.get("fuente_calle")})
+            con.execute("UPDATE instalaciones SET fuente_ubicacion=? WHERE id_instalacion=(SELECT id_instalacion FROM clientes WHERE id_cliente=?)", (anterior["fuente_ubicacion"], nuevo))
+        if motivo != "Cambio de domicilio":
+            estado = con.execute("SELECT ultima_preventiva FROM estado_mantenimiento WHERE id_cliente=?", (cid,)).fetchone()
+            base = (estado[0] if estado else None) or c.get("base_preventiva_heredada") or anterior["fecha_instalacion"]
+            guardar(con, nuevo, {"base_preventiva_heredada": str(base)[:10]})
+            sync_maintenance(con, nuevo)
+        nuevo_iid = get_client(nuevo, con)["id_instalacion"]
+        archivar_ficha(con, cid, motivo + " · Nueva ficha " + nuevo)
+        event(con, nuevo, nuevo_iid, hoy(), "Instalación", "Ficha vinculada a " + cid,
+              motivo + ". Historial anterior disponible en " + c["id_instalacion"] + ". No se trasladan mediciones ni se presume reparación.", cid)
+        con.execute("RELEASE reemplazo_ficha")
+    except Exception:
+        con.execute("ROLLBACK TO reemplazo_ficha")
+        con.execute("RELEASE reemplazo_ficha")
+        raise
+    return nuevo
 
 # ---------- Consultas y filtros de cartera ----------
 
@@ -230,3 +359,162 @@ def paginar(c, page=1, size=10):
     page = max(1, min(int(page or 1), pages))
     start = (page - 1) * size
     return c.iloc[start : start + size], page, pages, start
+
+
+# ---------- Geocodificación de altas (Photon / OpenStreetMap) ----------
+
+def buscar_direcciones(comuna, calle, numero):
+    """Consulta explícita, acotada a Chile; no transmite datos del cliente."""
+    import requests
+    comuna, calle, numero = (str(v or '').strip() for v in (comuna, calle, numero))
+    if not comuna or len(calle) < 3 or not numero:
+        raise ValueError('Selecciona comuna e indica calle y número antes de buscar.')
+    if any(len(v) > 150 for v in (comuna, calle, numero)):
+        raise ValueError('La dirección es demasiado larga.')
+    # Consulta mínima comprobada en el entorno de Solar Manager.
+    # El país y la comuna se validan también al interpretar los resultados.
+    params = {'q': f'{calle} {numero}, {comuna}, Chile', 'limit': 5}
+    def consultar(parametros):
+        r = requests.get('https://photon.komoot.io/api/', params=parametros,
+                         headers={'User-Agent': 'SolarManager-UV/1.0 (solar.manager.contacto@gmail.com)'}, timeout=15)
+        r.raise_for_status()
+        return interpretar_direcciones(r.json(), comuna, numero)
+    try:
+        resultados = consultar(params)
+        if not resultados:
+            # Una búsqueda adicional por calle, nunca sustituye el número por otro.
+            resultados = consultar({**params, 'q': f'{calle}, {comuna}, Chile'})
+        return resultados
+    except (requests.RequestException, ValueError) as exc:
+        raise ValueError('No se pudo consultar el buscador de direcciones. Intenta nuevamente o ingresa las coordenadas manualmente.') from exc
+
+
+def interpretar_direcciones(datos, comuna, numero):
+    """No trata un centro de calle ni otro número como domicilio exacto."""
+    if not isinstance(datos, dict) or not isinstance(datos.get('features'), list):
+        raise ValueError('El buscador devolvió una respuesta inesperada.')
+    resultados, vistos = [], set()
+    features = sorted(datos['features'], key=lambda x: not bool((x.get('properties') or {}).get('housenumber')) if isinstance(x, dict) and isinstance(x.get('properties'), dict) else True)
+    for feature in features:
+        if not isinstance(feature, dict):
+            continue
+        p, g = feature.get('properties'), feature.get('geometry')
+        if not isinstance(p, dict) or not isinstance(g, dict) or g.get('type') != 'Point':
+            continue
+        if str(p.get('countrycode', '')).upper() != 'CL':
+            continue
+        localidades = [p.get(k) for k in ('city', 'district', 'locality', 'municipality') if p.get(k)]
+        if not localidades and p.get('county'):
+            localidades = [p['county']]
+        if normalizar(comuna) not in [normalizar(x) for x in localidades]:
+            continue
+        tipo = p.get('type')
+        calle = str(p.get('street') or (p.get('name') if tipo == 'street' else '') or '').strip()
+        if not calle:
+            continue
+        coords = g.get('coordinates')
+        if not isinstance(coords, (tuple, list)) or len(coords) < 2:
+            continue
+        lon, lat = as_num(coords[0]), as_num(coords[1])
+        if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            continue
+        num_osm = str(p.get('housenumber') or '').strip()
+        # Otro número no es una alternativa válida para el domicilio solicitado.
+        if num_osm and normalizar(num_osm) != normalizar(numero):
+            continue
+        if not num_osm and tipo != 'street':
+            continue
+        coincide = bool(num_osm)
+        num = num_osm if coincide else numero
+        key = (normalizar(calle), num, round(lat, 6), round(lon, 6))
+        if key in vistos:
+            continue
+        vistos.add(key)
+        resultados.append(dict(calle=calle, numero=num, comuna=comuna, lat=lat, lon=lon,
+                               exacta=coincide, localidad=', '.join(dict.fromkeys(str(x) for x in localidades))))
+    return sorted(resultados, key=lambda r: not r['exacta'])[:8]
+
+
+def clave_direccion(comuna, calle, numero):
+    """Identidad de los campos visibles; conserva el número como texto."""
+    return [str(v if v is not None else "").strip() for v in (comuna, calle, numero)]
+
+
+def transicion_direccion(estado, actual, evento, valor=None):
+    """Decide una transición del formulario sin Dash ni consultas externas.
+
+    La dirección vigente se actualiza también al elegir una coincidencia.
+    Así, los cambios producidos por la propia selección no se confunden
+    con una edición manual posterior.
+    """
+    estado = estado or {"direccion": ["", "", ""], "resultados": []}
+    nuevo = {"direccion": list(actual), "resultados": []}
+    if evento == "buscar":
+        return "buscar", nuevo, None
+    if actual != estado.get("direccion"):
+        return "limpiar", nuevo, None
+    if evento == "seleccionar" and valor is not None:
+        try:
+            i = int(valor)
+            resultados = estado["resultados"]
+            if not 0 <= i < len(resultados):
+                return "ignorar", estado, None
+            r = resultados[i]
+            direccion = clave_direccion(r["comuna"], r["calle"], r["numero"])
+            if direccion[0] != actual[0]:
+                return "limpiar", nuevo, None
+            return "seleccionar", {**estado, "direccion": direccion}, r
+        except (KeyError, IndexError, TypeError, ValueError):
+            pass
+    return "ignorar", estado, None
+
+
+def referencia_coordenadas_manual(actual, lat, lon):
+    """Confirma explícitamente un punto manual para la dirección vigente."""
+    import json
+    a, b = as_num(lat), as_num(lon)
+    if not actual[0] or not actual[1] or a is None or b is None or not (-90 <= a <= 90 and -180 <= b <= 180):
+        raise ValueError("Completa la dirección y ambas coordenadas válidas.")
+    return json.dumps(dict(comuna=actual[0], calle=actual[1], numero=actual[2],
+                           lat=a, lon=b, manual=True), ensure_ascii=False)
+
+
+def referencia_anterior(meta, estado, actual, lat, lon):
+    """Retiene procedencia; marca un punto manual previo si cambia su dirección."""
+    if meta:
+        return meta
+    anterior = (estado or {}).get("direccion")
+    if anterior and anterior != actual:
+        try:
+            return referencia_coordenadas_manual(anterior, lat, lon)
+        except ValueError:
+            pass
+    return ""
+
+
+def seleccion_corresponde_direccion(f):
+    import json
+    try:
+        dato = json.loads(f.get("alta-fuente-ubicacion") or "{}")
+        if not isinstance(dato, dict) or not dato:
+            return False
+        return clave_direccion(dato.get("comuna"), dato.get("calle"), dato.get("numero")) == clave_direccion(
+            f.get("comuna"), f.get("perfil-calle"), f.get("perfil-numero_sintetico")
+        )
+    except (ValueError, TypeError):
+        return False
+
+
+def fuente_direccion(f):
+    """La procedencia solo se conserva mientras coincidan los campos elegidos."""
+    import json
+    if not seleccion_corresponde_direccion(f):
+        return "Registro manual"
+    dato = json.loads(f["alta-fuente-ubicacion"])
+    if dato.get("manual") is True:
+        return "Registro manual"
+    for clave in ("lat", "lon"):
+        a, b = as_num(dato.get(clave)), as_num(f.get(clave))
+        if a is None or b is None or abs(a - b) > 1e-8:
+            return "Registro manual"
+    return "Photon / OpenStreetMap (número coincidente)" if dato.get("exacta") is True else "Photon / OpenStreetMap (aproximación de calle)"

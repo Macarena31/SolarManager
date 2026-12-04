@@ -18,7 +18,7 @@ from services.formatos import fmt, txt
 from services.clientes import datos_cartera, filtrar_cartera, paginar
 
 from dash import Input
-from dash import Output
+from dash import Output, State
 from dash import ctx
 
 ORDENES = [
@@ -31,8 +31,28 @@ ORDENES = [
 ]
 
 
-def page_clients():
+def opciones_busqueda(c, estado="Activo", town=None):
+    """El buscador y la tabla deben respetar los mismos filtros de cartera."""
+    if estado in ("Activo", "Inactivo"):
+        c = c[c.estado_cliente.eq(estado)]
+    if town:
+        c = c[c.comuna.eq(town)]
+    resultado = []
+    for r in c.sort_values(["nombre_completo", "id_cliente"]).itertuples():
+        etiqueta = f"{r.nombre_completo} · {r.id_cliente} · {r.comuna}"
+        if estado == "todos":
+            etiqueta += " · Archivado" if r.estado_cliente == "Inactivo" else " · Activo"
+        resultado.append({"label": etiqueta, "value": r.id_cliente})
+    return resultado
+
+
+def seleccion_valida(opciones, seleccion):
+    return seleccion if any(o["value"] == seleccion for o in opciones) else None
+
+
+def page_clients(seleccion=None):
     c = read("clientes")
+    opciones = opciones_busqueda(c)
 
     return [
         title("Clientes", "Cartera y fichas individuales."),
@@ -44,15 +64,8 @@ def page_clients():
                         dbc.Col(
                             dcc.Dropdown(
                                 id="client-search",
-                                options=[
-                                    {
-                                        "label": f"{r.nombre_completo} · {r.id_cliente} · {r.comuna}",
-                                        "value": r.id_cliente,
-                                    }
-                                    for r in c.sort_values(
-                                        "nombre_completo"
-                                    ).itertuples()
-                                ],
+                                options=opciones,
+                                value=seleccion_valida(opciones, seleccion),
                                 placeholder="Escribe nombre, apellido o identificador",
                                 searchable=True,
                                 clearable=True,
@@ -73,9 +86,9 @@ def page_clients():
                         # Boton nuevo cliente
                         dbc.Col(
                             opener(
-                                "add",
+                                "registrar-instalacion",
                                 "new",
-                                "+ Nuevo cliente",
+                                "+ Registrar instalación",
                                 "success",
                                 className="w-100",
                             ),
@@ -96,9 +109,10 @@ def page_clients():
                                     id="client-state",
                                     options=[
                                         {"label": "Todos", "value": "todos"},
-                                        *options(["Activo", "Inactivo"]),
+                                        {"label": "Activos", "value": "Activo"},
+                                        {"label": "Archivados", "value": "Inactivo"},
                                     ],
-                                    value="todos",
+                                    value="Activo",
                                     searchable=False,
                                     clearable=False,
                                 ),
@@ -179,9 +193,9 @@ def client_list(search, town, estado, orden, page, size):
                 html.Div(
                     [
                         link_cliente(r.id_cliente, r.nombre_completo, "name"),
-                        html.Small(" · Inactivo", className="muted")
+                        html.Small(f" · {r.id_cliente} · Archivado", className="muted")
                         if r.estado_cliente == "Inactivo"
-                        else None,
+                        else html.Small(f" · {r.id_cliente}", className="muted"),
                         html.Div(
                             link_direccion(
                                 r.id_instalacion,
@@ -194,7 +208,7 @@ def client_list(search, town, estado, orden, page, size):
                 ),
                 txt(r.cantidad_paneles),
                 fmt(r.potencia_mostrada, 2),
-                html.Div(
+                html.Small("Histórico · sin monitoreo activo", className="muted") if r.estado_cliente == "Inactivo" else html.Div(
                     [
                         html.Div(
                             [html.Span(className="client-state-dot"), label],
@@ -206,9 +220,9 @@ def client_list(search, town, estado, orden, page, size):
             ]
         )
     count = (
-        f"Mostrando {start + 1}–{start + len(rows)} de {len(filtered)} clientes · Cartera: {len(c)}"
+        f"Mostrando {start + 1}–{start + len(rows)} de {len(filtered)} clientes · Cartera activa: {int(c.estado_cliente.ne('Inactivo').sum())}"
         if len(rows)
-        else f"0 de {len(c)} clientes"
+        else f"0 coincidencias · Cartera activa: {int(c.estado_cliente.eq('Activo').sum())}"
     )
     return (
         [
@@ -237,6 +251,17 @@ def client_list(search, town, estado, orden, page, size):
 # ---------- Vista y callbacks de página ----------
 
 def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("client-search", "options"),
+        Output("client-search", "value"),
+        Input("client-state", "value"),
+        Input("client-town", "value"),
+        State("client-search", "value"),
+    )
+    def actualizar_buscador(estado, town, seleccion):
+        opciones = opciones_busqueda(read("clientes"), estado, town)
+        return opciones, seleccion_valida(opciones, seleccion)
+
     @app.callback(
         Output("client-list", "children"),
         Output("client-pagination", "active_page"),

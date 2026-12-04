@@ -209,6 +209,8 @@ def ampliar_visita(con, vid, aids, duracion, canal):
 
 def register_contact(con, cid, channel, response, fecha, hora, note, aid=None):
     c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada.")
     iid = c["id_instalacion"]
     if channel not in ["WhatsApp", "Correo", "Teléfono"] or response not in [
         "Aceptada",

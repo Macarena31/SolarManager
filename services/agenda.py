@@ -61,6 +61,8 @@ def book(
     note="Visita coordinada por el técnico.",
 ):
     client = get_client(cid, con)
+    if client.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada.")
     d, h, duration = check_slot(con, fecha, hora, duration, cid=cid)
     vid = new_id(con, "agenda", "id_visita", "VIS")
     insert(

@@ -53,6 +53,7 @@ def client_options():
     return [
         {"label": f"{r.nombre_completo} · {r.comuna}", "value": r.id_cliente}
         for r in read("clientes").sort_values("nombre_completo").itertuples()
+        if r.estado_cliente != "Inactivo"
     ]
 
 

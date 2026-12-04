@@ -30,3 +30,12 @@ def to_date(x):
     if x is None or pd.isna(x) or not str(x).strip():
         return None
     return pd.Timestamp(x).date()
+
+
+def fecha_visible(valor):
+    """Fecha legible en español, sin depender de la configuración regional."""
+    d = to_date(valor)
+    if d is None:
+        return "Sin fecha"
+    dias = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+    return f"{dias[d.weekday()]} {d:%d/%m/%Y}"

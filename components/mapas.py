@@ -164,6 +164,7 @@ def mapa_individual(iid):
 
 def map_content(town=None, level=None):
     c = cartera()
+    c = c[c.estado_cliente.ne("Inactivo")]
     if town:
         c = c[c.comuna.eq(town)]
     if level:

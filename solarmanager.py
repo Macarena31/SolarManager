@@ -292,13 +292,23 @@ def menu_activo(page):
     Input("home-destination", "data"),
     Input("cierre-monitoreo", "data"),
     Input("gmail-version", "data"),
+    State("modal-context", "data"),
 )
-def render_page(page, revision, destination, cierre, gmail_version):
+def render_page(page, revision, destination, cierre, gmail_version, modal_context=None):
     # Una respuesta automática refresca Inicio, sin reconstruir formularios ni
     # reiniciar filtros en otra sección. Agenda ya tiene su propio pulso.
     if page != "Inicio" and set(ctx.triggered_prop_ids) == {"gmail-version.data"}:
         return no_update
     destination = destination or {}
+    if page == "Clientes":
+        # Tras guardar una ficha, el contexto del modal apunta a la ficha vigente.
+        contexto = modal_context or {}
+        seleccion = (
+            contexto.get("key")
+            if "revision.data" in ctx.triggered_prop_ids and contexto.get("kind") == "client"
+            else None
+        )
+        return page_clients(seleccion)
     if page == "Recomendaciones":
         return page_recommendations(destination.get("filter", "todas"))
     if page == "Análisis energético":

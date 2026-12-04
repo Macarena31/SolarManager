@@ -226,5 +226,5 @@ def resumen():
         if not exists: return total,0,0,None
         stamp=con.execute('SELECT MAX(instante_utc) FROM telemetria_simulada').fetchone()[0]
         if stamp is None: return total,0,0,None
-        r=con.execute("SELECT SUM(estado_comunicacion='En línea'),SUM(estado_comunicacion='Sin comunicación') FROM telemetria_simulada WHERE instante_utc=?",(stamp,)).fetchone()
+        r=con.execute("SELECT SUM(estado_comunicacion='En línea'),SUM(estado_comunicacion='Sin comunicación') FROM telemetria_simulada JOIN clientes USING(id_instalacion) WHERE instante_utc=? AND COALESCE(estado_cliente,'Activo')<>'Inactivo'",(stamp,)).fetchone()
         return total,int(r[0] or 0),int(r[1] or 0),stamp

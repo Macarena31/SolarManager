@@ -4,7 +4,7 @@ from dash import dcc, html, Input, Output, State
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 import pandas as pd
-from components.comunes import client_options, panel, kpi, empty, opener
+from components.comunes import panel, kpi, empty, opener
 from components.graficos import stylefig
 from database import get_client, connection
 from services.monitoreo_vivo import serie, resumen
@@ -13,14 +13,19 @@ from services.gestion_recomendaciones import criterio_actual
 from services.alertas import alert_view
 
 
-def panel_vivo(cid=None):
-    opts=client_options()
+def panel_vivo():
     return panel([
         dbc.Alert('Telemetría sintética · recepción emulada cada 15 segundos. No corresponde a inversores conectados ni a meteorología real.',color='info'),
-        html.Label('Instalación',className='small muted'),
-        dcc.Dropdown(id='vivo-cliente',options=opts,value=cid if any(x['value']==cid for x in opts) else (opts[0]['value'] if opts else None),clearable=False),
         dcc.Interval(id='vivo-pulso',interval=PASO*1000,n_intervals=0),
         html.Div(id='vivo-contenido',className='mt-3')])
+
+
+def ventana_reciente(data, ahora):
+    """Última hora de reloj, no las últimas 240 filas sin límite temporal."""
+    fin = int(ahora.timestamp()) // PASO * PASO
+    inicio = fin - 3600
+    muestras = data.loc[data.instante_utc.gt(inicio) & data.instante_utc.le(fin)].copy()
+    return muestras.sort_values('instante_utc'), inicio, fin
 
 
 def contenido(cid):
@@ -53,9 +58,14 @@ def contenido(cid):
     a=alert_view(cid)
     a=a[a.estado.eq('Activa') & ~a.gestion.isin(['Atendida','Descartada'])]
     antecedentes=html.Div([html.Strong('Antecedentes activos: '),', '.join(a.tipo_alerta.unique()) if not a.empty else 'Sin recomendaciones abiertas.'])
-    times=pd.to_datetime(data.instante_utc,unit='s',utc=True).dt.tz_convert(ZONA)
+    recientes_data, inicio_ventana, fin_ventana = ventana_reciente(data, now)
+    rango = [datetime.fromtimestamp(t, ZONA) for t in (inicio_ventana, fin_ventana)]
+    cobertura = f'{len(recientes_data)} de {3600//PASO} instantes de recepción registrados en los últimos 60 minutos.'
+    if len(recientes_data) < 3600//PASO:
+        cobertura += ' Los intervalos sin muestras no se reconstruyen; pueden corresponder a una pausa del emulador o a un alta reciente.'
+    times=pd.to_datetime(recientes_data.instante_utc,unit='s',utc=True).dt.tz_convert(ZONA)
     # Separar huecos de recepción en lugar de conectar tramos discontinuos.
-    plot=data.assign(hora=times).set_index('hora')
+    plot=recientes_data.assign(hora=times).set_index('hora')
     gaps=plot.index.to_series().diff().gt(pd.Timedelta(seconds=PASO))
     if gaps.any():
         breaks=plot.index[gaps.to_numpy()]-pd.Timedelta(seconds=PASO)
@@ -63,7 +73,7 @@ def contenido(cid):
     fig=go.Figure()
     for col,label,color,dash in [('potencia_esperada_kw','Esperada','#8296A5','dash'),('potencia_observada_kw','Observada','#16845b','solid')]:
         fig.add_scatter(x=plot.index,y=plot[col],name=label,mode='lines+markers',line=dict(color=color,dash=dash,width=2),marker=dict(size=3),connectgaps=False)
-    fig.update_layout(yaxis_title='Potencia (kW)',xaxis_title='Hora de Chile',height=340)
+    fig.update_layout(yaxis_title='Potencia (kW)',xaxis_title='Hora de Chile',height=340, xaxis_range=rango)
     from services.recuperacion_simulada import ultimos_efectos, evidencia_recuperacion
     with connection() as con:
         cambios=ultimos_efectos(iid,con)
@@ -75,7 +85,7 @@ def contenido(cid):
             estado,dias=evidencia_recuperacion(con,iid,cambio['efecto_utc'],cambio['tipo'],momento=now)
             recientes.append((cambio,estado,dias))
     def marcar_cambios(figura):
-        instantes=sorted({x['efecto_utc'] for x in cambios if int(data.instante_utc.min())<=x['efecto_utc']<=stamp})
+        instantes=sorted({x['efecto_utc'] for x in cambios if inicio_ventana<=x['efecto_utc']<=fin_ventana})
         for ts in instantes:
             figura.add_shape(type='line',x0=datetime.fromtimestamp(ts,ZONA),x1=datetime.fromtimestamp(ts,ZONA),y0=0,y1=1,yref='paper',line=dict(color='#426BBA',dash='dot',width=2))
     marcar_cambios(fig)
@@ -83,7 +93,10 @@ def contenido(cid):
     rendimiento=plot.potencia_observada_kw.div(plot.potencia_esperada_kw.where((plot.potencia_esperada_kw>=0.1)&(plot.irradiancia_w_m2>=100)))*100
     fig_r=go.Figure(go.Scatter(x=plot.index,y=rendimiento,mode='lines+markers',marker=dict(size=3),line=dict(color='#16845b',width=2),name='Rendimiento',connectgaps=False))
     fig_r.add_hline(y=umbral,line_dash='dash',line_color='#d99321',annotation_text=f'Referencia {umbral:g}%')
-    fig_r.update_layout(yaxis_title='Rendimiento (%)',xaxis_title='Hora de Chile',height=280)
+    fig_r.update_layout(yaxis_title='Rendimiento (%)',xaxis_title='Hora de Chile',height=280, xaxis_range=rango)
+    if recientes_data.empty:
+        for figura in (fig, fig_r):
+            figura.add_annotation(text='Sin muestras en los últimos 60 minutos', x=0.5, y=0.5, xref='paper', yref='paper', showarrow=False)
     marcar_cambios(fig_r)
     fig_r=stylefig(fig_r)
     def indicador(label,value,sub='',cl=''):
@@ -91,12 +104,13 @@ def contenido(cid):
     return [html.P(f'Cartera emulada: {total} instalaciones · Último ciclo: {conectadas} en línea, {offline} sin comunicación.' if ciclo and now.timestamp()-ciclo<=3*PASO else f'Cartera emulada: {total} instalaciones · Sin ciclo reciente.',className='muted'),
         dbc.Alert([html.Strong(titulo),html.Div(detalle),html.Div('Estado de comunicación: '+('En línea' if online else 'Sin actualización / comunicación')),html.Div('Último ciclo del emulador: '+dt(stamp)),html.Div('Última transmisión del inversor: '+(dt(last) if last else 'Sin recepción desde el inicio del emulador')),antecedentes,opener('pauta-tecnica',f'{cid}|vivo|','Ver pauta técnica',outline=True,className='mt-2')],color=color),
         dbc.Row([indicador('Potencia observada',fmt(r.potencia_observada_kw,'kW') if online else 'Sin dato',f'{r.potencia_observada_kw-r.potencia_esperada_kw:+.2f} kW vs. esperada' if evaluable else ''),indicador('Potencia esperada',fmt(r.potencia_esperada_kw,'kW') if not stale else 'Sin dato','Según condiciones simuladas'),indicador('Rendimiento instantáneo',fmt(ratio,'%') if evaluable else 'No evaluable',f'{ratio-umbral:+.1f} puntos vs. referencia {umbral:g}%' if evaluable else 'Sin base suficiente', 'text-danger' if evaluable and ratio<umbral else ''),indicador('Irradiancia simulada',fmt(r.irradiancia_w_m2,'W/m²') if not stale else 'Sin dato','Radiación solar disponible')],className='g-2 mb-3'),
+        html.P(cobertura,className='small muted'),
         html.H6('Potencia observada y esperada'),dcc.Graph(config={"displayModeBar": False}, figure=fig),html.H6('Rendimiento relativo instantáneo'),dcc.Graph(config={"displayModeBar": False}, figure=fig_r),
         dbc.Alert([html.Strong('Seguimiento de intervenciones emuladas'),html.Ul([html.Li([html.Strong(c['tipo']+': '),estado,html.Small(f" · {c['mid']} · {dt(c['efecto_utc'])} · {dias} días completos consecutivos",className='d-block muted')]) for c,estado,dias in recientes]),html.Small('Línea azul punteada: instante del cambio sintético, si está dentro del gráfico. Se requieren cinco minutos de muestras válidas para mejora reciente y tres días completos para seguimiento diario. No certifica una reparación real.')],color='info') if recientes else None,
-        html.Small('Últimas 240 muestras emuladas disponibles. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.',className='muted')]
+        html.Small('Ventana móvil de 60 minutos · hasta 240 muestras emuladas. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.',className='muted')]
 
 
 def registrar_callbacks(app):
-    @app.callback(Output('vivo-contenido','children'),Input('vivo-cliente','value'),Input('vivo-pulso','n_intervals'))
+    @app.callback(Output('vivo-contenido','children'),Input('monitor-client','value'),Input('vivo-pulso','n_intervals'))
     def actualizar_vista(cid,n):
         return contenido(cid)

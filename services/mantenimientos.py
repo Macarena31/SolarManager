@@ -6,6 +6,8 @@ from services.fechas import hoy, to_date
 
 def sync_maintenance(con, cid):
     client = get_client(cid, con)
+    if client.get("estado_cliente") == "Inactivo":
+        return
     iid = client["id_instalacion"]
     install = con.execute(
         "SELECT fecha_instalacion FROM instalaciones WHERE id_instalacion=?", (iid,)
@@ -19,7 +21,7 @@ def sync_maintenance(con, cid):
     last = m["fecha"].max()
     prev = m.loc[m["tipo_mantenimiento"].eq("Preventivo"), "fecha"].max()
     clean = m.loc[m["limpieza_paneles"].isin([1, True, "True", "1"]), "fecha"].max()
-    base = prev if pd.notna(prev) else pd.Timestamp(install)
+    base = prev if pd.notna(prev) else pd.Timestamp(client.get("base_preventiva_heredada") or install)
     due = (base + pd.DateOffset(months=12)).date()
     delta = (due - hoy()).days
     status = "Vencido" if delta < 0 else "Próximo a vencer" if delta <= 30 else "Al día"
@@ -90,6 +92,8 @@ def register_maintenance(
     con, cid, kind, fecha, diagnostic, work, note, clean, vid=None
 ):
     c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada.")
     iid = c["id_instalacion"]
     d = to_date(fecha)
     start = to_date(
@@ -144,8 +148,8 @@ def register_maintenance(
 
 def sincronizar_cartera(con):
     """Actualiza vencimientos y antigüedad sin cambiar las mediciones históricas."""
-    clientes = con.execute("SELECT id_cliente,id_instalacion FROM clientes ORDER BY id_cliente").fetchall()
+    clientes = con.execute("SELECT id_cliente,id_instalacion FROM clientes WHERE COALESCE(estado_cliente,'Activo')<>'Inactivo' ORDER BY id_cliente").fetchall()
     for c in clientes:
         sync_maintenance(con, c["id_cliente"])
-    con.execute("UPDATE instalaciones SET antiguedad_dias=CAST(julianday(?) - julianday(substr(fecha_instalacion,1,10)) AS INTEGER), antiguedad_meses=ROUND((julianday(?) - julianday(substr(fecha_instalacion,1,10)))/30.4375,1)", (str(hoy()),str(hoy())))
+    con.execute("UPDATE instalaciones SET antiguedad_dias=CAST(julianday(?) - julianday(substr(fecha_instalacion,1,10)) AS INTEGER), antiguedad_meses=ROUND((julianday(?) - julianday(substr(fecha_instalacion,1,10)))/30.4375,1) WHERE id_instalacion IN (SELECT id_instalacion FROM clientes WHERE COALESCE(estado_cliente,'Activo')<>'Inactivo')", (str(hoy()),str(hoy())))
     return len(clientes)

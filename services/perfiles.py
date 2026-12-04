@@ -20,6 +20,10 @@ CAMPOS = {
     "estado_cliente": "TEXT",
     "duracion_estimada_min": "INTEGER",
     "perfil_origen": "TEXT",
+    "ficha_anterior": "TEXT",
+    "fecha_archivo": "TEXT",
+    "motivo_archivo": "TEXT",
+    "base_preventiva_heredada": "TEXT",
 }
 OPCIONES = {
     "tipo_propiedad": ["Casa", "Parcela", "Casa en condominio"],
@@ -36,8 +40,8 @@ OPCIONES = {
     ],
 }
 ETIQUETAS = {
-    "calle": "Calle de referencia",
-    "numero_sintetico": "Número sintético",
+    "calle": "Calle",
+    "numero_sintetico": "Número de domicilio",
     "tipo_propiedad": "Tipo de propiedad",
     "pisos": "Número de pisos",
     "cubierta": "Material de cubierta",
