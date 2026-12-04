@@ -66,3 +66,5 @@ desktop.ini
 # Informes de cobertura de pruebas
 .coverage
 htmlcov/*.bak
+
+*.bak
