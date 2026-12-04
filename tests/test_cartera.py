@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from services.consulta_cartera import datos_cartera, filtrar_cartera, paginar
+from services.clientes import datos_cartera, filtrar_cartera, paginar
 
 
 class ConsultaCartera(unittest.TestCase):

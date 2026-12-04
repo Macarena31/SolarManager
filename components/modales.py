@@ -308,6 +308,23 @@ def client_tab(cid, tab, r=None):
 from components.agenda_jornadas import modal_jornada
 from services.capacidad_jornadas import etiqueta_visita
 
+from dash import ALL
+from dash import Input
+from dash import MATCH
+from dash import Output
+from dash import State
+from components.agenda_jornadas import accion_jornada
+from services.perfiles import actualizar
+from services.clientes import add_client
+from services.agenda import book
+from dash import ctx
+from database import event
+from services.gestion_recomendaciones import guardar_decision
+from dash import no_update
+from services.gestion_comunicaciones import register_contact
+import sqlite3
+from services.agenda import visit_change
+
 def render_modal_content(context):
     if context and context.get('kind') == 'caso-integrado':
         from components.recomendaciones import vista_caso_integrado
@@ -686,3 +703,263 @@ def render_modal_content(context):
             "Reagendar visita" if kind == "reschedule" else "Cancelar visita"
         ), common
     raise ValueError("Ventana desconocida.")
+
+
+# ---------- Vista y callbacks de página ----------
+
+def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("draft-text", "children"),
+        Input({"type": "field", "name": "contact-date"}, "value"),
+        Input({"type": "field", "name": "contact-time"}, "value"),
+        State("modal-context", "data"),
+    )
+    def update_draft(d, h, context):
+        if not context or context["kind"] != "contact":
+            return no_update
+        c = get_client(context["key"].split("|")[0])
+        day = to_date(d)
+        return (
+            f"Hola, {c['nombre_completo']}. Somos Solar Manager. Queremos coordinar una visita técnica a su instalación. ¿Podría confirmar su disponibilidad para el {day:%d/%m/%Y} a las {h}? Gracias."
+            if day and h
+            else "Selecciona fecha y hora para preparar el mensaje."
+        )
+
+    @app.callback(
+        Output({"type": "client-tab-content", "cid": MATCH}, "children"),
+        Input({"type": "client-tabs", "cid": MATCH}, "active_tab"),
+        State({"type": "client-tabs", "cid": MATCH}, "id"),
+        prevent_initial_call=True,
+    )
+    def show_client_tab(tab, identity):
+        if not tab:
+            return no_update
+        return client_tab(identity["cid"], tab)
+
+    @app.callback(
+        Output("detail-modal", "is_open"),
+        Output("modal-title", "children"),
+        Output("modal-body", "children"),
+        Input("modal-context", "data"),
+        Input("revision", "data"),
+    )
+    def show_modal(context, revision):
+        if not context:
+            return False, "", []
+        try:
+            t, b = render_modal_content(context)
+            return True, t, b
+        except (ValueError, KeyError, IndexError) as exc:
+            return True, "Aviso", dbc.Alert(str(exc), color="warning")
+
+    @app.callback(
+        Output("modal-context", "data"),
+        Output("revision", "data"),
+        Output("modal-feedback", "children"),
+        Input({"type": "open-modal", "kind": ALL, "key": ALL}, "n_clicks"),
+        Input({"type": "action", "kind": ALL, "key": ALL}, "n_clicks"),
+        Input("close-modal", "n_clicks"),
+        Input({"type": "client-graph", "scope": ALL}, "clickData"),
+        State({"type": "field", "name": ALL}, "id"),
+        State({"type": "field", "name": ALL}, "value"),
+        State("modal-context", "data"),
+        State("revision", "data"),
+        prevent_initial_call=True,
+    )
+    def modal_actions(
+        open_clicks,
+        action_clicks,
+        close_clicks,
+        graph_clicks,
+        field_ids,
+        field_values,
+        context,
+        rev,
+    ):
+        trigger = ctx.triggered_id
+        if trigger == "close-modal":
+            return (context or {}).get("parent"), no_update, ""
+        if not isinstance(trigger, dict):
+            return no_update, no_update, no_update
+        if trigger.get("type") == "client-graph":
+            data = next(
+                (x.get("value") for x in ctx.inputs_list[3] if x.get("id") == trigger), None
+            )
+            if not data or not data.get("points"):
+                return no_update, no_update, no_update
+            custom = data["points"][0].get("customdata")
+            if not custom:
+                return no_update, no_update, no_update
+            return {"kind": "client", "key": str(custom[0])}, no_update, ""
+        # Una actualización del layout también cambia el conjunto de IDs dinámicos.
+        # Solo se procesa un clic verdadero del botón correspondiente.
+        group = ctx.inputs_list[0 if trigger.get("type") == "open-modal" else 1]
+        if not any(x.get("id") == trigger and x.get("value", 0) for x in group):
+            return no_update, no_update, no_update
+        kind = trigger.get("kind")
+        key = str(trigger.get("key"))
+        parts = key.split("|")
+        first = parts[0]
+        if trigger.get("type") == "open-modal":
+            if kind in ("map-general", "analisis-caso"):
+                return None, no_update, ""
+            if kind == "regresar-caso":
+                return {"kind":"caso-integrado","key":key}, no_update, ""
+            ancestor = context
+            while ancestor:
+                if ancestor.get('kind') == kind and ancestor.get('key') == key:
+                    return ancestor, no_update, ""
+                ancestor = ancestor.get('parent')
+            return {"kind": kind, "key": key, "parent": context}, no_update, ""
+        f = {x["name"]: v for x, v in zip(field_ids, field_values)}
+
+        def next_context(k, v):
+            return {"kind": k, "key": str(v)}
+
+        try:
+            if kind=='enviar-gmail':
+                from services.gmail_operativo import enviar
+                enviar(int(key),f.get('com-destino'))
+                return context,(rev or 0)+1,dbc.Alert('Correo enviado por Gmail. La solicitud queda pendiente de respuesta.',color='success')
+            with connection() as con:
+                # Serializa escrituras y validación de horarios.
+                con.execute("BEGIN IMMEDIATE")
+                newcontext = no_update
+                message = "Cambios guardados."
+                if kind in ("crear-jornada", "crear-remota", "registrar-envio", "resolver-jornada", "guardar-jornada", "guardar-bloqueo", "editar-solicitud", "cancelar-solicitud", "ampliar-visita"):
+                    newcontext, message = accion_jornada(con, kind, key, f)
+                elif kind == "add":
+                    cid = add_client(con, f)
+                    newcontext = next_context("client", cid)
+                    message = f"Cliente {cid} creado correctamente."
+                elif kind == "edit":
+                    c = get_client(first, con)
+                    name = str(f.get("name") or "").strip()
+                    if not name:
+                        raise ValueError("Indica un nombre.")
+                    con.execute(
+                        "UPDATE clientes SET nombre_completo=?,correo=?,telefono=? WHERE id_cliente=?",
+                        (name, f.get("email") or "", f.get("phone") or "", first),
+                    )
+                    actualizar(con, first, f)
+                    event(
+                        con,
+                        first,
+                        c["id_instalacion"],
+                        hoy(),
+                        "Cliente",
+                        "Ficha del cliente actualizada",
+                        "Registro modificado por el técnico.",
+                    )
+                    newcontext = next_context("client", first)
+                elif kind == "note":
+                    c = get_client(first, con)
+                    note = str(f.get("note") or "").strip()
+                    if not note:
+                        raise ValueError("Escribe una nota.")
+                    event(
+                        con,
+                        first,
+                        c["id_instalacion"],
+                        hoy(),
+                        "Nota técnica",
+                        str(f.get("note-title") or "Observación técnica"),
+                        note,
+                    )
+                    newcontext = next_context("client", first)
+                    message = "Nota agregada a la bitácora."
+                elif kind == "maintenance":
+                    from services.registro_intervenciones import registrar_intervencion
+                    mid=registrar_intervencion(con,first,parts[1] if len(parts)>1 else None,f)
+                    newcontext=next_context('detalle-intervencion',mid)
+                    message=f"Intervención {mid} registrada. El historial y los estados se actualizaron; la recuperación energética requiere evidencia."
+                elif kind == "alert":
+                    cid = guardar_decision(con, first, f.get("alert-status"), f.get("note"))
+                    message = "Decisión registrada; se conserva el estado de detección y no se crea una visita automáticamente."
+                    newcontext = next_context("client", cid)
+                elif kind == "contact":
+                    coid, vid = register_contact(
+                        con,
+                        first,
+                        parts[1],
+                        f.get("contact-response"),
+                        f.get("contact-date"),
+                        f.get("contact-time"),
+                        f.get("note"),
+                        parts[2] if len(parts) > 2 and parts[2] else None,
+                    )
+                    message = f"Contacto simulado {coid} registrado." + (
+                        f" Visita {vid} confirmada." if vid else ""
+                    )
+                    newcontext = next_context("client", first)
+                elif kind == "schedule":
+                    if f.get("schedule-confirm") != "Sí":
+                        raise ValueError("Registra primero la confirmación del cliente.")
+                    vid = book(
+                        con,
+                        f.get("schedule-client"),
+                        f.get("schedule-date"),
+                        f.get("schedule-time"),
+                        f.get("schedule-duration"),
+                        f.get("schedule-motive") or "Visita técnica",
+                        note=f.get("note") or "Confirmación registrada por el técnico.",
+                    )
+                    message = f"Visita {vid} confirmada."
+                    newcontext = next_context("day", f.get("schedule-date"))
+                elif kind in ["cancel", "reschedule"]:
+                    r = con.execute(
+                        "SELECT fecha FROM agenda WHERE id_visita=?", (first,)
+                    ).fetchone()
+                    if not r:
+                        raise ValueError("Visita no encontrada.")
+                    visit_change(
+                        con, first, kind, f.get("schedule-date"), f.get("schedule-time")
+                    )
+                    newcontext = next_context(
+                        "day",
+                        f.get("schedule-date")
+                        if kind == "reschedule"
+                        else str(r["fecha"])[:10],
+                    )
+                    message = (
+                        "Visita reprogramada."
+                        if kind == "reschedule"
+                        else "Visita cancelada. Bloque liberado."
+                    )
+                else:
+                    raise ValueError("Acción desconocida.")
+            if isinstance(newcontext, dict):
+                # Los pasos de una gestión reemplazan el paso anterior, no apilan formularios obsoletos.
+                parent=(context or {}).get('parent')
+                if kind in ('editar-solicitud','cancelar-solicitud') and parent and parent.get('kind')=='respuesta-jornada':
+                    parent=parent.get('parent')
+                newcontext={**newcontext,'parent':parent}
+            elif newcontext is None and context:
+                newcontext=context.get('parent')
+            return (
+                newcontext,
+                (rev or 0) + 1,
+                dbc.Alert(message, color="success", className="mb-3"),
+            )
+        except (ValueError, TypeError, sqlite3.Error) as exc:
+            return (
+                no_update,
+                no_update,
+                dbc.Alert(str(exc), color="warning", className="mb-3"),
+            )
+
+    @app.callback(
+        Output("com-abrir", "href"),
+        Output("com-abrir", "style"),
+        Output("com-aviso", "children"),
+        Input("com-canal", "data"),
+        Input({"type":"field", "name":"com-destino"}, "value"),
+        Input({"type":"field", "name":"com-asunto"}, "value"),
+        Input({"type":"field", "name":"com-mensaje"}, "value"),
+    )
+    def preparar_enlace_comunicacion(canal, destino, asunto, texto):
+        from services.gestion_comunicaciones import enlace_contacto
+        try:
+            return enlace_contacto(canal,destino,asunto,texto), {}, "Borrador preparado; todavía no enviado."
+        except ValueError as exc:
+            return None, {"display":"none"}, str(exc)

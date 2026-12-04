@@ -15,7 +15,11 @@ from components.comunes import (
 )
 from services.perfiles import direccion
 from services.formatos import fmt, txt
-from services.consulta_cartera import datos_cartera, filtrar_cartera, paginar
+from services.clientes import datos_cartera, filtrar_cartera, paginar
+
+from dash import Input
+from dash import Output
+from dash import ctx
 
 ORDENES = [
     ("Nombre A–Z", "nombre"),
@@ -228,3 +232,23 @@ def client_list(search, town, estado, orden, page, size):
         page,
         pages,
     )
+
+
+# ---------- Vista y callbacks de página ----------
+
+def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("client-list", "children"),
+        Output("client-pagination", "active_page"),
+        Output("client-pagination", "max_value"),
+        Input("client-search", "value"),
+        Input("client-town", "value"),
+        Input("client-state", "value"),
+        Input("client-order", "value"),
+        Input("client-pagination", "active_page"),
+        Input("client-size", "value"),
+    )
+    def filter_clients(search, town, estado, orden, page, size):
+        if ctx.triggered_id != "client-pagination":
+            page = 1
+        return client_list(search, town, estado, orden, page, size)

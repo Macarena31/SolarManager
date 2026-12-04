@@ -12,7 +12,8 @@ class Comunicaciones(unittest.TestCase):
         # Escenario controlado, independiente de decisiones previas de la demo.
         self.con.execute('DELETE FROM gestion_alertas')
         if self.con.execute("SELECT 1 FROM sqlite_master WHERE name='jornada_solicitudes'").fetchone():
-            self.con.execute('DELETE FROM jornada_solicitudes')
+            # Conservar los IDs y sus relaciones históricas; liberar solo las pendientes en la copia.
+            self.con.execute("UPDATE jornada_solicitudes SET estado='Cancelada' WHERE estado='Pendiente'")
     def tearDown(self): self.con.close()
     def test_remota(self):
         c=self.con

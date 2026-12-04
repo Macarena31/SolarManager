@@ -22,6 +22,20 @@ from services.clientes import cartera
 from services.perfiles import direccion
 from components.comunes import link_cliente, empty, opener
 
+from dash import Input
+from dash import Output
+from components.comunes import badge
+import dash_bootstrap_components as dbc
+from dash import dcc
+from components.comunes import link_direccion
+from components.comunes import options
+from components.comunes import panel
+import plotly.express as px
+from database import read
+from components.graficos import stylefig
+from components.comunes import table
+from components.comunes import title
+
 
 def mapa_frame(c, scope, selected=False):
     c = c.dropna(subset=["lat", "lon"])
@@ -144,3 +158,107 @@ def mapa_individual(iid):
             className="muted",
         ),
     ]
+
+
+# ---------- Vista y callbacks de página ----------
+
+def map_content(town=None, level=None):
+    c = cartera()
+    if town:
+        c = c[c.comuna.eq(town)]
+    if level:
+        c = c[c.nivel.eq(level)]
+    c = c.dropna(subset=["lat", "lon"])
+    if c.empty:
+        return empty("No hay coordenadas para este filtro.")
+    fig = px.scatter(
+        c,
+        x="lon",
+        y="lat",
+        color="nivel",
+        color_discrete_map=COLORS,
+        hover_name="nombre_completo",
+        custom_data=["id_cliente"],
+        labels={"lon": "Longitud", "lat": "Latitud", "nivel": "Prioridad"},
+    )
+    return [
+        mapa_frame(c, "general"),
+        html.Small(
+            "Cartografía © OpenStreetMap contributors. Ubicaciones de referencia, no clientes reales.",
+            className="muted",
+        ),
+        html.Details(
+            [
+                html.Summary(
+                    "Vista alternativa de coordenadas (si no carga el mapa base)"
+                ),
+                dcc.Graph(
+                    config={"displayModeBar": False},
+                    id={"type": "client-graph", "scope": "map"}, figure=stylefig(fig)
+                ),
+            ]
+        ),
+        table(
+            ["Instalación", "Cliente", "Dirección referencial", "Prioridad"],
+            [
+                [
+                    r.id_instalacion,
+                    link_cliente(r.id_cliente, r.nombre_completo, "map-table"),
+                    link_direccion(
+                        r.id_instalacion,
+                        direccion(r.calle, r.numero_sintetico, r.comuna),
+                        "map-table",
+                    ),
+                    badge(r.nivel),
+                ]
+                for r in c.itertuples()
+            ],
+        ),
+    ]
+
+def page_map():
+    return [
+        title(
+            "Mapa de instalaciones",
+            "Ubicaciones de referencia y prioridad de atención.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="map-town",
+                                options=options(
+                                    sorted(read("clientes").comuna.dropna().unique())
+                                ),
+                                placeholder="Todas las comunas",
+                            ),
+                            md=6,
+                        ),
+                        dbc.Col(
+                            dcc.Dropdown(
+                                id="map-level",
+                                options=options(COLORS),
+                                placeholder="Todas las prioridades",
+                                searchable=False,
+                            ),
+                            md=6,
+                        ),
+                    ],
+                    className="g-2 mb-3",
+                ),
+                html.Div(id="map-content"),
+            ]
+        ),
+    ]
+
+
+def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("map-content", "children"),
+        Input("map-town", "value"),
+        Input("map-level", "value"),
+    )
+    def filter_map(town, level):
+        return map_content(town, level)

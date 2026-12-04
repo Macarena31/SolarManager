@@ -14,7 +14,9 @@ import pandas as pd
 
 import pandas as pd
 
-df = pd.read_csv("datos_originales/se_netbilling(in).csv", sep=";", decimal=",")
+df = pd.read_csv(
+    "ingenieria_datos/datos_originales/se_netbilling(in).csv", sep=";", decimal=","
+)
 
 df.head()
 ```

@@ -3,11 +3,14 @@ from database import get_client, new_id, insert, event
 from services.fechas import hoy, to_date
 from services.agenda import minutes, hhmm
 from services.tiempo_agenda import estado_jornada
+from services.feriados_chile import esquema_feriados, restriccion_feriado, nombre_feriado
+from datetime import timedelta
 
 VENTANAS = {'Mañana': ('08:30','13:00'), 'Tarde': ('14:00','18:30')}
 ZONAS = {'Villa Alemana':0,'Quilpué':0,'Viña del Mar':1,'Concón':1,'Valparaíso':1,'Quillota':2,'Limache':2,'Olmué':2,'Casablanca':3}
 
 def esquema(con):
+    esquema_feriados(con)
     con.execute('CREATE TABLE IF NOT EXISTS jornada_config (dia INTEGER, jornada TEXT, habilitada INTEGER, inicio TEXT, fin TEXT, max_visitas INTEGER, PRIMARY KEY(dia,jornada))')
     con.execute('CREATE TABLE IF NOT EXISTS jornada_bloqueos (fecha TEXT, jornada TEXT, PRIMARY KEY(fecha,jornada))')
     con.execute('CREATE TABLE IF NOT EXISTS jornada_solicitudes (id INTEGER PRIMARY KEY, cid TEXT, fecha TEXT, jornada TEXT, duracion INTEGER, motivo TEXT, canal TEXT, estado TEXT, aid TEXT, anterior TEXT, visita TEXT)')
@@ -46,12 +49,17 @@ def capacidad(con,fecha,j,cid=None,duracion=None,exclude=None):
     travel=(25 if len(set(towns))<=1 else 40 if len(zones)==1 else 60)*(len(towns)+1) if towns else 0
     margin=30 if towns else 0
     total=minutes(fin)-minutes(ini); used=work+travel+margin
-    temporal = estado_jornada(d,ini,fin,enabled and not blocked)
-    return dict(temporal=temporal,inicio=ini,fin=fin,total=total,trabajo=work,traslado=travel,margen=margin,libre=total-used,n=len(towns),max_visitas=maxv,habilitada=enabled and not blocked, factible=temporal=='Próxima' and used<=total and len(towns)<=maxv, rows=rows)
+    feriado = nombre_feriado(d)
+    restriccion = restriccion_feriado(con, d, j, hoy())
+    motivo_bloqueo = 'Bloqueo particular de la jornada.' if blocked else (restriccion or ('Jornada fuera de la disponibilidad habitual del técnico.' if not enabled else None))
+    habilitada = not motivo_bloqueo
+    temporal = estado_jornada(d,ini,fin,habilitada)
+    return dict(temporal=temporal,inicio=ini,fin=fin,total=total,trabajo=work,traslado=travel,margen=margin,libre=total-used,n=len(towns),max_visitas=maxv,habilitada=habilitada, feriado=feriado, motivo_bloqueo=motivo_bloqueo, factible=temporal=='Próxima' and used<=total and len(towns)<=maxv, rows=rows)
 
 def validar(con,fecha,j,cid,duracion,exclude=None):
     if not 30<=int(duracion)<=480: raise ValueError('Duración inválida.')
     x=capacidad(con,fecha,j,cid,duracion,exclude)
+    if x['motivo_bloqueo']: raise ValueError(x['motivo_bloqueo'])
     if x['temporal'] != 'Próxima': raise ValueError('Solo se pueden proponer o confirmar jornadas futuras que estén habilitadas. Selecciona otra jornada.')
     if not x['factible']: raise ValueError('Capacidad insuficiente (incluye traslados y margen).')
     return x
@@ -92,3 +100,60 @@ def etiqueta_visita(vid,hora):
         esquema(con)
         r=con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?',(vid,)).fetchone()
     return r[0] if r else str(hora)+' (anterior)'
+
+
+# ---------- Preferencias y sugerencias de jornadas ----------
+
+def jornadas_preferidas(cliente):
+    texto = str(cliente.get('disponibilidad_cliente') or '').casefold()
+    if 'mañana' in texto and 'tarde' not in texto:
+        return ('Mañana',)
+    if 'tarde' in texto and 'mañana' not in texto:
+        return ('Tarde',)
+    return tuple(VENTANAS)
+
+
+def dia_preferido(cliente, fecha):
+    texto = str(cliente.get('disponibilidad_cliente') or '').casefold()
+    return 'lunes a viernes' not in texto or fecha.weekday() < 5
+
+
+def evaluar_jornada(con, cliente, fecha, jornada, duracion, anterior=None):
+    d = to_date(fecha)
+    if d is None or jornada not in VENTANAS:
+        return False, 'Selecciona una fecha y una jornada.'
+    if jornada not in jornadas_preferidas(cliente):
+        return False, 'El cliente prefiere la jornada de ' + jornadas_preferidas(cliente)[0].lower() + '.'
+    try:
+        n = int(duracion if duracion is not None else duracion_cliente(cliente))
+        if not 30 <= n <= 480:
+            return False, 'Duración fuera del rango permitido (30–480 min).'
+        x = capacidad(con, d, jornada, cliente['id_cliente'], n, anterior)
+    except (ValueError, TypeError) as exc:
+        return False, str(exc)
+    if x.get('motivo_bloqueo'):
+        return False, x['motivo_bloqueo']
+    if x['temporal'] != 'Próxima':
+        return False, 'Jornada ' + x['temporal'].lower() + '.'
+    if not x['factible']:
+        return False, 'Capacidad insuficiente con la duración, los traslados y el margen previstos.'
+    if not dia_preferido(cliente, d):
+        return False, 'La fecha queda fuera de los días habituales del cliente; requiere coordinación.'
+    return True, f"Compatible · {x['inicio']}–{x['fin']} · {x['libre']} min libres estimados tras incorporar la visita."
+
+
+def sugerir_jornada(con, cliente, fecha, duracion, jornada_actual=None, anterior=None, dias=0):
+    d = to_date(fecha)
+    if d is None:
+        return None
+    jornadas = list(jornadas_preferidas(cliente))
+    if jornada_actual in jornadas:
+        jornadas.remove(jornada_actual)
+        jornadas.insert(0, jornada_actual)
+    for i in range(dias + 1):
+        candidata = d + timedelta(days=i)
+        for j in jornadas:
+            ok, _ = evaluar_jornada(con, cliente, candidata, j, duracion, anterior)
+            if ok:
+                return str(candidata), j
+    return None

@@ -10,7 +10,17 @@ from services.fechas import hoy, to_date, modo_reloj
 from services.tiempo_agenda import ahora, estado_visita, permite_registrar
 from services.capacidad_jornadas import esquema, capacidad, ventana, VENTANAS, jornada_hora
 from services.perfiles import direccion
+from services.feriados_chile import nombre_feriado, restriccion_feriado
 from components.comunes import opener, link_cliente, link_direccion, empty
+
+from dash import Input
+from dash import Output
+from dash import ctx
+from dash import dcc
+from dash import no_update
+from components.comunes import options
+from components.comunes import panel
+from components.comunes import title
 
 MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 ABIERTAS = ('Confirmada', 'Agendada')
@@ -78,6 +88,7 @@ def detalle_jornada(fecha, scope='modal'):
                 html.Span(temporal,className='agenda-temporal '+{'Próxima':'agenda-next','En curso':'agenda-running','Finalizada':'agenda-finished','Bloqueada':'agenda-blocked'}[temporal]),
                 html.Div(f"{x['n']} de {x['max_visitas']} visitas · {used}/{x['total']} min comprometidos", className='small'),
                 dbc.Progress(value=percent,color='danger' if x['libre']<0 else 'success',className='my-2'),
+                html.Div(x['motivo_bloqueo'],className='small muted') if x['motivo_bloqueo'] else None,
                 html.Div(available,className='fw-semibold'),
                 html.Div(f'{pendientes} visita(s) pendiente(s) de registrar resultado',className='text-warning fw-semibold') if pendientes else None,
                 html.Div(f'Sobrecarga estimada: {exceso} min. Revisar compromisos; no se cancelan automáticamente.',className='text-danger small') if exceso else None,
@@ -147,7 +158,11 @@ def vista_calendario(mode, anchor):
             for day in week:
                 rows=visitas_dia(con,day)
                 blocked={r[0] for r in con.execute('SELECT jornada FROM jornada_bloqueos WHERE fecha=?',(str(day),))}
+                feriado = nombre_feriado(day)
+                feriado_bloqueos = {j for j in VENTANAS if restriccion_feriado(con, day, j, hoy())}
                 entries=[]
+                if feriado:
+                    entries.append(html.Div('Feriado: '+feriado, className='day-blocked', title=feriado))
                 if blocked:
                     text='Día bloqueado' if blocked==set(VENTANAS) else 'Bloqueado: '+' / '.join(j for j in VENTANAS if j in blocked)
                     entries.append(html.Div(text,className='day-blocked'))
@@ -161,6 +176,85 @@ def vista_calendario(mode, anchor):
                 if len(rows)>3:
                     entries.append(html.Small(f'+{len(rows)-3} visitas',className='agenda-more'))
                 cells.append(html.Div([html.Button(str(day.day),id={'type':'open-modal','kind':'day','key':str(day)},n_clicks=0,type='button',className='calendar-day-link agenda-day-target',title=f'Abrir jornada {day:%d/%m/%Y}'),*entries],
-                    className='day-cell agenda-day-cell'+(' other-month' if mode=='Mes' and day.month!=d.month else '')+(' current-day' if day==hoy() else '')+(' fully-blocked' if blocked==set(VENTANAS) else '')+(' agenda-past-day' if day<hoy() else '')))
+                    className='day-cell agenda-day-cell'+(' other-month' if mode=='Mes' and day.month!=d.month else '')+(' current-day' if day==hoy() else '')+(' fully-blocked' if (blocked | feriado_bloqueos)==set(VENTANAS) else '')+(' agenda-past-day' if day<hoy() else '')))
             grid.append(html.Div(cells,className='calendar-grid'))
     return [html.H5(f'{MESES[d.month]} {d.year}' if mode=='Mes' else f'Semana {weeks[0][0]:%d/%m} – {weeks[0][-1]:%d/%m}'),*grid]
+
+
+# ---------- Vista y callbacks de página ----------
+
+def calendar_content(mode, anchor):
+    from components.calendario import vista_calendario
+    return vista_calendario(mode, anchor)
+
+def page_calendar():
+    return [
+        title(
+            "Calendario",
+            "Selecciona un día para ver sus jornadas o una visita para preparar la intervención.",
+        ),
+        panel(
+            [
+                dbc.Row(
+                    [
+                        dbc.Col(
+                            dcc.RadioItems(
+                                id="calendar-mode",
+                                options=options(["Mes", "Semana", "Día"]),
+                                value="Día",
+                                persistence=True,
+                                persistence_type="session",
+                                inline=True,
+                                inputStyle={"marginRight": "5px"},
+                                labelStyle={"marginRight": "15px"},
+                            ),
+                            md=5,
+                        ),
+                        dbc.Col(
+                            dcc.DatePickerSingle(
+                                id="calendar-anchor",
+                                date=hoy(),
+                                persistence=True,
+                                persistence_type="session",
+                                display_format="DD/MM/YYYY",
+                            ),
+                            md=4,
+                        ),
+                        dbc.Col(
+                            html.Div([
+                                dbc.Button("Hoy", id="calendar-today", color="secondary", outline=True, size="sm"),
+                                dbc.Button("Mañana", id="calendar-tomorrow", color="success", outline=True, size="sm"),
+                            ], className="d-flex gap-2"),
+                            md=3,
+                        ),
+                    ],
+                    className="g-2 mb-3",
+                ),
+                dcc.Interval(id="agenda-pulso",interval=60000,n_intervals=0),
+                html.Div(id="calendar-content"),
+            ]
+        ),
+    ]
+
+
+def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("calendar-content", "children"),
+        Input("calendar-mode", "value"),
+        Input("calendar-anchor", "date"),
+        Input("agenda-pulso", "n_intervals"),
+    )
+    def filter_calendar(mode, anchor, pulso):
+        return calendar_content(mode, anchor)
+
+    @app.callback(
+        Output("calendar-anchor", "date"),
+        Output("calendar-mode", "value"),
+        Input("calendar-today", "n_clicks"),
+        Input("calendar-tomorrow", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def calendar_today(n, tomorrow):
+        if ctx.triggered_id == "calendar-tomorrow" and tomorrow:
+            return str(hoy()+timedelta(days=1)), "Día"
+        return (str(hoy()), "Día") if ctx.triggered_id == "calendar-today" and n else (no_update, no_update)

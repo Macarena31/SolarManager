@@ -7,7 +7,7 @@ from unittest.mock import patch
 import database
 from config import DB
 from services.agenda import book, check_slot, visit_change
-from services.contactos import register_contact
+from services.gestion_comunicaciones import register_contact
 from services.mantenimientos import register_maintenance
 from services.clientes import cartera
 from services.fechas import hoy

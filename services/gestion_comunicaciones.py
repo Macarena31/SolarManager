@@ -6,6 +6,7 @@ from services.capacidad_jornadas import esquema, solicitar, responder, ventana, 
 from services.fechas import to_date
 from urllib.parse import urlencode, quote
 import re
+from services.agenda import book
 
 PREVENTIVAS={'Mantención vencida','Mantención próxima'}
 
@@ -48,10 +49,12 @@ def es_remota(con,sid):
     preparar_esquema(con)
     return bool(con.execute('SELECT 1 FROM solicitud_remota WHERE sid=?',(sid,)).fetchone())
 
-def resolver(con,sid,respuesta,nota=''):
+def resolver(con,sid,respuesta,nota='',*,canal_contacto=None,destino_confirmacion=None):
     preparar_esquema(con)
     r=con.execute('SELECT * FROM jornada_solicitudes WHERE id=?',(sid,)).fetchone()
     if not r or r['estado']!='Pendiente': raise ValueError('Solicitud no pendiente.')
+    canal=canal_contacto or r['canal']
+    if canal not in ('Correo','WhatsApp','Teléfono'): raise ValueError('Canal de contacto inválido.')
     remote=es_remota(con,sid); vid=None
     if remote:
         if respuesta not in ('Conectividad restablecida','Persiste el problema','Sin respuesta'): raise ValueError('Respuesta inválida.')
@@ -66,10 +69,13 @@ def resolver(con,sid,respuesta,nota=''):
         for aid in aids:
             current=con.execute('SELECT gestion FROM gestion_alertas WHERE id_alerta=?',(aid,)).fetchone()
             if not current or current[0] not in ('Descartada','Atendida'):
-                guardar_decision(con,aid,'En seguimiento',f'{respuesta}. {nota or ""}'.strip())
+                guardar_decision(con,aid,'En seguimiento' if remote else 'En revisión',f'{respuesta}. {nota or ""}'.strip())
     coid=new_id(con,'contactos','id_contacto','CONT')
-    insert(con,'contactos',dict(id_contacto=coid,id_cliente=r['cid'],id_instalacion=c['id_instalacion'],fecha=str(hoy()),canal=r['canal'],motivo=r['motivo'],respuesta=respuesta,nota=nota or '',id_mantenimiento=None,id_alerta=r['aid']))
+    insert(con,'contactos',dict(id_contacto=coid,id_cliente=r['cid'],id_instalacion=c['id_instalacion'],fecha=str(hoy()),canal=canal,motivo=r['motivo'],respuesta=respuesta,nota=nota or '',id_mantenimiento=None,id_alerta=r['aid']))
     event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación',r['motivo'],f'{respuesta}. {nota or ""}',coid)
+    if vid and respuesta == 'Aceptada':
+        from services.confirmacion_visitas import encolar_confirmacion
+        encolar_confirmacion(con, sid, destino_confirmacion)
     return vid
 
 def mensaje(con,r):
@@ -157,6 +163,8 @@ def editar_solicitud(con, sid, fecha, jornada, duracion, motivo, canal):
     motivo = r['motivo'] if linked else str(motivo or r['motivo']).strip()
     event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación','Solicitud modificada',
           f"Anterior: {r['fecha']} / {r['jornada']} / {r['duracion']} min / {r['motivo']} / {r['canal']}. Nueva: {fecha} / {jornada} / {duracion} min / {motivo} / {canal}.",str(sid))
+    from services.gmail_operativo import invalidar_envios
+    invalidar_envios(con,sid)
     con.execute('UPDATE jornada_solicitudes SET fecha=?,jornada=?,duracion=?,motivo=?,canal=? WHERE id=?', (fecha,jornada,duracion,motivo,canal,sid))
 
 
@@ -165,6 +173,8 @@ def cancelar_solicitud(con, sid, nota):
     nota = str(nota or '').strip()
     if not nota:
         raise ValueError('Indica el motivo de cancelación.')
+    from services.gmail_operativo import invalidar_envios
+    invalidar_envios(con,sid)
     con.execute("UPDATE jornada_solicitudes SET estado='Cancelada' WHERE id=?",(sid,))
     c = get_client(r['cid'],con)
     event(con,r['cid'],c['id_instalacion'],hoy(),'Comunicación','Solicitud cancelada',nota,str(sid))
@@ -193,3 +203,50 @@ def ampliar_visita(con, vid, aids, duracion, canal):
     sid=iniciar(con,v['id_cliente'],aids,False,v['fecha'],jornada,duracion,motivo,canal,vid)
     con.execute('UPDATE jornada_solicitudes SET motivo=? WHERE id=?',(motivo,sid))
     return sid
+
+
+# ---------- Registro de contacto manual (flujo anterior) ----------
+
+def register_contact(con, cid, channel, response, fecha, hora, note, aid=None):
+    c = get_client(cid, con)
+    iid = c["id_instalacion"]
+    if channel not in ["WhatsApp", "Correo", "Teléfono"] or response not in [
+        "Aceptada",
+        "Rechazada",
+        "Postergada",
+        "Sin respuesta",
+    ]:
+        raise ValueError("Selecciona un canal y una respuesta.")
+    motivo = "Coordinación de visita"
+    if aid:
+        a = con.execute(
+            "SELECT tipo_alerta,id_cliente FROM alertas WHERE id_alerta=?", (aid,)
+        ).fetchone()
+        if not a or a["id_cliente"] != cid:
+            raise ValueError("La alerta no corresponde al cliente.")
+        motivo = a["tipo_alerta"]
+    vid = None
+    if response == "Aceptada":
+        vid = book(
+            con, cid, fecha, hora, 90, motivo, aid, "Aceptación simulada registrada."
+        )
+    coid = new_id(con, "contactos", "id_contacto", "CONT")
+    detail = f"Respuesta simulada: {response}. Propuesta: {fecha or 'sin fecha'} {hora or ''}. {note or ''}"
+    insert(
+        con,
+        "contactos",
+        dict(
+            id_contacto=coid,
+            id_cliente=cid,
+            id_instalacion=iid,
+            fecha=str(hoy()),
+            canal=channel,
+            motivo=motivo,
+            respuesta=response,
+            nota=detail,
+            id_mantenimiento=None,
+            id_alerta=aid,
+        ),
+    )
+    event(con, cid, iid, hoy(), "Comunicación", motivo, f"{channel}: {detail}", coid)
+    return coid, vid

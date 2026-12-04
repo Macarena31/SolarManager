@@ -93,9 +93,19 @@ def registrar_intervencion(con,cid,vid,f):
         if ta>=tb or tb>ahora(): raise ValueError('Comprueba que inicio y fin sean horas reales ya transcurridas.')
         snapshots={'inicio':ta.isoformat(),'fin':tb.isoformat(),'antes':medicion(con,c['id_instalacion'],ta,True),'despues':medicion(con,c['id_instalacion'],tb,False)}
     casos=casos_vinculados(con,vid)
+    from services.recuperacion_simulada import opciones_recuperacion, registrar_efectos
+    tipos=list(dict.fromkeys(f.get('maint-simular') or []))
+    permitidos=opciones_recuperacion(con,cid,casos,vid)
+    if any(t not in permitidos for t in tipos): raise ValueError('Selecciona únicamente problemas energéticos activos de esta intervención.')
+    if tipos and (modo_reloj()!='real' or ACTIVIDADES[4] not in acts or result not in RESULTADOS[:2]):
+        raise ValueError('La corrección sintética requiere modo real, reparación correctiva y resultado completado o en seguimiento.')
+    if tipos and not vid:
+        casos=[dict(r) for r in con.execute("SELECT * FROM alertas WHERE id_cliente=? AND estado='Activa' AND origen='Monitoreo energético'",(cid,)) if r['tipo_alerta'] in tipos]
     preventiva=ACTIVIDADES[0] in acts
     kind='Preventivo' if preventiva else 'Correctivo' if ACTIVIDADES[4] in acts else 'Preventiva parcial' if ACTIVIDADES[1] in acts else 'Inspección'
     mid=register_maintenance(con,cid,kind,d,obs or 'Sin observaciones adicionales',' / '.join(acts),result,ACTIVIDADES[2] in acts,vid)
+    if modo_reloj()=='real':
+        registrar_efectos(con,mid=mid,cid=cid,iid=c['id_instalacion'],tipos=tipos,limpieza=ACTIVIDADES[2] in acts)
     for r in casos:
         if r['tipo_alerta'] in PREVENTIVAS:
             if preventiva: guardar_decision(con,r['id_alerta'],'Atendida','Mantención preventiva completada.')

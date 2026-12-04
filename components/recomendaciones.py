@@ -27,6 +27,13 @@ from services.gestion_recomendaciones import (
     vista_previa,
 )
 
+from dash import Input
+from dash import Output
+from dash import State
+from services.gestion_recomendaciones import aplicar_criterio
+from dash import ctx
+from dash import no_update
+
 CATEGORIAS = [
     ("Todas", "todas"),
     ("Problemas técnicos", "tecnico"),
@@ -205,7 +212,7 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
             html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+iid),html.Small(r.comuna,className='d-block muted')]),
             html.Div([html.Strong(tipo,style={'color': {'Interrupción':'#b83d35','Pérdida comprobada':'#925a12','Verificación remota':'#365a76'}.get(tipo,'#43574e')}),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
             html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
-            html.Div([html.Strong(op['estado'] if status!='historial' else ' / '.join(dict.fromkeys(g.gestion))),html.Small(razon,className='d-block muted')]),
+            html.Div([html.Strong(op['estado'] if status!='historial' else ' / '.join(dict.fromkeys(g.gestion))),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='historial' else html.Small(razon,className='d-block muted')]),
             opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
         ])
     return [
@@ -227,7 +234,8 @@ def vista_caso_integrado(key):
     op=situacion(g,contexto_operativo())
     evidencias=[]
     for x in g.itertuples():
-        evidencias.append([x.tipo_alerta,x.descripcion,pd.Timestamp(x.fecha_deteccion).strftime('%d/%m/%Y'),f'{x.estado} / {x.gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
+        gestion = 'Por recoordinar' if str(x.id_alerta) in op['reintentos'] else x.gestion
+        evidencias.append([x.tipo_alerta,x.descripcion,pd.Timestamp(x.fecha_deteccion).strftime('%d/%m/%Y'),f'{x.estado} / {gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
     actions=[opener('analisis-caso',f'{cid}|{category}|{ids}','Análisis energético',color='success',outline=True),opener('pauta-tecnica',f'{cid}|rec|{ids}','Ver pauta técnica',outline=True)]
     activos=g[g.estado.eq('Activa') & ~g.gestion.isin(['Descartada','Atendida'])]
     if op['pendientes'] and not activos.empty:
@@ -235,7 +243,7 @@ def vista_caso_integrado(key):
     elif op['todos'] <= op['cubiertos']:
         pass
     elif not op['visitas'] and not activos.empty and op['estado']!='En seguimiento energético':
-        actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Coordinar atención',color='success'))
+        actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Proponer nueva fecha' if op['ultima'] else 'Coordinar atención',color='success'))
     visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas']]
     if visits and not op['todos'] <= op['cubiertos']:
         visits.append(html.Small('Hay una visita cuyo alcance no incluye todos estos casos. Revisa la duración y confirma la ampliación con el cliente.',className='text-warning d-block'))
@@ -251,7 +259,9 @@ def vista_caso_integrado(key):
         html.H6('Evidencia técnica'),table(['Problema','Evidencia','Detección','Estado técnico / gestión','Detalle'],evidencias),
         html.P(f"Déficit registrado: {fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'} · {r.dias_validos}/7 días con datos",className='mt-3'),
         html.H6('Acción recomendada'),html.P(advice),
-        html.H6('Situación operativa'),html.P(op['estado']),*visits,
+        html.H6('Situación operativa'),html.P(op['estado']),
+        html.P(op['antecedente'],className='muted') if op['antecedente'] else html.Div(),
+        opener('resultado-solicitud',op['ultima']['id'],'Ver gestión anterior',outline=True) if op['ultima'] else html.Div(),*visits,
         html.Div(actions,className='d-flex flex-wrap gap-2 mt-3'),
     ]
 
@@ -374,3 +384,59 @@ def exploration_content(loss, days):
             className="muted d-block mb-3",
         ),
     ]
+
+
+# ---------- Vista y callbacks de página ----------
+
+def registrar_callbacks_pagina(app):
+    @app.callback(
+        Output("rec-content", "children"),
+        Output("rec-page", "active_page"),
+        Output("rec-page", "max_value"),
+        Input("rec-order", "value"),
+        Input("rec-status", "value"),
+        Input("rec-type", "value"),
+        Input("rec-page", "active_page"),
+        Input("rec-size", "value"),
+        Input("rec-search", "value"),
+    )
+    def filter_recommendations(criterion, status, category, page, size, search):
+        if ctx.triggered_id != "rec-page":
+            page = 1
+        return recommendations_content(criterion, status, category, page, size, search)
+
+    @app.callback(
+        Output("expl-content", "children"),
+        Input("expl-loss", "value"),
+        Input("expl-days", "value"),
+        Input("expl-feedback", "children"),
+    )
+    def filter_exploration(loss, days, feedback):
+        return exploration_content(loss, days)
+
+    @app.callback(
+        Output("expl-confirm", "displayed"),
+        Input("expl-apply", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def confirm_criterion(n):
+        return bool(n)
+
+    @app.callback(
+        Output("expl-feedback", "children"),
+        Input("expl-confirm", "submit_n_clicks"),
+        State("expl-loss", "value"),
+        State("expl-days", "value"),
+        prevent_initial_call=True,
+    )
+    def save_criterion(n, loss, days):
+        if not n:
+            return no_update
+        try:
+            added, removed = aplicar_criterio(loss, days)
+            return dbc.Alert(
+                f"Criterio guardado. {added} incorporados, {removed} retirados. Consulta Recomendaciones.",
+                color="success",
+            )
+        except Exception as e:
+            return dbc.Alert(str(e), color="danger")

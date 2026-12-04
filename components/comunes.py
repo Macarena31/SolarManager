@@ -6,6 +6,8 @@ from config import COLORS
 from database import read
 
 
+
+
 def action(kind, key, label, color="primary", **kwargs):
     return dbc.Button(
         label,
@@ -121,4 +123,16 @@ def link_direccion(iid, texto, contexto):
         type="button",
         className="context-link address-link",
         title="Ver ubicación en el mapa",
+    )
+
+
+# ---------- Vista y callbacks de página ----------
+
+def home_link(key, label):
+    return html.Button(
+        label,
+        id={"type": "home-nav", "key": key},
+        n_clicks=0,
+        className="context-link home-link",
+        type="button",
     )

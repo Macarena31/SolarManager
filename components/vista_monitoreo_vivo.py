@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 import pandas as pd
 from components.comunes import client_options, panel, kpi, empty, opener
 from components.graficos import stylefig
-from database import get_client
+from database import get_client, connection
 from services.monitoreo_vivo import serie, resumen
 from services.generacion_energetica import reloj, ZONA, PASO
 from services.gestion_recomendaciones import criterio_actual
@@ -64,18 +64,36 @@ def contenido(cid):
     for col,label,color,dash in [('potencia_esperada_kw','Esperada','#8296A5','dash'),('potencia_observada_kw','Observada','#16845b','solid')]:
         fig.add_scatter(x=plot.index,y=plot[col],name=label,mode='lines+markers',line=dict(color=color,dash=dash,width=2),marker=dict(size=3),connectgaps=False)
     fig.update_layout(yaxis_title='Potencia (kW)',xaxis_title='Hora de Chile',height=340)
+    from services.recuperacion_simulada import ultimos_efectos, evidencia_recuperacion
+    with connection() as con:
+        cambios=ultimos_efectos(iid,con)
+        recientes=[]
+        vistos=set()
+        for cambio in cambios:
+            if cambio['tipo'] in vistos: continue
+            vistos.add(cambio['tipo'])
+            estado,dias=evidencia_recuperacion(con,iid,cambio['efecto_utc'],cambio['tipo'],momento=now)
+            recientes.append((cambio,estado,dias))
+    def marcar_cambios(figura):
+        instantes=sorted({x['efecto_utc'] for x in cambios if int(data.instante_utc.min())<=x['efecto_utc']<=stamp})
+        for ts in instantes:
+            figura.add_shape(type='line',x0=datetime.fromtimestamp(ts,ZONA),x1=datetime.fromtimestamp(ts,ZONA),y0=0,y1=1,yref='paper',line=dict(color='#426BBA',dash='dot',width=2))
+    marcar_cambios(fig)
     fig=stylefig(fig)
     rendimiento=plot.potencia_observada_kw.div(plot.potencia_esperada_kw.where((plot.potencia_esperada_kw>=0.1)&(plot.irradiancia_w_m2>=100)))*100
     fig_r=go.Figure(go.Scatter(x=plot.index,y=rendimiento,mode='lines+markers',marker=dict(size=3),line=dict(color='#16845b',width=2),name='Rendimiento',connectgaps=False))
     fig_r.add_hline(y=umbral,line_dash='dash',line_color='#d99321',annotation_text=f'Referencia {umbral:g}%')
     fig_r.update_layout(yaxis_title='Rendimiento (%)',xaxis_title='Hora de Chile',height=280)
+    marcar_cambios(fig_r)
     fig_r=stylefig(fig_r)
     def indicador(label,value,sub='',cl=''):
         return dbc.Col(panel([html.Div(label,className='muted small'),html.Div(value,className='kpi '+cl),html.Small(sub,className='muted')]),xs=12,sm=6,lg=3)
     return [html.P(f'Cartera emulada: {total} instalaciones · Último ciclo: {conectadas} en línea, {offline} sin comunicación.' if ciclo and now.timestamp()-ciclo<=3*PASO else f'Cartera emulada: {total} instalaciones · Sin ciclo reciente.',className='muted'),
         dbc.Alert([html.Strong(titulo),html.Div(detalle),html.Div('Estado de comunicación: '+('En línea' if online else 'Sin actualización / comunicación')),html.Div('Último ciclo del emulador: '+dt(stamp)),html.Div('Última transmisión del inversor: '+(dt(last) if last else 'Sin recepción desde el inicio del emulador')),antecedentes,opener('pauta-tecnica',f'{cid}|vivo|','Ver pauta técnica',outline=True,className='mt-2')],color=color),
         dbc.Row([indicador('Potencia observada',fmt(r.potencia_observada_kw,'kW') if online else 'Sin dato',f'{r.potencia_observada_kw-r.potencia_esperada_kw:+.2f} kW vs. esperada' if evaluable else ''),indicador('Potencia esperada',fmt(r.potencia_esperada_kw,'kW') if not stale else 'Sin dato','Según condiciones simuladas'),indicador('Rendimiento instantáneo',fmt(ratio,'%') if evaluable else 'No evaluable',f'{ratio-umbral:+.1f} puntos vs. referencia {umbral:g}%' if evaluable else 'Sin base suficiente', 'text-danger' if evaluable and ratio<umbral else ''),indicador('Irradiancia simulada',fmt(r.irradiancia_w_m2,'W/m²') if not stale else 'Sin dato','Radiación solar disponible')],className='g-2 mb-3'),
-        html.H6('Potencia observada y esperada'),dcc.Graph(config={"displayModeBar": False}, figure=fig),html.H6('Rendimiento relativo instantáneo'),dcc.Graph(config={"displayModeBar": False}, figure=fig_r),html.Small('Últimas 240 muestras emuladas disponibles. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.',className='muted')]
+        html.H6('Potencia observada y esperada'),dcc.Graph(config={"displayModeBar": False}, figure=fig),html.H6('Rendimiento relativo instantáneo'),dcc.Graph(config={"displayModeBar": False}, figure=fig_r),
+        dbc.Alert([html.Strong('Seguimiento de intervenciones emuladas'),html.Ul([html.Li([html.Strong(c['tipo']+': '),estado,html.Small(f" · {c['mid']} · {dt(c['efecto_utc'])} · {dias} días completos consecutivos",className='d-block muted')]) for c,estado,dias in recientes]),html.Small('Línea azul punteada: instante del cambio sintético, si está dentro del gráfico. Se requieren cinco minutos de muestras válidas para mejora reciente y tres días completos para seguimiento diario. No certifica una reparación real.')],color='info') if recientes else None,
+        html.Small('Últimas 240 muestras emuladas disponibles. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.',className='muted')]
 
 
 def registrar_callbacks(app):

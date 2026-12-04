@@ -30,12 +30,12 @@ class Rendimiento(unittest.TestCase):
         full = cartera()
         for cid in full.id_cliente:
             expected = full[full.id_cliente.eq(cid)].reset_index(drop=True)
-        actual = cartera(cid).reset_index(drop=True)
+            actual = cartera(cid).reset_index(drop=True)
 
-        actual = actual.astype(object).where(actual.notna(), None)
-        expected = expected.astype(object).where(expected.notna(), None)
+            actual = actual.astype(object).where(actual.notna(), None)
+            expected = expected.astype(object).where(expected.notna(), None)
 
-        assert_frame_equal(actual, expected, check_dtype=False)
+            assert_frame_equal(actual, expected, check_dtype=False)
         with patch("services.clientes.read_filtered", wraps=read_filtered) as spy:
             cartera(full.iloc[0].id_cliente, include_loss=False)
             self.assertFalse(

@@ -1,4 +1,5 @@
 import unittest
+import pandas as pd
 import tempfile
 import shutil
 from pathlib import Path
@@ -17,6 +18,7 @@ class Criterios(unittest.TestCase):
             with patch.object(database,'DB',db):
                 old,new=vista_previa(40,7)
                 before=database.read('alertas')
+                monitoreo_antes=database.read('monitoreo')
                 other=before[~before.tipo_alerta.eq('Bajo rendimiento')].reset_index(drop=True)
                 if old:
                     aid=next(iter(old.values())).id_alerta
@@ -29,7 +31,7 @@ class Criterios(unittest.TestCase):
                 self.assertTrue(other.equals(after[~after.tipo_alerta.eq('Bajo rendimiento')].reset_index(drop=True)))
                 if old:
                     self.assertIn(aid,set(database.read('gestion_alertas').id_alerta))
-                self.assertEqual(len(database.read('monitoreo')),18250)
+                pd.testing.assert_frame_equal(database.read('monitoreo'), monitoreo_antes)
                 with database.connection() as con:
                     self.assertEqual(con.execute('PRAGMA integrity_check').fetchone()[0],'ok')
 

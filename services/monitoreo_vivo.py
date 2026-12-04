@@ -9,13 +9,15 @@ import numpy as np
 import pandas as pd
 from config import FIN
 from database import connection, insert, new_id, event
-from services.generacion_energetica import ZONA, PASO, reloj, limites, semilla, perfil
+from services.generacion_energetica import ZONA, PASO, reloj, limites, semilla
+from services.recuperacion_simulada import esquema_recuperacion, perfil_con_intervenciones
 
 LOG = logging.getLogger(__name__)
 TASAS = {1:.0018,2:.0018,3:.001,4:.001,5:.001,6:.0008,7:.0008,8:.0008,9:.0015,10:.0015,11:.0015,12:.0018}
 
 
 def migrar(con):
+    esquema_recuperacion(con)
     con.execute('''CREATE TABLE IF NOT EXISTS telemetria_simulada (
         id_instalacion TEXT NOT NULL, instante_utc INTEGER NOT NULL,
         potencia_esperada_kw REAL NOT NULL, potencia_observada_kw REAL,
@@ -75,7 +77,8 @@ def plan(con, i, dia):
         dirt *= .25
     # Las limpiezas del día anterior se aplican al siguiente día de simulación.
     clean = con.execute('''SELECT 1 FROM mantenimientos WHERE id_instalacion=? AND fecha=?
-        AND limpieza_paneles IN (1,'1','True') AND estado='Realizado' LIMIT 1''',(iid,str(dia-timedelta(days=1)))).fetchone()
+        AND limpieza_paneles IN (1,'1','True') AND estado='Realizado'
+        AND NOT EXISTS (SELECT 1 FROM recuperacion_simulada r WHERE r.mid=mantenimientos.id_mantenimiento AND r.objetivo='limpieza') LIMIT 1''',(iid,str(dia-timedelta(days=1)))).fetchone()
     dirt = 0 if clean else min(.25,dirt+TASAS[dia.month])
     incidents = con.execute('''SELECT tipo_incidente,factor_generacion FROM incidentes
         WHERE id_instalacion=? AND fecha_inicio<=? AND (fecha_resolucion IS NULL OR fecha_resolucion>?)''',(iid,d,d)).fetchall()
@@ -93,16 +96,17 @@ def consolidar(con,i,dia):
     p=plan(con,i,dia)
     if p.get('inicio_parcial'):
         return False  # No evaluar como día completo una instalación incorporada a mitad de jornada.
-    v=perfil(dia,p); dt=PASO/3600
+    v=perfil_con_intervenciones(con,dia,p); dt=PASO/3600
     expected=float(v['expected'].sum()*dt); simulated=float(v['simulated'].sum()*dt)
-    observed=None if p['offline'] else simulated
+    observed=None if v['offline'].any() else simulated
+    comunicacion='Sin comunicación' if v['offline'].all() else 'Comunicación parcial' if v['offline'].any() else 'Operativo'
     ratio=None if observed is None or expected<=0 else observed/expected*100
     met=dict(id_instalacion=iid,fecha=d,temperatura_media_c=float(v['ambient'].mean()),temperatura_maxima_c=float(v['ambient'].max()),precipitacion_mm=p['rain'],viento_medio_ms=p['wind'],humedad_media_pct=p['humidity'],nubosidad_media_pct=p['cloud'],irradiacion_horizontal_kwh_m2=float(v['horizontal'].sum()*dt/1000),irradiacion_panel_kwh_m2=float(v['irradiance'].sum()*dt/1000))
     if not con.execute('SELECT 1 FROM meteorologia WHERE id_instalacion=? AND fecha=?',(iid,d)).fetchone():
         insert(con,'meteorologia',met)
-    insert(con,'monitoreo',dict(**met,temperatura_modulo_max_c=float(v['module'].max()),energia_esperada_kwh=expected,energia_observada_kwh=observed,estado_comunicacion='Sin comunicación' if p['offline'] else 'Operativo',rendimiento_pct=ratio,perdida_pct=None if ratio is None else max(0,100-ratio)))
+    insert(con,'monitoreo',dict(**met,temperatura_modulo_max_c=float(v['module'].max()),energia_esperada_kwh=expected,energia_observada_kwh=observed,estado_comunicacion=comunicacion,rendimiento_pct=ratio,perdida_pct=None if ratio is None else max(0,100-ratio)))
     if not con.execute('SELECT 1 FROM control_simulacion WHERE id_instalacion=? AND fecha=?',(iid,d)).fetchone():
-        insert(con,'control_simulacion',dict(id_instalacion=iid,fecha=d,suciedad_pct=p['dirt']*100,degradacion_pct=(1-p['degradation'])*100,factor_falla=p['fault'],energia_simulada_kwh=simulated))
+        insert(con,'control_simulacion',dict(id_instalacion=iid,fecha=d,suciedad_pct=float(v['dirt'][-1])*100,degradacion_pct=(1-p['degradation'])*100,factor_falla=float(v['fault'][-1]),energia_simulada_kwh=simulated))
     con.execute('INSERT INTO simulacion_consolidaciones VALUES (?,?,?)',(iid,d,'Modelo sintético diario; reconstrucción del mismo perfil de telemetría'))
     return True
 
@@ -170,17 +174,25 @@ def actualizar(ahora=None, refrescar_evidencia=False):
             if i['id_instalacion'] in nuevas:
                 p['inicio_parcial']=stamp
                 con.execute('UPDATE simulacion_plan_diario SET parametros=? WHERE id_instalacion=? AND fecha=?',(json.dumps(p),i['id_instalacion'],str(today)))
-            v=perfil(today,p); a,_=limites(today); idx=(stamp-a)//PASO
+            v=perfil_con_intervenciones(con,today,p); a,_=limites(today); idx=(stamp-a)//PASO
             if not 0<=idx<len(v['t']): continue
-            e=float(v['expected'][idx]); o=None if p['offline'] else float(v['simulated'][idx])
+            e=float(v['expected'][idx]); offline=bool(v['offline'][idx]); o=None if offline else float(v['simulated'][idx])
             status='Sin datos' if o is None else 'Sin irradiancia suficiente' if e<.001 else 'Sin generación' if o<.001 else 'Potencia reducida' if o<e*(1-perdida/100) else 'Generando'
-            con.execute('INSERT OR IGNORE INTO telemetria_simulada VALUES (?,?,?,?,?,?,?,?)',(i['id_instalacion'],stamp,e,o,float(v['irradiance'][idx]),float(v['module'][idx]),'Sin comunicación' if p['offline'] else 'En línea',status))
+            con.execute('INSERT OR IGNORE INTO telemetria_simulada VALUES (?,?,?,?,?,?,?,?)',(i['id_instalacion'],stamp,e,o,float(v['irradiance'][idx]),float(v['module'][idx]),'Sin comunicación' if offline else 'En línea',status))
         return days,daily,len(rows)
 
 
 def iniciar_emulador():
     """El servidor sigue emitiendo aunque se cierre el navegador."""
     actualizar(refrescar_evidencia=True)
+    def notificar():
+        # Una falla de la bandeja no interrumpe la generación de mediciones.
+        try:
+            from services.centro_notificaciones import actualizar_en_servidor
+            actualizar_en_servidor()
+        except Exception:
+            LOG.exception('No se pudo actualizar la bandeja; se reintentará.')
+    notificar()
     def loop():
         from services.mantenimientos import sincronizar_cartera
         last=reloj().date()
@@ -188,6 +200,7 @@ def iniciar_emulador():
             threading.Event().wait(PASO - time.time() % PASO + .05)
             try:
                 actualizar()
+                notificar()
                 now=reloj().date()
                 if now!=last:
                     with connection() as con: sincronizar_cartera(con)
