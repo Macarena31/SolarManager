@@ -33,6 +33,8 @@ def opener(kind, key, label, color="secondary", **kwargs):
 def field(name, label, value=None, typ="text", options=None, **kwargs):
     ident = {"type": "field", "name": name}
     if options is not None:
+        if any("search" in o for o in options if isinstance(o, dict)) and kwargs.get("searchable", True):
+            kwargs["className"] = (kwargs.get("className", "") + " solar-busqueda-cliente").strip()
         control = dcc.Dropdown(
             id=ident, options=options, value=value, clearable=False, **kwargs
         )
@@ -45,13 +47,32 @@ def field(name, label, value=None, typ="text", options=None, **kwargs):
     )
 
 
+def aviso_operativo(mensaje, nivel="warning"):
+    """Aviso compacto persistente y fuente del aviso emergente del navegador.
+
+    No cambia las validaciones ni deshabilita acciones por sí mismo.
+    Los errores de guardado siguen visibles hasta corregirlos.
+    """
+    return html.Div(
+        [html.Span("Error: " if nivel == "error" else "Aviso: ", className="fw-semibold"),
+         html.Span(str(mensaje), className="solar-aviso-texto")],
+        className=f"solar-aviso solar-aviso-{nivel}",
+        **{"data-solar-aviso": nivel},
+    )
+
+
 def options(values):
     return [{"label": str(x), "value": str(x)} for x in values]
 
 
+def opcion_cliente(etiqueta, cid):
+    from services.clientes import normalizar
+    return {"label": etiqueta, "value": cid, "search": normalizar(etiqueta)}
+
+
 def client_options():
     return [
-        {"label": f"{r.nombre_completo} · {r.comuna}", "value": r.id_cliente}
+        opcion_cliente(f"{r.nombre_completo} · {r.comuna}", r.id_cliente)
         for r in read("clientes").sort_values("nombre_completo").itertuples()
         if r.estado_cliente != "Inactivo"
     ]

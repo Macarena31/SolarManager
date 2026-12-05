@@ -7,6 +7,7 @@ from components.comunes import (
     title,
     panel,
     options,
+    opcion_cliente,
     opener,
     link_cliente,
     link_direccion,
@@ -42,7 +43,7 @@ def opciones_busqueda(c, estado="Activo", town=None):
         etiqueta = f"{r.nombre_completo} · {r.id_cliente} · {r.comuna}"
         if estado == "todos":
             etiqueta += " · Archivado" if r.estado_cliente == "Inactivo" else " · Activo"
-        resultado.append({"label": etiqueta, "value": r.id_cliente})
+        resultado.append(opcion_cliente(etiqueta, r.id_cliente))
     return resultado
 
 
@@ -64,6 +65,7 @@ def page_clients(seleccion=None):
                         dbc.Col(
                             dcc.Dropdown(
                                 id="client-search",
+                                className="solar-busqueda-cliente",
                                 options=opciones,
                                 value=seleccion_valida(opciones, seleccion),
                                 placeholder="Escribe nombre, apellido o identificador",

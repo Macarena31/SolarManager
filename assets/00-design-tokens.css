@@ -1,0 +1,100 @@
+/* Identidad intercambiable. Estados operativos independientes. */
+:root, :root[data-solar-theme="verde-original"] {
+    --solar-brand: #164D3D;
+    --solar-action: #176B53;
+    --solar-sun: #E0AA35;
+    --solar-soft: #E7F0EB;
+    --solar-bg: #F4F7F5;
+    --solar-hover: #104F3E;
+    --solar-line: #DCE7E1;
+}
+:root[data-solar-theme="pacifico-solar"] {
+    --solar-brand: #193F48;
+    --solar-action: #216B70;
+    --solar-sun: #E7B95B;
+    --solar-soft: #E2EFEE;
+    --solar-bg: #F6F8F6;
+    --solar-hover: #174F55;
+    --solar-line: #D5E2E3;
+}
+:root[data-solar-theme="sol-del-pacifico"] {
+    --solar-brand: #174B45;
+    --solar-action: #287475;
+    --solar-sun: #E5B653;
+    --solar-soft: #DDECE7;
+    --solar-bg: #F7F8F4;
+    --solar-hover: #1B5759;
+    --solar-line: #D5E3DE;
+}
+
+:root {
+    --solar-text: #263735;
+    --solar-muted: #536663;
+    --solar-surface: #fff;
+    --solar-radius: 10px;
+    --solar-space: 16px;
+    --solar-font: "Segoe UI", Arial, sans-serif;
+    --solar-done: #20563d;
+    --solar-done-bg: #e3f1e8;
+    --solar-confirmed: #1e4976;
+    --solar-confirmed-bg: #dbeafe;
+    --solar-pending: #805315;
+    --solar-pending-bg: #fbefd8;
+    --solar-cancelled: #666;
+    --solar-cancelled-bg: #eee;
+    /* Alias existentes, para conservar compatibilidad. */
+    --green: var(--solar-action);
+    --deep: var(--solar-brand);
+    --bg: var(--solar-bg);
+    --line: var(--solar-line);
+    --muted: var(--solar-muted);
+}
+
+/* Nuevas paletas del laboratorio Órbita. */
+:root[data-solar-theme="espectro-solar"] {
+    --solar-brand: #203F4C;
+    --solar-action: #427E89;
+    --solar-sun: #F1C477;
+    --solar-soft: #E5E0ED;
+    --solar-bg: #F5EEE3;
+    --solar-hover: #315F69;
+    --solar-line: #D8D3DD;
+}
+:root[data-solar-theme="grafito-mineral"] {
+    --solar-brand: #29363E;
+    --solar-action: #607B87;
+    --solar-sun: #E4B66A;
+    --solar-soft: #E3E0EA;
+    --solar-bg: #F3F0EA;
+    --solar-hover: #465F6B;
+    --solar-line: #D7D5DE;
+}
+
+/* Prisma Solar: identidad corporativa y superficies de trabajo. */
+:root[data-solar-theme="prisma-solar"] {
+    --solar-brand: #243A54; --solar-action: #397E83;
+    --solar-sun: #EFC574; --solar-soft: #E8EFF5;
+    --solar-bg: #F2F7F9; --solar-hover: #28656A; --solar-line: #D9E3EA;
+    --solar-text: #243A54; --solar-muted: #536B7D;
+}
+:root {
+    --solar-head-a: #243A54; --solar-head-b: #397E83;
+    --solar-header-ink: var(--solar-brand);
+    --solar-kpi-danger: #B84640; --solar-kpi-warning: #A77428; --solar-kpi-visit: #47799E;
+    --solar-on-action: #fff;
+}
+:root[data-solar-mode="dark"] {
+    color-scheme: dark;
+    --solar-bg: #19212C; --solar-surface: #24303D; --solar-soft: #303F50;
+    --solar-line: #405162; --solar-text: #EDF3F8; --solar-muted: #BCD0DF;
+    --solar-brand: #C9DFF0; --solar-action: #9FD0D3; --solar-hover: #B5E0E1;
+    --solar-header-ink: #243A54; --solar-on-action: #19212C;
+    --solar-kpi-danger: #F08076; --solar-kpi-warning: #EFC574; --solar-kpi-visit: #8CBBDC;
+    --solar-done: #A4E1BC; --solar-done-bg: #254638;
+    --solar-confirmed: #B6D7F7; --solar-confirmed-bg: #293F58;
+    --solar-pending: #F1CC88; --solar-pending-bg: #493B26;
+    --solar-cancelled: #CDD5DD; --solar-cancelled-bg: #37424C;
+    --bs-body-bg: var(--solar-bg); --bs-body-color: var(--solar-text);
+    --bs-border-color: var(--solar-line); --bs-secondary-color: var(--solar-muted);
+    --bs-tertiary-bg: var(--solar-soft); --bs-secondary-bg: var(--solar-surface);
+}

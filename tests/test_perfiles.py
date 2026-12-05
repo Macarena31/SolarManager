@@ -244,3 +244,60 @@ class Perfiles(unittest.TestCase):
                     self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok')
                 self.assertEqual(ficha_para_alta(nuevo)['cantidad_paneles'],f['panels'])
                 with self.assertRaises(ValueError): ficha_para_alta(cid)
+
+
+    def test_edicion_personal_confirmada_y_recuperacion(self):
+        import sqlite3
+        from services.clientes import (valores_personales, cambios_personales,
+            editar_personal, recuperar_personal, leer_cambios_personales)
+        with sqlite3.connect(":memory:") as con:
+            con.row_factory = sqlite3.Row
+            con.executescript("""
+                CREATE TABLE clientes(id_cliente TEXT PRIMARY KEY, id_instalacion TEXT,
+                    nombre_completo TEXT, correo TEXT, telefono TEXT, canal_preferido TEXT,
+                    disponibilidad_cliente TEXT, estado_cliente TEXT, calle TEXT, duracion_estimada_min INT);
+                CREATE TABLE bitacora(id_evento TEXT PRIMARY KEY, id_cliente TEXT, id_instalacion TEXT,
+                    fecha TEXT, categoria TEXT, titulo TEXT, detalle TEXT, id_origen TEXT);
+                INSERT INTO clientes VALUES ('CLI1','INST1','Andrés Ejemplo Silva','old@example.invalid',
+                    '123','Correo','Lunes a viernes · tarde','Activo','Calle 1',135);
+            """)
+            base = valores_personales(database.get_client('CLI1', con))
+            datos = {**base, 'name': 'Andrés Ejemplo'}
+            self.assertEqual(list(cambios_personales(base, datos)), ['name'])
+            self.assertFalse(cambios_personales(base, base))
+            self.assertEqual(valores_personales(database.get_client('CLI1', con)), base)
+            with self.assertRaises(ValueError):
+                cambios_personales(base, {'name': ''})
+            editar_personal(con, 'CLI1', {**datos, 'perfil-calle': 'NO modificar'}, base_esperada=base)
+            evento = con.execute('SELECT * FROM bitacora').fetchone()
+            self.assertEqual(leer_cambios_personales(evento['detalle'])['name']['antes'], base['name'])
+            self.assertFalse(leer_cambios_personales('Evento antiguo sin valores'))
+            with self.assertRaises(ValueError):
+                editar_personal(con, 'CLI1', {'phone': '456'}, base_esperada=base)
+            actual, borrador = recuperar_personal(con, 'CLI1', evento['id_evento'])
+            self.assertEqual(borrador, base)
+            self.assertEqual(actual, datos)
+            self.assertEqual(valores_personales(database.get_client('CLI1', con)), datos)
+            editar_personal(con, 'CLI1', borrador, base_esperada=actual)
+            r = database.get_client('CLI1', con)
+            self.assertEqual(valores_personales(r), base)
+            self.assertEqual((r['calle'], r['duracion_estimada_min']), ('Calle 1', 135))
+            con.execute("UPDATE clientes SET estado_cliente='Inactivo'")
+            with self.assertRaises(ValueError):
+                recuperar_personal(con, 'CLI1', evento['id_evento'])
+
+    def test_busqueda_cliente_sin_tildes(self):
+        import pandas as pd
+        from components.cartera_clientes import opciones_busqueda
+        from services.clientes import normalizar
+        df = pd.DataFrame([
+            {'nombre_completo': 'Andrea Pérez', 'id_cliente': 'CLI1', 'comuna': 'Quilpué', 'estado_cliente': 'Activo'},
+            {'nombre_completo': 'Andrés Muñoz', 'id_cliente': 'CLI2', 'comuna': 'Quilpué', 'estado_cliente': 'Activo'},
+            {'nombre_completo': 'Andrés Muñoz', 'id_cliente': 'CLI3', 'comuna': 'Quilpué', 'estado_cliente': 'Inactivo'},
+        ])
+        for q in ('andre', 'ANDRE', 'André'):
+            opts = opciones_busqueda(df, 'Activo')
+            self.assertEqual({o['value'] for o in opts if normalizar(q) in o['search']}, {'CLI1', 'CLI2'})
+            self.assertTrue(any('Andrés Muñoz' in o['label'] for o in opts))
+        self.assertEqual(len(opciones_busqueda(df, 'Inactivo')), 1)
+        self.assertEqual(len(opciones_busqueda(df, 'Activo', 'Otra')), 0)

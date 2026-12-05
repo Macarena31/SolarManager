@@ -13,8 +13,10 @@ from services.fechas import hoy, to_date
 from services.formatos import fmt, txt
 from components.comunes import (
     action,
+    aviso_operativo,
     badge,
     client_options,
+    opcion_cliente,
     empty,
     field,
     opener,
@@ -24,7 +26,7 @@ from components.comunes import (
 )
 from components.comunes import link_cliente, link_direccion
 from components.mapas import mapa_individual
-from components.graficos import energy_fig
+from components.graficos import energy_fig, evidencia_energia_fig, disponibilidad_evidencia_fig
 from components.calendario import day_rows
 from services.perfiles import ETIQUETAS, EDITABLES, OPCIONES, direccion
 
@@ -41,12 +43,12 @@ def perfil_fields(c=None, campos=None):
 
 def formulario_alta(anterior=None):
     from services.clientes import (catalogo_equipos, ORIENTACIONES, ficha_para_alta,
-                                   clave_direccion, referencia_coordenadas_manual, MOTIVOS_REEMPLAZO)
+                                   clave_direccion, referencia_coordenadas_existente, MOTIVOS_REEMPLAZO)
     c = ficha_para_alta(anterior) if anterior else {}
     ubicacion = clave_direccion(c.get("comuna"), c.get("calle"), c.get("numero_sintetico"))
     meta = ""
     if anterior and c.get("lat") is not None and c.get("lon") is not None and c.get("calle"):
-        meta = referencia_coordenadas_manual(ubicacion, c["lat"], c["lon"])
+        meta = referencia_coordenadas_existente(ubicacion, c["lat"], c["lon"], c.get("fuente_ubicacion"))
     from services.fechas import fecha_visible
     paneles, inversores = catalogo_equipos()
     comunas = sorted(read("instalaciones").comuna.dropna().unique())
@@ -55,8 +57,8 @@ def formulario_alta(anterior=None):
                 for k, v in modelos.items()]
     def fila(*campos):
         return dbc.Row([dbc.Col(c, md=6) for c in campos], className="g-2")
-    cliente = [fila(field("name", "Nombre completo", c.get("nombre_completo")), field("email", "Correo", c.get("correo")),
-                    field("phone", "Teléfono", c.get("telefono"))),
+    cliente = [field("name", "Nombre completo", c.get("nombre_completo")),
+               fila(field("email", "Correo", c.get("correo")), field("phone", "Teléfono", c.get("telefono"))),
                perfil_fields(c, campos=["canal_preferido", "disponibilidad_cliente"])]
     propiedad = [fila(field("comuna", "Comuna", c.get("comuna"), options=options(comunas), searchable=False)),
                  dbc.Row([
@@ -111,16 +113,16 @@ def formulario_alta(anterior=None):
                   *([field("alta-motivo", "Motivo de nuevo registro", options=options(MOTIVOS_REEMPLAZO), searchable=False),
                      html.P("La ficha anterior quedará archivada. Las mediciones, mantenciones y gestiones históricas no se copiarán. En una ampliación o reemplazo se conserva el ciclo preventivo; en otro domicilio se inicia un nuevo ciclo.", className="muted"),
                      html.P(f"Alertas activas en ficha anterior: {alertas_abiertas}. El archivo no equivale a una reparación.", className="muted"),
-                     *[html.P(a, className="text-warning") for a in avisos],
+                     *[aviso_operativo(a, "error") for a in avisos],
                      field("alta-confirmar", "Confirmar archivo de la ficha anterior", "No", options=options(["No", "Sí"]), searchable=False)] if anterior else []),
                   action("add", anterior or "new", "Registrar y archivar ficha anterior" if anterior else "Guardar cliente e instalación", "success", disabled=bool(avisos))]
     tabs = [("cliente", "Cliente", cliente), ("propiedad", "Propiedad", propiedad),
             ("equipo", "Equipamiento", equipo), ("activacion", "Activación", activacion)]
     # Mantener todos los campos montados para preservar valores y State(ALL).
     return [html.P("Completa las cuatro pestañas antes de guardar.", className="muted"),
-            html.P(f"Ficha de origen: {anterior} · {c.get('id_instalacion')} · {c.get('nombre_completo')}. Se asignarán nuevos identificadores al guardar.", className="fw-semibold") if anterior else None,
+            html.P(f"Ficha de origen: {anterior} · {c.get('id_instalacion')} · {c.get('nombre_completo')}. Se asignarán nuevos identificadores al guardar.", className="fw-semibold solar-form-origin") if anterior else None,
             dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label, _ in tabs],
-                     id="alta-tabs", active_tab="cliente"),
+                     id="alta-tabs", active_tab="cliente", className="solar-form-tabs"),
             *[html.Div(body, id="alta-paso-"+key, className="pt-3",
                        style={} if key=="cliente" else {"display":"none"}) for key, _, body in tabs]]
 
@@ -139,7 +141,7 @@ def client_modal(cid):
     actions = html.Div(
         [
             opener("edit", cid, "Editar ficha", outline=True),
-            opener("note", cid, "＋ Agregar nota", "success"),
+            opener("note", cid, "＋ Agregar nota", "success", outline=True),
             opener("maintenance", cid, "Registrar mantención", "success", outline=True),
             opener(
                 "schedule",
@@ -152,7 +154,7 @@ def client_modal(cid):
             ),
             opener("contact", f"{cid}|Correo||ficha", "Correo", outline=True),
         ],
-        className="d-flex flex-wrap gap-2 mb-3",
+        className="client-executive-actions",
     )
     archivada = r.get("estado_cliente") == "Inactivo"
     if archivada:
@@ -160,6 +162,9 @@ def client_modal(cid):
     else:
         actions.children += [opener("add", cid, "Registrar nueva configuración", "success", outline=True),
                              opener("archivar-ficha", cid, "Archivar ficha", outline=True)]
+    if not archivada:
+        botones = list(actions.children)
+        actions.children = [html.Div(botones[i:i+2], className="client-action-group") for i in range(0, len(botones), 2)]
     with connection() as con:
         origen = get_client(cid, con)
         sucesora = con.execute("SELECT id_cliente FROM clientes WHERE ficha_anterior=?", (cid,)).fetchone()
@@ -183,14 +188,15 @@ def client_modal(cid):
         ],
         id={"type": "client-tabs", "cid": cid},
         active_tab="propiedad",
+        className="client-executive-tabs",
     )
-    return [
+    return [html.Div([
         html.Div(
             [
                 html.Span(f"{cid} · {txt(r.get('comuna'))}", className="muted"),
                 html.Span("Archivada", className="muted") if archivada else badge(r["nivel"]),
             ],
-            className="d-flex justify-content-between mb-3",
+            className="client-executive-heading",
         ),
         actions,
         html.Div([
@@ -203,9 +209,28 @@ def client_modal(cid):
             html.Div(
                 client_tab(cid, "propiedad", r=r),
                 id={"type": "client-tab-content", "cid": cid},
+                className="client-executive-content",
             )
         ),
-    ]
+    ], className="client-executive")]
+
+
+def client_history(title, content):
+    return html.Section([
+        html.Div(html.H6(title), className="client-table-heading"),
+        content,
+    ], className="client-table-section client-history")
+
+
+def client_status(value, kind):
+    text = txt(value)
+    key = text.casefold().strip()
+    styles = {
+        "visit": {"realizada": "done", "confirmada": "confirmed", "agendada": "confirmed", "pendiente de registrar resultado": "pending", "cancelada": "cancelled"},
+        "contact": {"aceptada": "done", "sin respuesta": "pending"},
+    }
+    tone = styles.get(kind, {}).get(key, "neutral")
+    return html.Span(text, className="client-history-status client-history-status-" + tone)
 
 
 def client_tab(cid, tab, r=None):
@@ -218,44 +243,43 @@ def client_tab(cid, tab, r=None):
         iid = r["id_instalacion"]
 
         def info(label, value):
-            return dbc.Col(
-                html.Div(
-                    [html.Small(label, className="muted d-block"), html.Strong(value)]
-                ),
-                xs=6,
-                md=4,
-                className="mb-3",
-            )
+            return html.Div([
+                html.Span(label, className="client-table-label"),
+                html.Div(value, className="client-table-value"),
+            ], className="client-table-field")
+
+        def section(title, entries, columns=2, status=None, prefix=None):
+            status_class = {"Al día": "done", "Próximo a vencer": "pending", "Vencido": "overdue"}.get(status, "neutral")
+            return html.Section([
+                html.Div([html.H6(title), html.Span(status, className="client-table-status client-table-status-" + status_class) if status is not None else None], className="client-table-heading"),
+                prefix,
+                html.Div([info(k, v) for k, v in entries], className=f"client-table-grid client-table-cols-{columns}"),
+            ], className="client-table-section")
 
         if tab == "propiedad":
-            perfil = [
-                (ETIQUETAS[k], "Archivado" if k == "estado_cliente" and r.get(k) == "Inactivo" else txt(r.get(k)))
-                for k in ETIQUETAS
-                if k not in ("calle", "numero_sintetico")
-            ]
+            perfil = {
+                k: (ETIQUETAS[k], "Archivado" if k == "estado_cliente" and r.get(k) == "Inactivo" else txt(r.get(k)))
+                for k in ETIQUETAS if k not in ("calle", "numero_sintetico")
+            }
+            contacto = ["canal_preferido", "disponibilidad_cliente", "estado_cliente"]
+            propiedad = ["tipo_propiedad", "pisos", "cubierta", "ubicacion_paneles"]
+            preparacion = ["dificultad_acceso", "duracion_estimada_min", "equipamiento", "observaciones_acceso"]
+            otros = [v for k, v in perfil.items() if k not in contacto + propiedad + preparacion]
             return [
-                html.H5(
-                    link_direccion(
-                        iid,
-                        direccion(
-                            r.get("calle"), r.get("numero_sintetico"), r.get("comuna")
-                        ),
-                        "ficha",
-                    ),
-                    className="mt-3",
-                ),
-                html.Small(
-                    "Dirección referencial · fuente calle: "
-                    + txt(r.get("fuente_calle"))
-                    + " · perfil: "
-                    + txt(r.get("perfil_origen")),
-                    className="muted",
-                ),
-                dbc.Row([info(k, v) for k, v in perfil], className="mt-3"),
-                html.Small(
-                    "Duración orientativa; equipamiento sujeto a evaluación de seguridad.",
-                    className="muted",
-                ),
+                section("Identificación y contacto", [
+                    ("Teléfono", txt(r.get("telefono"))),
+                    ("Correo", txt(r.get("correo"))),
+                    *[perfil[k] for k in contacto],
+                ], prefix=html.Div(info("Dirección", link_direccion(
+                    iid, direccion(r.get("calle"), r.get("numero_sintetico"), r.get("comuna")), "ficha"
+                )), className="client-table-address")),
+                html.Div([
+                    section("Propiedad y montaje", [perfil[k] for k in propiedad], columns=1),
+                    section("Preparación técnica", [perfil[k] for k in preparacion], columns=1),
+                ], className="client-table-pair"),
+                section("Otros datos", otros) if otros else None,
+                html.Small("Dirección referencial · fuente calle: " + txt(r.get("fuente_calle")) + " · perfil: " + txt(r.get("perfil_origen")), className="muted d-block"),
+                html.Small("Duración orientativa; equipamiento sujeto a evaluación de seguridad.", className="muted d-block"),
             ]
         attrs = [
             ("Cliente", cid),
@@ -266,27 +290,57 @@ def client_tab(cid, tab, r=None):
             ("Inversor", txt(r.get("modelo_inversor"))),
             ("Potencia DC", fmt(r.get("potencia_dc_kwp"), 2, " kWp")),
             ("Potencia AC", fmt(r.get("potencia_ac_kw"), 2, " kW")),
-            ("Potencia instalada", fmt(r.get("potencia_instalacion_kw"), 2, " kW")),
             ("Orientación", txt(r.get("orientacion"))),
             ("Inclinación", fmt(r.get("inclinacion_grados"), 0, "°")),
             ("Antigüedad", fmt(r.get("antiguedad_meses"), 1, " meses")),
             ("Fecha instalación", txt(r.get("fecha_instalacion"))),
-            ("Última mantención", txt(r.get("ultima_mantencion"))),
+            ("Última intervención", txt(r.get("ultima_mantencion"))),
+            ("Última preventiva completa", txt(r.get("ultima_preventiva"), "Sin registro en esta ficha")),
             ("Próxima preventiva", txt(r.get("proxima_preventiva"))),
             ("Estado preventivo", txt(r.get("estado_preventivo"))),
             ("Correo", txt(r.get("correo"))),
             ("Teléfono", txt(r.get("telefono"))),
         ]
+        if txt(r.get("base_preventiva_heredada"), "") and txt(r.get("ultima_preventiva"), "") == "":
+            attrs.append(("Referencia preventiva heredada", txt(r.get("base_preventiva_heredada"))))
         return [
-            dbc.Row([info(k, v) for k, v in attrs], className="mt-3"),
-            html.Small(
-                "Datos de demostración. No identifican a los habitantes reales.",
-                className="muted",
-            ),
+            html.Div([html.Span([html.Small(k + ": ", className="muted"), html.Strong(v)]) for k, v in attrs[:3]], className="client-table-identity"),
+            section("Situación de mantenimiento", attrs[12:15] + attrs[18:], columns=3, status=attrs[15][1]),
+            section("Especificaciones fotovoltaicas", [attrs[i] for i in (4, 5, 8, 9, 11, 10)], prefix=html.Div([info(*attrs[i]) for i in (6, 7, 3)], className="client-table-metrics")),
+            html.Small("Datos de demostración. No identifican a los habitantes reales.", className="muted"),
         ]
     if tab == "monitoreo":
+        c = get_client(cid)
+        hist = read_filtered("monitoreo", installation=c["id_instalacion"])
+        if hist.empty:
+            eventos = read_filtered("bitacora", client=cid)
+            altas = eventos.loc[eventos.titulo.eq("Alta en Solar Manager"), "fecha"]
+            from services.fechas import fecha_visible
+            return [html.H6("Aún no hay jornadas completas de generación." if not altas.empty else "Sin historial energético diario."),
+                    html.P("El análisis diario estará disponible cuando se consoliden jornadas completas. La falta de historial no implica ausencia de fallas." if c.get("estado_cliente") != "Inactivo" else "Esta ficha archivada no recibe nuevas mediciones.", className="muted"),
+                    html.Small(f"Fecha de incorporación: {fecha_visible(altas.min())}.", className="muted d-block") if not altas.empty else None,
+                    opener("analisis-caso", f"{cid}|vivo-ficha|", "Consultar monitoreo en vivo", color="link") if c.get("estado_cliente") != "Inactivo" else None]
+        fig = energy_fig(c["id_instalacion"], data=hist)
+        fig.update_layout(font=dict(family="Segoe UI, Arial, sans-serif", color="#536663", size=12),
+                          margin=dict(l=18, r=16, t=12, b=65),
+                          legend=dict(orientation="h", y=-0.22, yanchor="top", traceorder="normal"))
+        fig.update_xaxes(gridcolor="#e0e8e4", automargin=True)
+        fig.update_yaxes(gridcolor="#e0e8e4", automargin=True)
+        for trace in fig.data:
+            name = trace.name or ""
+            if name == "Observada":
+                trace.update(line=dict(color="#287475"), legendrank=10)
+            elif name == "Esperada":
+                trace.update(line=dict(color="#b98223"), legendrank=20)
+            elif name.startswith("Umbral operativo"):
+                trace.update(legendrank=30)
+            elif name == "Día bajo el umbral":
+                trace.update(legendrank=40)
+            elif name.startswith("Sin dato observado"):
+                trace.update(legendrank=50)
         return [
-            dcc.Graph(config={"displayModeBar": False}, figure=energy_fig(get_client(cid)["id_instalacion"])),
+            html.H6("Rendimiento energético", className="client-monitor-title"),
+            dcc.Graph(config={"displayModeBar": False}, figure=fig),
             html.Small(
                 "Producción observada sintética; una interrupción de la línea indica datos faltantes.",
                 className="muted",
@@ -300,7 +354,7 @@ def client_tab(cid, tab, r=None):
         with connection() as con:
             migrar_registro(con)
             detallados={r[0] for r in con.execute("SELECT mid FROM detalle_intervenciones WHERE cid=?",(cid,))}
-        return (
+        return client_history("Historial de mantenciones", (
             table(
                 ["Fecha", "Tipo", "Diagnóstico", "Trabajos", "Detalle"],
                 [
@@ -316,39 +370,51 @@ def client_tab(cid, tab, r=None):
             )
             if len(m)
             else empty()
-        )
+        ))
     if tab == "contactos":
         co = read_filtered("contactos", client=cid).sort_values(
             "fecha", ascending=False
         )
-        return (
+        return client_history("Historial de comunicaciones", (
             table(
                 ["Fecha", "Canal", "Motivo", "Respuesta"],
                 [
-                    [x.fecha, x.canal, txt(x.motivo), txt(x.respuesta)]
+                    [x.fecha, x.canal, txt(x.motivo), client_status(x.respuesta, "contact")]
                     for x in co.itertuples()
                 ],
             )
             if len(co)
             else empty()
-        )
+        ))
     if tab == "bitacora":
         b = read_filtered("bitacora", client=cid).sort_values(
             ["fecha", "id_evento"], ascending=False
         )
+        from services.clientes import CAMPOS_PERSONALES, leer_cambios_personales, TITULO_CAMBIOS_PERSONALES
+        activo = get_client(cid).get("estado_cliente") != "Inactivo"
+        def detalle_evento(x):
+            cambios = leer_cambios_personales(x.detalle) if x.categoria == "Cliente" and x.titulo == TITULO_CAMBIOS_PERSONALES else {}
+            if not cambios:
+                return html.P(txt(x.detalle, ""), className="mb-1")
+            return html.Div([
+                table(["Campo", "Anterior", "Actualizado"], [[CAMPOS_PERSONALES[k][1], v["antes"] or "—", v["despues"] or "—"] for k, v in cambios.items()]),
+                opener("edit-recover", f"{cid}|{x.id_evento}", "Recuperar información anterior", color="link", className="solar-restore-link") if activo else None,
+            ])
         history = (
             html.Div(
                 [
                     html.Div(
                         [
-                            html.Small(
-                                f"{txt(x.fecha)} · {x.categoria}", className="muted"
-                            ),
+                            html.Div([
+                                html.Small(txt(x.fecha), className="muted"),
+                                html.Span(x.categoria, className="client-event-category"),
+                                html.Small(f"Referencia: {x.id_origen}", className="muted client-event-reference") if txt(x.id_origen, "") else None,
+                            ], className="client-event-meta"),
                             html.H6(x.titulo, className="mt-1 mb-1"),
-                            html.P(txt(x.detalle, ""), className="mb-1"),
-                            html.Small(txt(x.id_origen, ""), className="muted"),
+                            detalle_evento(x),
                         ],
-                        className="timeline-event",
+                        className="timeline-event client-event",
+                        **{"data-event-category": str(x.categoria).casefold()},
                     )
                     for x in b.itertuples()
                 ],
@@ -357,7 +423,7 @@ def client_tab(cid, tab, r=None):
             if len(b)
             else empty()
         )
-        return history
+        return client_history(f"Historial de actividad · {len(b)} registros", history)
     if tab == "visitas":
         ag = read_filtered("agenda", client=cid).sort_values(
             ["fecha", "hora"], ascending=False
@@ -365,16 +431,16 @@ def client_tab(cid, tab, r=None):
         visits = (
             table(
                 ["Fecha", "Ventana / hora anterior", "Estado", "Motivo"],
-                [[x.fecha, etiqueta_visita(x.id_visita, x.hora), x.estado, x.motivo] for x in ag.itertuples()],
+                [[x.fecha, etiqueta_visita(x.id_visita, x.hora), client_status(x.estado, "visit"), x.motivo] for x in ag.itertuples()],
             )
             if len(ag)
             else empty()
         )
-        return visits
+        return client_history("Historial de visitas", visits)
     if tab == "alertas":
         a = alert_view(cid)
         if get_client(cid).get("estado_cliente") == "Inactivo":
-            return table(["Tipo", "Prioridad", "Estado al cierre", "Gestión histórica"], [[x.tipo_alerta, x.prioridad, x.estado, x.gestion] for x in a.itertuples()]) if len(a) else empty("Sin antecedentes de alertas.")
+            return client_history("Historial de alertas", table(["Tipo", "Prioridad", "Estado al cierre", "Gestión histórica"], [[x.tipo_alerta, x.prioridad, x.estado, x.gestion] for x in a.itertuples()]) if len(a) else empty("Sin antecedentes de alertas."))
         a = a[a.estado.eq("Activa")]
         alerts = (
             table(
@@ -393,7 +459,7 @@ def client_tab(cid, tab, r=None):
             if len(a)
             else empty("Sin alertas activas.")
         )
-        return alerts
+        return client_history("Alertas de la instalación", alerts)
     return empty()
 
 
@@ -442,11 +508,17 @@ def render_modal_content(context):
         with connection() as con:
             clientes = con.execute("SELECT id_cliente,nombre_completo,id_instalacion,comuna FROM clientes WHERE COALESCE(estado_cliente,'Activo')<>'Inactivo' ORDER BY nombre_completo").fetchall()
         return "Registrar instalación", [
-            opener("add", "new", "Nuevo cliente", "success"),
-            html.Hr(), html.H6("Cliente existente"),
-            field("alta-origen", "Buscar ficha activa", options=[{"label": f"{c['nombre_completo']} · {c['id_cliente']} · {c['id_instalacion']} · {c['comuna']}", "value": c["id_cliente"]} for c in clientes], searchable=True),
-            action("cargar-ficha", "origen", "Cargar datos de la ficha", "success", outline=True),
-            html.P("Utiliza esta opción para ampliación, reemplazo o cambio de domicilio. Se archivará la ficha anterior solo al confirmar el nuevo registro.", className="muted mt-3")]
+            html.P("Selecciona el tipo de registro que deseas realizar.", className="muted"),
+            html.Div([
+                html.Section([html.H6("Nuevo cliente", className="solar-choice-title"),
+                    html.P("Registrar un cliente que todavía no dispone de una ficha en Solar Manager."),
+                    opener("add", "new", "Nuevo cliente", "success")], className="solar-choice"),
+                html.Section([html.H6("Cliente existente", className="solar-choice-title"),
+                    html.P("Ampliación, reemplazo o cambio de domicilio."),
+                    field("alta-origen", "Buscar ficha activa", options=[opcion_cliente(f"{c['nombre_completo']} · {c['id_cliente']} · {c['id_instalacion']} · {c['comuna']}", c["id_cliente"]) for c in clientes], searchable=True),
+                    action("cargar-ficha", "origen", "Cargar datos de la ficha", "success", outline=True)], className="solar-choice"),
+            ], className="solar-choice-grid"),
+            html.P("Utiliza esta opción para ampliación, reemplazo o cambio de domicilio. Se archivará la ficha anterior solo al confirmar el nuevo registro.", className="muted solar-form-info")]
     if kind == "add":
         return "Registrar instalación" if first == "new" else "Registrar nueva configuración", formulario_alta(None if first == "new" else first)
     if kind == "archivar-ficha":
@@ -458,22 +530,42 @@ def render_modal_content(context):
         return "Archivar ficha", [html.H5(c["nombre_completo"]),
             html.P(f"{first} · {c['id_instalacion']} · {n} alertas activas. El archivo no acredita su reparación."),
             html.P("El historial seguirá disponible. Se detendrá el monitoreo y no se ofrecerán nuevas visitas."),
-            *[html.P(a, className="text-warning") for a in avisos],
+            *[aviso_operativo(a, "error") for a in avisos],
             field("archivo-motivo", "Motivo del archivo", typ="textarea", rows=2),
             field("archivo-confirmar", "Confirmar archivo", "No", options=options(["No", "Sí"]), searchable=False),
             action("archivar-ficha", first, "Confirmar archivo", "danger", disabled=bool(avisos))]
-    if kind == "edit":
+    if kind in ("edit", "edit-confirm"):
+        from services.clientes import CAMPOS_PERSONALES, valores_personales, cambios_personales
         c = get_client(first)
+        if c.get("estado_cliente") == "Inactivo":
+            raise ValueError("La ficha está archivada y es de consulta.")
+        base = context.get("edit_base", valores_personales(c))
+        datos = context.get("edit_values", base)
+        cambios = cambios_personales(base, datos, validar=False)
+        if kind == "edit-confirm":
+            return "Confirmar cambios", [
+                html.P(f"{first} · {base['name']}"),
+                table(["Campo", "Información actual", "Nueva información"],
+                      [[CAMPOS_PERSONALES[k][1], v["antes"] or "—", v["despues"] or "—"] for k, v in cambios.items()]),
+                html.P("Solo se modificarán los campos indicados. Los valores anteriores quedarán en la bitácora.", className="muted"),
+                action("edit-confirm", first, "Confirmar cambios", "success", disabled=not cambios),
+            ]
+        campos = []
+        for k, (col, label) in CAMPOS_PERSONALES.items():
+            extra = {"options": options(OPCIONES[col]), "searchable": False} if col in OPCIONES else {}
+            campos.append(html.Div([
+                field(k, label, datos[k] or None, **extra),
+                action("edit-restaurar", f"{first}|{k}", "Restaurar", "link", className="solar-restore-link", style={} if k in cambios else {"display":"none"}),
+            ], className="solar-edit-field"))
         return "Editar ficha del cliente", [
-            field("name", "Nombre completo", c["nombre_completo"]),
-            field("email", "Correo", c["correo"]),
-            field("phone", "Teléfono", c["telefono"]),
-            perfil_fields(c, campos=["canal_preferido", "disponibilidad_cliente"]),
+            html.P(f"{first} · {base['name']}", className="muted"),
+            html.Div([html.H6("Datos personales"), html.Div(campos[:3], className="solar-edit-grid"),
+                      html.H6("Preferencias de atención"), html.Div(campos[3:], className="solar-form-grid")]),
             html.Small("Solo datos personales y preferencias de contacto. Para cambios de propiedad o equipamiento, registra una nueva configuración.", className="muted d-block mb-3"),
-            html.Div(
-                [nav_back(first), action("edit", first, "Guardar cambios", "success")],
-                className="d-flex gap-2",
-            ),
+            html.Div([
+                action("edit-restaurar", f"{first}|todos", "Restaurar datos originales", "link", style={} if cambios else {"display":"none"}),
+                action("edit-review", first, "Guardar cambios", "success", disabled=not cambios),
+            ], className="d-flex flex-wrap justify-content-between gap-2"),
         ]
     if kind == "note":
         return "Agregar nota técnica", [
@@ -497,6 +589,40 @@ def render_modal_content(context):
         a = alert_view()
         r = a[a.id_alerta.eq(first)].iloc[0]
         cid = r.id_cliente
+        if kind == "evidencia-alerta":
+            from services.fechas import fecha_visible
+            energetica = r.origen == "Monitoreo energético"
+            sin_comunicacion = energetica and r.tipo_alerta == "Sin comunicación"
+            contenido = [
+                html.Div([
+                    html.Div([html.H5(r.tipo_alerta, className="solar-evidence-title"),
+                              html.Div([link_cliente(cid, r.nombre_completo, "modal-alert"),
+                                        f" · Detección: {fecha_visible(r.fecha_deteccion)}"],
+                                       className="muted")]),
+                    badge(r.prioridad),
+                ], className="solar-evidence-head"),
+                html.Div(txt(r.descripcion), className="solar-evidence-fact"),
+            ]
+            if sin_comunicacion:
+                contenido.extend([
+                    html.H6("Disponibilidad de mediciones", className="solar-evidence-label"),
+                    dcc.Graph(figure=disponibilidad_evidencia_fig(r.id_instalacion, start=r.fecha_inicio),
+                              config={"displayModeBar": False, "responsive": True}),
+                    html.P("Cada marca corresponde a un registro diario. Sin medición observada no se puede verificar la generación efectiva; no significa generación cero.",
+                           className="solar-evidence-warning"),
+                ])
+            elif energetica:
+                contenido.append(dcc.Graph(figure=evidencia_energia_fig(r.id_instalacion, start=r.fecha_inicio),
+                    config={"displayModeBar": False, "responsive": True},
+                    responsive=True, className="solar-evidence-graph"))
+            contenido.extend([
+                html.Div([html.H6("Acción recomendada", className="solar-evidence-label"),
+                          html.Div(recomendacion(r.tipo_alerta))], className="solar-evidence-advice"),
+                html.P(f"Detección: {r.estado}. La gestión manual no altera la señal energética histórica.",
+                       className="muted solar-evidence-note"),
+            ])
+            variante = "disponibilidad" if sin_comunicacion else ("energia" if energetica else "fecha")
+            return "Evidencia técnica", html.Div(contenido, className="solar-evidence solar-evidence-" + variante)
         contenido = [
             html.H5(r.tipo_alerta),
             html.P(
@@ -518,8 +644,6 @@ def render_modal_content(context):
                 className="muted",
             ),
         ]
-        if kind == 'evidencia-alerta':
-            return 'Evidencia técnica', contenido
         return 'Revisar recomendación', contenido + [
             field(
                 "alert-status",
@@ -745,10 +869,7 @@ def render_modal_content(context):
             ]
         else:
             common += [
-                dbc.Alert(
-                    "La visita quedará en el historial como cancelada. El horario quedará libre.",
-                    color="warning",
-                )
+                aviso_operativo("La visita quedará en el historial como cancelada. El horario quedará libre.")
             ]
         common += [
             html.Div(
@@ -841,11 +962,11 @@ def registrar_callbacks_pagina(app):
         try:
             resultados = buscar_direcciones(comuna, calle, numero)
         except ValueError as exc:
-            mensaje = html.Span(str(exc), className="text-warning")
+            mensaje = aviso_operativo(str(exc))
             return ([], None, oculto, nuevo, mensaje, no_update, no_update,
                     no_update, no_update, referencia, "")
         if not resultados:
-            mensaje = html.Span("Sin coincidencias de dirección en la comuna. Revisa la escritura o ingresa las coordenadas manualmente.", className="text-warning")
+            mensaje = aviso_operativo("Sin coincidencias de dirección en la comuna. Revisa la escritura o ingresa las coordenadas manualmente.")
             return ([], None, oculto, nuevo, mensaje, no_update, no_update,
                     no_update, no_update, referencia, "")
         opts = []
@@ -878,7 +999,7 @@ def registrar_callbacks_pagina(app):
         if 'aproximación' in fuente:
             texto, clase = 'Ubicación aproximada de calle. El número no está verificado; revisa el punto antes de guardar.', 'text-warning'
         elif fuente != 'Registro manual':
-            texto, clase = 'Número coincidente en la cartografía. Comprueba el punto antes de guardar.', 'text-success'
+            texto, clase = ('Número coincidente en la cartografía. Comprueba el punto antes de guardar.' if 'número coincidente' in fuente else f'Fuente de ubicación: {fuente}. Comprueba el punto antes de guardar.'), 'text-success'
         elif meta and not seleccion_corresponde_direccion(f):
             texto, clase = 'Dirección modificada. Verifica el punto y conserva las coordenadas si corresponde.', 'text-warning'
         elif meta:
@@ -887,7 +1008,7 @@ def registrar_callbacks_pagina(app):
             texto, clase = 'Coordenadas ingresadas manualmente.', 'muted'
         url = f'https://www.openstreetmap.org/?mlat={a:.8f}&mlon={b:.8f}#map=18/{a:.8f}/{b:.8f}'
         pendiente = bool(meta) and not seleccion_corresponde_direccion(f)
-        return [html.Span(texto, className=clase), ' · ',
+        return [aviso_operativo(texto) if clase == "text-warning" else html.Span(texto, className=clase), ' · ',
                 html.A('Ver ubicación en mapa', href=url, target='_blank', rel='noopener noreferrer', className='fw-semibold')], ({} if pendiente else {'display': 'none'})
 
     @app.callback(
@@ -967,20 +1088,47 @@ def registrar_callbacks_pagina(app):
         return client_tab(identity["cid"], tab)
 
     @app.callback(
+        Output({"type":"action", "kind":"edit-review", "key":ALL}, "disabled"),
+        Output({"type":"action", "kind":"edit-restaurar", "key":ALL}, "style"),
+        Input({"type":"field", "name":ALL}, "value"),
+        State({"type":"field", "name":ALL}, "id"),
+        State({"type":"action", "kind":"edit-review", "key":ALL}, "id"),
+        State({"type":"action", "kind":"edit-restaurar", "key":ALL}, "id"),
+        State("modal-context", "data"),
+    )
+    def controles_edicion(values, ids, reviews, restores, context):
+        from services.clientes import cambios_personales
+        if not context or context.get("kind") != "edit" or not context.get("edit_base"):
+            return [True for _ in reviews], [{"display":"none"} for _ in restores]
+        cambios = cambios_personales(context["edit_base"], {k["name"]:v for k,v in zip(ids,values)}, validar=False)
+        return [not cambios for _ in reviews], [
+            {} if (r["key"].split("|")[-1] in cambios or (r["key"].endswith("|todos") and cambios)) else {"display":"none"}
+            for r in restores]
+
+    @app.callback(
         Output("detail-modal", "is_open"),
         Output("modal-title", "children"),
         Output("modal-body", "children"),
+        Output("close-modal", "children"),
         Input("modal-context", "data"),
         Input("revision", "data"),
     )
     def show_modal(context, revision):
         if not context:
-            return False, "", []
+            return False, "", [], "Cerrar"
+        import json
+        volver = "← Volver a editar" if context.get("kind") == "edit-confirm" else ("← Volver" if context.get("parent") else "Cerrar")
         try:
             t, b = render_modal_content(context)
-            return True, t, b
         except (ValueError, KeyError, IndexError) as exc:
-            return True, "Aviso", dbc.Alert(str(exc), color="warning")
+            t, b = "Aviso", aviso_operativo(str(exc), "error")
+        # Identidad estable: las actualizaciones de campos no cambian la vista.
+        vista = json.dumps(context, sort_keys=True, ensure_ascii=False)
+        borrador = context.get("kind") in ("edit", "edit-confirm") and context.get("edit_values") != context.get("edit_base")
+        return True, t, html.Div(b, **{"data-solar-modal-view": vista,
+                                     "data-solar-modal-revision": str(revision or 0),
+                                     "data-solar-modal-dirty": "1" if borrador else "0",
+                                     "data-solar-modal-kind": context.get("kind", "")}), volver
 
     @app.callback(
         Output("modal-context", "data"),
@@ -990,6 +1138,7 @@ def registrar_callbacks_pagina(app):
         Input({"type": "action", "kind": ALL, "key": ALL}, "n_clicks"),
         Input("close-modal", "n_clicks"),
         Input({"type": "client-graph", "scope": ALL}, "clickData"),
+        Input("close-modal-all", "n_clicks"),
         State({"type": "field", "name": ALL}, "id"),
         State({"type": "field", "name": ALL}, "value"),
         State("modal-context", "data"),
@@ -1001,14 +1150,17 @@ def registrar_callbacks_pagina(app):
         action_clicks,
         close_clicks,
         graph_clicks,
+        close_all_clicks,
         field_ids,
         field_values,
         context,
         rev,
     ):
         trigger = ctx.triggered_id
+        if trigger == "close-modal-all":
+            return (None, no_update, "") if close_all_clicks else (no_update,) * 3
         if trigger == "close-modal":
-            return (context or {}).get("parent"), no_update, ""
+            return ((context or {}).get("parent"), no_update, "") if close_clicks else (no_update,) * 3
         if not isinstance(trigger, dict):
             return no_update, no_update, no_update
         if trigger.get("type") == "client-graph":
@@ -1035,6 +1187,18 @@ def registrar_callbacks_pagina(app):
                 return None, no_update, ""
             if kind == "regresar-caso":
                 return {"kind":"caso-integrado","key":key}, no_update, ""
+            if kind in ("edit", "edit-recover"):
+                from services.clientes import valores_personales, recuperar_personal
+                try:
+                    with connection() as con:
+                        c = get_client(first, con)
+                        if c.get("estado_cliente") == "Inactivo":
+                            raise ValueError("La ficha está archivada y es de consulta.")
+                        base = valores_personales(c)
+                        base, datos = recuperar_personal(con, first, parts[1]) if kind == "edit-recover" else (base, base.copy())
+                    return {"kind":"edit", "key":first, "parent":context, "edit_base":base, "edit_values":datos}, no_update, ""
+                except (ValueError, IndexError) as exc:
+                    return no_update, no_update, aviso_operativo(str(exc), "error")
             ancestor = context
             while ancestor:
                 if ancestor.get('kind') == kind and ancestor.get('key') == key:
@@ -1047,6 +1211,26 @@ def registrar_callbacks_pagina(app):
             return {"kind": k, "key": str(v)}
 
         try:
+            if kind in ("edit-review", "edit-restaurar"):
+                from services.clientes import cambios_personales, CAMPOS_PERSONALES
+                if not context or context.get("kind") != "edit" or context.get("key") != first:
+                    raise ValueError("Vuelve a abrir la ficha antes de editar.")
+                base = context["edit_base"]
+                datos = {k: str(f.get(k, base[k]) or "").strip() for k in CAMPOS_PERSONALES}
+                if kind == "edit-restaurar":
+                    campo = parts[1]
+                    if campo == "todos":
+                        datos = base.copy()
+                    elif campo in CAMPOS_PERSONALES:
+                        datos[campo] = base[campo]
+                    else:
+                        raise ValueError("Campo desconocido.")
+                    return {**context, "edit_values": datos, "edit_reset":context.get("edit_reset", 0)+1}, no_update, ""
+                cambios = cambios_personales(base, datos)
+                if not cambios:
+                    raise ValueError("No hay cambios para guardar.")
+                borrador = {**context, "edit_values":datos}
+                return {"kind":"edit-confirm", "key":first, "edit_base":base, "edit_values":datos, "parent":borrador}, no_update, ""
             if kind == "cargar-ficha":
                 cid = f.get("alta-origen")
                 if not cid:
@@ -1070,10 +1254,13 @@ def registrar_callbacks_pagina(app):
                     cid = add_client(con, f) if first == "new" else reemplazar_ficha(con, first, f)
                     newcontext = next_context("client", cid)
                     message = f"Cliente {cid} creado correctamente." if first == "new" else f"Nueva ficha {cid} registrada; {first} archivada. Historial conservado."
-                elif kind == "edit":
+                elif kind == "edit-confirm":
                     from services.clientes import editar_personal
-                    editar_personal(con, first, f)
+                    if not context or context.get("kind") != "edit-confirm" or context.get("key") != first:
+                        raise ValueError("Revisa y confirma los cambios antes de guardar.")
+                    editar_personal(con, first, context["edit_values"], base_esperada=context["edit_base"])
                     newcontext = next_context("client", first)
+                    message = "Datos personales actualizados. Valores anteriores conservados en la bitácora."
                 elif kind == "archivar-ficha":
                     from services.clientes import archivar_ficha
                     if f.get("archivo-confirmar") != "Sí":
@@ -1162,6 +1349,11 @@ def registrar_callbacks_pagina(app):
             if isinstance(newcontext, dict):
                 # Los pasos de una gestión reemplazan el paso anterior, no apilan formularios obsoletos.
                 parent=(context or {}).get('parent')
+                if kind == "edit-confirm" and parent:
+                    # Volver a la ficha original sin apilar la edición ni la confirmación.
+                    parent = parent.get("parent")
+                    if parent and parent.get("kind") == "client" and parent.get("key") == first:
+                        parent = parent.get("parent")
                 if kind in ('editar-solicitud','cancelar-solicitud') and parent and parent.get('kind')=='respuesta-jornada':
                     parent=parent.get('parent')
                 newcontext={**newcontext,'parent':parent}
@@ -1176,7 +1368,7 @@ def registrar_callbacks_pagina(app):
             return (
                 no_update,
                 no_update,
-                dbc.Alert(str(exc), color="warning", className="mb-3"),
+                aviso_operativo(str(exc), "error"),
             )
 
     @app.callback(

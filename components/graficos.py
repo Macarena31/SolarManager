@@ -148,3 +148,57 @@ def rendimiento_fig(iid, m, perdida, dias):
     fig.update_yaxes(title="Rendimiento (%)", rangemode="tozero")
     fig.update_xaxes(title="Fecha")
     return stylefig(fig, 300)
+
+
+def evidencia_energia_fig(iid, start=None):
+    """Misma evidencia energética, con presentación compacta para el modal."""
+    fig = energy_fig(iid, start=start)
+    orden = {"Esperada": 1, "Observada": 0,
+             "Día bajo el umbral": 3, "Sin dato observado (marca en esperada)": 4}
+    for trace in fig.data:
+        trace.legendrank = orden.get(trace.name, 2)
+    fig.update_layout(height=None, autosize=True,
+                      font=dict(family="Segoe UI, Arial, sans-serif", color="#536663", size=12),
+                      margin=dict(l=48, r=18, t=12, b=72),
+                      legend=dict(orientation="h", y=-0.20, yanchor="top", x=0, traceorder="normal"))
+    fig.update_xaxes(tickformat="%d/%m", title=None, automargin=True)
+    fig.update_yaxes(automargin=True)
+    return fig
+
+
+def disponibilidad_evidencia_fig(iid, start=None, *, data=None):
+    """Muestra presencia de medición diaria, no magnitudes de generación.
+
+    Las fechas sin fila no se convierten en mediciones ni en días de alerta.
+    Se conserva la ventana del gráfico de evidencia original.
+    """
+    m = read_filtered("monitoreo", installation=iid) if data is None else data.copy()
+    m["fecha"] = pd.to_datetime(m["fecha"])
+    if start:
+        m = m[m["fecha"] >= pd.Timestamp(start)]
+    m = m.sort_values("fecha")
+    fig = go.Figure()
+    if m.empty:
+        fig.add_annotation(text="Sin registros de monitoreo en el período", showarrow=False,
+                           x=0.5, y=0.5, xref="paper", yref="paper")
+    else:
+        missing = m["energia_observada_kwh"].isna()
+        for mask, name, color, symbol in (
+            (missing, "Sin medición observada", "#7a8b85", "x"),
+            (~missing, "Con medición observada", "#287475", "circle"),
+        ):
+            dates = m.loc[mask, "fecha"]
+            if not dates.empty:
+                fig.add_trace(go.Scatter(x=dates, y=[0]*len(dates), mode="markers",
+                    name=name, marker=dict(symbol=symbol, color=color, size=12),
+                    hovertemplate="%{x|%d/%m/%Y}<br>" + name + "<extra></extra>"))
+        fig.update_xaxes(range=[m.fecha.min()-pd.Timedelta(hours=12),
+                                m.fecha.max()+pd.Timedelta(hours=12)])
+    fig.update_layout(template="plotly_white", height=155,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Segoe UI, Arial, sans-serif", color="#536663", size=12),
+        margin=dict(l=12, r=12, t=8, b=52),
+        legend=dict(orientation="h", x=0, y=-0.35, yanchor="top"))
+    fig.update_yaxes(visible=False, range=[-1,1], fixedrange=True)
+    fig.update_xaxes(type="date", tickformat="%d/%m", showgrid=True, automargin=True)
+    return fig

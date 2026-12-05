@@ -12,7 +12,7 @@
     border-radius: 10px;
     padding: 14px;
     min-width: 0;
-    background: #fff;
+    background: var(--solar-surface);
 }
 
 .agenda-visit-card {
@@ -186,3 +186,13 @@
 .day-cell.fully-blocked {
     background: #faf0ed;
 }
+
+/* Estados de la visita, distintos del estado de la jornada. */
+button.day-event.agenda-event-button.agenda-event-confirmed {
+    background-color: #dbeafe;
+    border-left-color: #2563b0;
+    color: #1e4976;
+}
+.day-event.agenda-event-button.agenda-event-done { background: #e3f1e8; border-left-color: #16845b; color: #20563d; }
+.day-event.agenda-event-button.agenda-event-pending { color: #805315; }
+.day-event.agenda-event-button.cancelled { background: #eeeeee; color: #666; text-decoration: line-through; }

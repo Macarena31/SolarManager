@@ -2,6 +2,7 @@
 
 from dash import html, dcc, callback, Input, Output, State, no_update, ctx
 from database import connection, get_client
+from components.comunes import aviso_operativo
 from services.capacidad_jornadas import duracion_cliente
 from services.capacidad_jornadas import evaluar_jornada, sugerir_jornada
 
@@ -39,11 +40,7 @@ def contenido_preferencias(con, cid, fecha, jornada, duracion, anterior=None):
                 c.get("canal_preferido") or "Sin preferencia registrada",
             ]
         ),
-        html.Div(
-            detalle,
-            className="text-success mt-1" if ok else "mt-1",
-            style={} if ok else {"color": "#916414"},
-        ),
+        html.Div(detalle, className="text-success mt-1") if ok else aviso_operativo(detalle),
     ]
     if not ok and fecha:
         alternativa = sugerir_jornada(

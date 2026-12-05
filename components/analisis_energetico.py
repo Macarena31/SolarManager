@@ -30,11 +30,11 @@ from services.fechas import fecha_visible
 
 # ---------- Vista y callbacks de página ----------
 
-def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False):
+def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False, tab_actual=None):
     o = client_options()
     cierre = ultimo_dia_monitoreo()
     elegido = cid if any(x["value"] == cid for x in o) else (o[0]["value"] if o else None)
-    tab_inicial = "vivo" if abrir_vivo or not cid else "individual"
+    tab_inicial = tab_actual if tab_actual in ("vivo", "individual", "criterios") else ("vivo" if abrir_vivo or not cid else "individual")
     return [
         html.Div([home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones"), opener("regresar-caso", caso, "Volver al caso", outline=True)] if caso else [home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones")], className="d-flex gap-3 mb-2") if retorno is not None else html.Div(),
         title(
@@ -44,7 +44,7 @@ def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False):
         html.Div(
             [html.Label("Instalación · monitoreo y análisis", className="small muted"),
              dcc.Dropdown(id="monitor-client", options=o, value=elegido,
-                          clearable=False, searchable=True)],
+                          clearable=False, searchable=True, className="solar-busqueda-cliente")],
             id="monitor-selector-comun", className="mb-3",
         ),
         dbc.Tabs(
@@ -220,6 +220,11 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
 
 
 def registrar_callbacks_pagina(app):
+    @app.callback(Output("monitor-vista", "data"), Input("monitor-client", "value"), Input("monitor-tabs", "active_tab"))
+    def conservar_vista_monitor(cid, tab):
+        from dash import no_update
+        return {"cid": cid, "tab": tab} if cid else no_update
+
     @app.callback(
         Output("monitor-selector-comun", "style"),
         Input("monitor-tabs", "active_tab"),

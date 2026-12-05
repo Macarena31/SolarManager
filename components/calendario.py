@@ -53,9 +53,10 @@ def enlace_pdf(v):
 
 def fila_visita(con, v, scope):
     vid = v['id_visita']
+    estado = estado_visita(con,v)
     return html.Div([
         html.Div([link_cliente(v['id_cliente'], v['nombre_completo'], f'agenda-{scope}-{vid}'),
-                  html.Span(estado_visita(con,v), className='agenda-estado')], className='agenda-visit-heading'),
+                  html.Span(estado, className='agenda-estado', **{'data-visit-state': estado})], className='agenda-visit-heading'),
         html.Div(link_direccion(v['id_instalacion'], direccion(v['calle'], v['numero_sintetico'], v['comuna']), f'agenda-{scope}-{vid}'), className='small muted'),
         html.Div(v['motivo'], className='agenda-motivo'),
         html.Small(f"{texto_ventana(con,v)} · {v['duracion_min']} min estimados", className='muted'),
@@ -89,7 +90,7 @@ def detalle_jornada(fecha, scope='modal'):
                 html.Div(f"{x['n']} de {x['max_visitas']} visitas · {used}/{x['total']} min comprometidos", className='small'),
                 dbc.Progress(value=percent,color='danger' if x['libre']<0 else 'success',className='my-2'),
                 html.Div(x['motivo_bloqueo'],className='small muted') if x['motivo_bloqueo'] else None,
-                html.Div(available,className='fw-semibold'),
+                html.Div(available,className='fw-semibold solar-shift-capacity'),
                 html.Div(f'{pendientes} visita(s) pendiente(s) de registrar resultado',className='text-warning fw-semibold') if pendientes else None,
                 html.Div(f'Sobrecarga estimada: {exceso} min. Revisar compromisos; no se cancelan automáticamente.',className='text-danger small') if exceso else None,
                 html.Small(f"Intervención: {x['trabajo']} min · Traslado: {x['traslado']} min · Margen: {x['margen']} min",className='muted d-block mb-2'),
@@ -119,14 +120,44 @@ def detalle_visita(vid):
         registrar=permite_registrar(con,v)
     from services.generacion_pautas import pauta
     p=pauta(v['id_cliente'],'visita',vid)
-    body=[html.H5(link_cliente(v['id_cliente'],v['nombre_completo'],f'visit-detail-{vid}')),
-          link_direccion(v['id_instalacion'],p['direccion'],f'visit-detail-{vid}'),
-          html.P(f"{vid} · {to_date(v['fecha']):%d/%m/%Y} · {horario}"),
-          html.P(f"{v['duracion_min']} min estimados · {estado}"),
-          html.H6('Motivo de intervención'),html.P(v['motivo']),html.H6('Problemas vinculados'),
-          html.Ul([html.Li(f"{a['tipo_alerta']} · {a['descripcion']}") for a in p['alertas']]) if p['alertas'] else html.P('Sin alertas vinculadas. Verifica el alcance antes de intervenir.',className='muted'),
-          html.H6('Preparación'),html.P(f"Acceso: {c.get('dificultad_acceso') or 'Sin dato'} · Equipamiento: {c.get('equipamiento') or 'Consultar ficha'}"),
-          html.Div([opener('pauta-tecnica',f"{v['id_cliente']}|visita|{vid}",'Ver pauta técnica',outline=True),enlace_pdf(v)],className='d-flex flex-wrap gap-2 mb-3')]
+    estado_clase = {
+        'Realizada': 'done', 'Cancelada': 'cancelled',
+        'Pendiente de registrar resultado': 'pending',
+        'Confirmada': 'confirmed', 'Agendada': 'confirmed',
+    }.get(estado, 'neutral')
+    def dato(etiqueta, valor):
+        return html.Div([html.Div(etiqueta, className='visit-label'),
+                         html.Div(valor, className='visit-value')])
+    acciones_documentos = [opener('pauta-tecnica', f"{v['id_cliente']}|visita|{vid}", 'Ver pauta técnica', outline=True, className='visit-primary'), enlace_pdf(v)]
+    bloque_documentos = html.Div(acciones_documentos, className='visit-actions')
+    body = [
+        html.Div([
+            html.Div([
+                html.Small(vid, className='visit-label'),
+                html.H5(link_cliente(v['id_cliente'], v['nombre_completo'], f'visit-detail-{vid}'), className='visit-name'),
+                link_direccion(v['id_instalacion'], p['direccion'], f'visit-detail-{vid}'),
+            ]),
+            html.Span(estado, className=f'visit-state visit-state-{estado_clase}'),
+        ], className='visit-heading'),
+        html.Div([
+            dato('Fecha de visita', f"{to_date(v['fecha']):%d/%m/%Y}"),
+            dato('Horario / jornada', horario),
+            dato('Duración estimada', f"{v['duracion_min']} min"),
+        ], className='visit-summary'),
+        html.Section([html.H6('Motivo original de la intervención'), html.P(v['motivo'])], className='visit-section'),
+        html.Section([
+            html.H6('Evidencia que motivó la visita'),
+            html.Div(html.Ul([html.Li(f"{a['tipo_alerta']} · {a['descripcion']}") for a in p['alertas']])
+                     if p['alertas'] else html.P('Sin alertas vinculadas. Verifica el alcance antes de intervenir.', className='muted'),
+                     className='visit-evidence'),
+        ], className='visit-section'),
+        html.Section([
+            html.H6('Preparación'),
+            html.Div([dato('Dificultad de acceso', c.get('dificultad_acceso') or 'Sin dato'),
+                      dato('Equipamiento', c.get('equipamiento') or 'Consultar ficha')], className='visit-preparation'),
+        ], className='visit-section visit-preparation-section'),
+        bloque_documentos,
+    ]
     if v['estado'] in ABIERTAS:
         actions=[]
         if registrar:
@@ -140,8 +171,13 @@ def detalle_visita(vid):
             from services.registro_intervenciones import migrar_registro
             migrar_registro(con)
             existe=con.execute('SELECT 1 FROM detalle_intervenciones WHERE mid=?',(v['id_mantenimiento'],)).fetchone()
-        if existe: body.append(opener('detalle-intervencion',v['id_mantenimiento'],'Ver intervención registrada','success',outline=True))
-    return 'Detalle de visita',body
+        if existe: acciones_documentos.append(opener('detalle-intervencion',v['id_mantenimiento'],'Ver intervención registrada','success',outline=True))
+    bloque_documentos.children = acciones_documentos
+    return 'Detalle de visita', [html.Div(body, className='visit-executive')]
+
+
+def clase_evento(estado):
+    return {"Cancelada": " cancelled", "Pendiente de registrar resultado": " agenda-event-pending", "Realizada": " agenda-event-done"}.get(estado, " agenda-event-confirmed")
 
 
 def vista_calendario(mode, anchor):
@@ -172,7 +208,7 @@ def vista_calendario(mode, anchor):
                     prefix=v['ventana_registrada'] or f"{v['hora']} (anterior)"
                     entries.append(html.Button([html.Span(prefix,className='agenda-event-window'),html.Span(v['nombre_completo'],className='agenda-event-name')],
                         id={'type':'open-modal','kind':'visita-detalle','key':f"{v['id_visita']}|calendario"},n_clicks=0,type='button',
-                        className='day-event agenda-event-button'+(' cancelled' if v['estado']=='Cancelada' else ' agenda-event-pending' if estado_visita(con,v)=='Pendiente de registrar resultado' else ''),title=f"{prefix} · {v['nombre_completo']} · {estado_visita(con,v)}"))
+                        className='day-event agenda-event-button'+clase_evento(estado_visita(con,v)),title=f"{prefix} · {v['nombre_completo']} · {estado_visita(con,v)}"))
                 if len(rows)>3:
                     entries.append(html.Small(f'+{len(rows)-3} visitas',className='agenda-more'))
                 cells.append(html.Div([html.Button(str(day.day),id={'type':'open-modal','kind':'day','key':str(day)},n_clicks=0,type='button',className='calendar-day-link agenda-day-target',title=f'Abrir jornada {day:%d/%m/%Y}'),*entries],

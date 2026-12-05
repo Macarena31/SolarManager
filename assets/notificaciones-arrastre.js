@@ -1,8 +1,21 @@
 /* El widget vive fuera del contenido que Dash cambia al navegar. */
 (function () {
   'use strict';
-  const key = 'solar-manager-notificaciones-pos-v1';
   let bound = null, drag = null, moved = false;
+  const key = 'solar-manager-prisma-bell-pos-v1';
+  function pos(root,x,y) {
+    const b=root.querySelector('#notif-burbuja');
+    root.classList.add('notif-desplazada');
+    b.style.left=clamp(x,margin,innerWidth-b.offsetWidth-margin)+'px';
+    b.style.top=clamp(y,margin,innerHeight-b.offsetHeight-margin)+'px';
+    place(root);
+  }
+  function reset(root) {
+    const b=root.querySelector('#notif-burbuja');
+    root.classList.remove('notif-desplazada'); b.style.left=''; b.style.top='';
+    try { localStorage.removeItem(key); } catch (_) {}
+    place(root);
+  }
   let seen = null, lastSnapshot = null, toastTimer = null, pulseTimer = null, toastKey = null;
   const margin = 10;
   const toastDuration = 60000;
@@ -20,21 +33,12 @@
     toastTimer = setTimeout(()=>dismissToast(root), toastRemaining);
   }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(v, Math.max(lo, hi))); }
-  function pos(root, x, y) {
-    root.style.right = 'auto'; root.style.bottom = 'auto';
-    root.style.left = clamp(x, margin, innerWidth - root.offsetWidth - margin) + 'px';
-    root.style.top = clamp(y, margin, innerHeight - root.offsetHeight - margin) + 'px';
-    place(root);
-  }
   function place(root) {
     placeToast(root);
     const p = root.querySelector('#notif-panel'); if (!p || p.hidden) return;
-    const b = root.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
-    let x = b.right + 10 + w <= innerWidth - margin ? b.right + 10 : b.left - w - 10;
-    let y = b.bottom - h;
-    if (x < margin) { x = b.right - w; y = b.top - h - 10; if (y < margin) y = b.bottom + 10; }
-    p.style.left = clamp(x, margin, innerWidth - w - margin) + 'px';
-    p.style.top = clamp(y, margin, innerHeight - h - margin) + 'px';
+    const b = root.querySelector('#notif-burbuja').getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    p.style.left = clamp(b.right - w, margin, innerWidth - w - margin) + 'px';
+    p.style.top = clamp(b.bottom + 12, margin, innerHeight - h - margin) + 'px';
   }
   function toggle(root, show) {
     const p = root.querySelector('#notif-panel'), b = root.querySelector('#notif-burbuja');
@@ -43,7 +47,7 @@
   }
   function placeToast(root) {
     const t = root.querySelector('#notif-toast'); if (!t || t.hidden) return;
-    const b=root.getBoundingClientRect(), w=t.offsetWidth, h=t.offsetHeight;
+    const b=root.querySelector('#notif-burbuja').getBoundingClientRect(), w=t.offsetWidth, h=t.offsetHeight;
     let x=b.left-w-12, y=b.bottom-h;
     if(x<margin){x=b.right+12; if(x+w>innerWidth-margin){x=b.right-w;y=b.top-h-12; if(y<margin)y=b.bottom+12;}}
     t.style.left=clamp(x,margin,innerWidth-w-margin)+'px';
@@ -93,24 +97,27 @@
     bound = root; seen=null; lastSnapshot=null; pending=[]; scrollKey=null; clearTimeout(toastTimer); toastTimer=null; toastRemaining=0; clearTimeout(pulseTimer);
     const b = root.querySelector('#notif-burbuja');
     if (!b) { bound = null; return; }
-    try { const saved = JSON.parse(localStorage.getItem(key)); if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) pos(root,saved.x,saved.y); } catch (_) {}
-    b.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return; const r = root.getBoundingClientRect();
-      moved = false; drag = {id:e.pointerId,x:e.clientX,y:e.clientY,l:r.left,t:r.top};
+    try { const saved=JSON.parse(localStorage.getItem(key)); if(saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) pos(root,saved.x,saved.y); } catch (_) {}
+    b.addEventListener('pointerdown',e=>{
+      if(e.button!==0 || !e.isPrimary) return;
+      const r=b.getBoundingClientRect(); moved=false;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,l:r.left,t:r.top};
       b.setPointerCapture(e.pointerId);
     });
-    b.addEventListener('pointermove', e => {
-      if (!drag || drag.id !== e.pointerId) return;
+    b.addEventListener('pointermove',e=>{
+      if(!drag || drag.id!==e.pointerId) return;
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-      if (Math.hypot(dx,dy)>5) moved=true;
-      if (moved) pos(root,drag.l+dx,drag.t+dy);
+      if(Math.hypot(dx,dy)>5) moved=true;
+      if(moved) pos(root,drag.l+dx,drag.t+dy);
     });
     function end(e) {
-      if (!drag || drag.id!==e.pointerId) return; drag=null;
-      if (moved) { const r=root.getBoundingClientRect(); try {localStorage.setItem(key,JSON.stringify({x:r.left,y:r.top}));}catch(_){} }
+      if(!drag || drag.id!==e.pointerId) return;
+      drag=null;
+      if(moved) { const r=b.getBoundingClientRect(); try { localStorage.setItem(key,JSON.stringify({x:r.left,y:r.top})); } catch (_) {} }
     }
-    b.addEventListener('pointerup',end); b.addEventListener('pointercancel',end);
+    b.addEventListener('pointerup',end); b.addEventListener('pointercancel',end); b.addEventListener('lostpointercapture',end);
     b.addEventListener('click',e=>{if(moved && e.detail!==0){moved=false;e.preventDefault();return;} moved=false;toggle(root,root.querySelector('#notif-panel').hidden);});
+    root.querySelector('#notif-restablecer').addEventListener('click',()=>reset(root));
     const toast = root.querySelector('#notif-toast');
     toast.addEventListener('pointerenter', pauseToast);
     toast.addEventListener('pointerleave', ()=>resumeToast(root));
@@ -125,7 +132,6 @@
       scrollToNotice(root);
     });
     root.querySelector('#notif-cerrar').addEventListener('click',()=>{toggle(root,false);b.focus();});
-    root.querySelector('#notif-restablecer').addEventListener('click',()=>{try{localStorage.removeItem(key);}catch(_){} root.style.left='';root.style.top='';root.style.right='';root.style.bottom='';place(root);});
     root.addEventListener('click',e=>{if(e.target.closest('.notif-ir'))toggle(root,false);});
     root.addEventListener('keydown',e=>{if(e.key==='Escape'){toggle(root,false);b.focus();}});
     checkEvents(root);
@@ -137,6 +143,7 @@
     if(row){row.scrollIntoView({block:'nearest'});scrollKey=null;}
   }
   document.addEventListener('visibilitychange',()=>{if(!bound)return;if(document.hidden)pauseToast();else resumeToast(bound);});
-  window.addEventListener('resize',()=>{if(bound){const r=bound.getBoundingClientRect();pos(bound,r.left,r.top);}});
+  window.addEventListener('resize',()=>{if(!bound)return; if(bound.classList.contains('notif-desplazada')){const r=bound.querySelector('#notif-burbuja').getBoundingClientRect();pos(bound,r.left,r.top);}else place(bound);});
+  window.addEventListener('scroll',()=>{if(bound)place(bound);},{passive:true});
   new MutationObserver(()=>{bind();if(bound){checkEvents(bound);scrollToNotice(bound);}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true}); bind();
 })();

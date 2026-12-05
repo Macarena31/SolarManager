@@ -11,6 +11,7 @@ from services.formatos import as_num
 from services.mantenimientos import sync_maintenance
 from services.perfiles import actualizar, guardar
 import math
+import json
 import unicodedata
 import pandas as pd
 from database import connection, get_client
@@ -176,17 +177,77 @@ def add_client(con, f):
 MOTIVOS_REEMPLAZO = ("Ampliación de instalación", "Reemplazo de equipamiento", "Cambio de domicilio")
 
 
-def editar_personal(con, cid, f):
+CAMPOS_PERSONALES = {
+    "name": ("nombre_completo", "Nombre completo"),
+    "email": ("correo", "Correo"),
+    "phone": ("telefono", "Teléfono"),
+    "perfil-canal_preferido": ("canal_preferido", "Canal preferido"),
+    "perfil-disponibilidad_cliente": ("disponibilidad_cliente", "Disponibilidad habitual"),
+}
+TITULO_CAMBIOS_PERSONALES = "Datos personales actualizados"
+
+
+def valores_personales(c):
+    return {k: str(c.get(col) or "").strip() for k, (col, _) in CAMPOS_PERSONALES.items()}
+
+
+def cambios_personales(base, f, *, validar=True):
+    from services.perfiles import OPCIONES
+    nuevos = {k: str(f.get(k, base[k]) or "").strip() for k in CAMPOS_PERSONALES}
+    if validar:
+        if not nuevos["name"]:
+            raise ValueError("Indica un nombre.")
+        for k in ("perfil-canal_preferido", "perfil-disponibilidad_cliente"):
+            if nuevos[k] and nuevos[k] not in OPCIONES[k[7:]]:
+                raise ValueError("Opción inválida: " + CAMPOS_PERSONALES[k][1])
+    return {k: {"antes": base[k], "despues": v} for k, v in nuevos.items() if v != base[k]}
+
+
+def leer_cambios_personales(detalle):
+    try:
+        d = json.loads(detalle)
+        if d.get("version") != 1 or not isinstance(d.get("cambios"), dict):
+            return {}
+        cambios = d["cambios"]
+        if not cambios or not set(cambios) <= CAMPOS_PERSONALES.keys():
+            return {}
+        if not all(isinstance(v, dict) and set(v) == {"antes", "despues"} and
+                   all(isinstance(x, str) for x in v.values()) for v in cambios.values()):
+            return {}
+        return cambios
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def recuperar_personal(con, cid, eid):
     c = get_client(cid, con)
     if c.get("estado_cliente") == "Inactivo":
         raise ValueError("La ficha está archivada y es de consulta.")
-    name = str(f.get("name") or "").strip()
-    if not name:
-        raise ValueError("Indica un nombre.")
-    con.execute("UPDATE clientes SET nombre_completo=?,correo=?,telefono=? WHERE id_cliente=?",
-                (name, str(f.get("email") or "").strip(), str(f.get("phone") or "").strip(), cid))
-    actualizar(con, cid, {k: f[k] for k in ("perfil-canal_preferido", "perfil-disponibilidad_cliente") if k in f})
-    event(con, cid, c["id_instalacion"], hoy(), "Cliente", "Datos personales actualizados", "Nombre, contacto o preferencias de atención.")
+    r = con.execute("SELECT detalle FROM bitacora WHERE id_evento=? AND id_cliente=? AND categoria='Cliente' AND titulo=?",
+                    (eid, cid, TITULO_CAMBIOS_PERSONALES)).fetchone()
+    cambios = leer_cambios_personales(r[0]) if r else {}
+    if not cambios:
+        raise ValueError("Este evento no conserva valores anteriores recuperables.")
+    base = valores_personales(c)
+    return base, {**base, **{k: v["antes"] for k, v in cambios.items()}}
+
+
+def editar_personal(con, cid, f, *, base_esperada=None):
+    c = get_client(cid, con)
+    if c.get("estado_cliente") == "Inactivo":
+        raise ValueError("La ficha está archivada y es de consulta.")
+    base = valores_personales(c)
+    if base_esperada is not None and base != base_esperada:
+        raise ValueError("La ficha cambió desde que la abriste. Cierra la edición y vuelve a abrirla para revisar los datos actuales.")
+    cambios = cambios_personales(base, f)
+    if not cambios:
+        raise ValueError("No hay cambios para guardar.")
+    # Solo se escriben campos personales modificados, sin recalcular el perfil técnico.
+    con.execute("UPDATE clientes SET " + ",".join(CAMPOS_PERSONALES[k][0] + "=?" for k in cambios) + " WHERE id_cliente=?",
+                (*[v["despues"] or (None if k.startswith("perfil-") else "") for k, v in cambios.items()], cid))
+    event(con, cid, c["id_instalacion"], hoy(), "Cliente", TITULO_CAMBIOS_PERSONALES,
+          json.dumps({"version": 1, "cambios": cambios}, ensure_ascii=False))
+    return cambios
 
 
 def ficha_para_alta(cid):
@@ -517,4 +578,15 @@ def fuente_direccion(f):
         a, b = as_num(dato.get(clave)), as_num(f.get(clave))
         if a is None or b is None or abs(a - b) > 1e-8:
             return "Registro manual"
+    if dato.get("fuente_heredada"):
+        return str(dato["fuente_heredada"])
     return "Photon / OpenStreetMap (número coincidente)" if dato.get("exacta") is True else "Photon / OpenStreetMap (aproximación de calle)"
+
+
+def referencia_coordenadas_existente(actual, lat, lon, fuente):
+    """Precarga la procedencia registrada sin inventar coincidencias nuevas."""
+    meta = json.loads(referencia_coordenadas_manual(actual, lat, lon))
+    if fuente and str(fuente).strip() and fuente != 'Registro manual':
+        meta.pop('manual', None)
+        meta['fuente_heredada'] = str(fuente)
+    return json.dumps(meta, ensure_ascii=False)

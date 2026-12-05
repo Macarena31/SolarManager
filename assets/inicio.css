@@ -1,0 +1,13 @@
+/* Resumen operativo, sin ilustración decorativa. */
+.home-page .home-heading { margin: 0 0 16px; }
+.home-page .home-heading h3 { font-size: clamp(23px,2vw,29px); font-weight: 600; color:var(--solar-text); }
+.home-page .home-kpi { min-height: 125px; border-top: 3px solid var(--orbita-kpi, var(--solar-action)); padding: 13px 17px; }
+.home-page .home-kpi .kpi { color: var(--orbita-kpi) !important; font-size: 34px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.orbita-kpi-tecnico { --orbita-kpi: var(--solar-kpi-danger); }
+.orbita-kpi-preventivo { --orbita-kpi: var(--solar-kpi-warning); }
+.orbita-kpi-visitas { --orbita-kpi: var(--solar-kpi-visit); }
+.home-page .panel { border-radius: 9px; box-shadow: 0 2px 7px #16252c09; }
+
+.home-link { display: inline-block; margin-top: 5px; text-align: left; }
+.home-page .table td, .home-page .table th { padding: 7px 6px !important; }
+.home-page h5 { margin-bottom: 10px; }

@@ -20,8 +20,10 @@ from services.alertas import active_alerts
 
 if __name__ == "__main__" and "--check-data" not in sys.argv:
     from reloj_operativo import preparar_reloj
+
     preparar_reloj(real=True)
     from services.monitoreo_vivo import iniciar_emulador
+
     iniciar_emulador()
 
 # ---------- Interfaz Dash ----------
@@ -57,9 +59,14 @@ app = Dash(
 
 
 registrar_callbacks(app)
-from components.bandeja_flotante import widget_notificaciones, registrar_centro_notificaciones
+from components.bandeja_flotante import (
+    widget_notificaciones,
+    registrar_centro_notificaciones,
+)
+
 registrar_centro_notificaciones(app)
 from components.vista_pauta_tecnica import registrar_rutas_pauta
+
 registrar_rutas_pauta(app)
 
 
@@ -68,17 +75,21 @@ def solar_static(filename):
     return send_from_directory(VENDOR, filename, max_age=86400)
 
 
-
-
 from components.inicio import page_home
 from components.analisis_energetico import page_monitor
-from components.analisis_energetico import registrar_callbacks_pagina as registrar_analisis_energetico
+from components.analisis_energetico import (
+    registrar_callbacks_pagina as registrar_analisis_energetico,
+)
 from components.mapas import page_map
 from components.mapas import registrar_callbacks_pagina as registrar_mapas
 from components.calendario import registrar_callbacks_pagina as registrar_calendario
 from components.agenda_jornadas import page_agenda
-from components.recomendaciones import registrar_callbacks_pagina as registrar_recomendaciones
-from components.cartera_clientes import registrar_callbacks_pagina as registrar_cartera_clientes
+from components.recomendaciones import (
+    registrar_callbacks_pagina as registrar_recomendaciones,
+)
+from components.cartera_clientes import (
+    registrar_callbacks_pagina as registrar_cartera_clientes,
+)
 from components.modales import registrar_callbacks_pagina as registrar_modales
 
 PAGES = {
@@ -90,12 +101,12 @@ PAGES = {
     "Mapa": page_map,
 }
 ICONS = {
-    "Inicio": "⌂",
-    "Clientes": "♙",
-    "Análisis energético": "↗",
-    "Recomendaciones": "!",
-    "Agenda": "▦",
-    "Mapa": "⌖",
+    "Inicio": "home",
+    "Clientes": "users",
+    "Análisis energético": "chart",
+    "Recomendaciones": "clipboard",
+    "Agenda": "calendar",
+    "Mapa": "map",
 }
 
 registrar_analisis_energetico(app)
@@ -107,43 +118,27 @@ registrar_modales(app)
 
 app.layout = html.Div(
     [
-        widget_notificaciones(),
         dcc.Store(id="revision", data=0),
         dcc.Store(id="cierre-monitoreo"),
         dcc.Store(id="gmail-version"),
         dcc.Interval(id="pulso-operativo", interval=60000, n_intervals=0),
         dcc.Store(id="modal-context"),
+        dcc.Store(id="monitor-vista"),
         dcc.Store(id="home-destination"),
         dbc.Row(
             [
                 dbc.Col(
                     html.Div(
                         [
-                            html.Div(
-                                [
-                                    html.Span("☀", className="brand-sun"),
-                                    html.Div(
-                                        [
-                                            html.H4("Solar Manager", className="mb-0"),
-                                            html.Small(
-                                                "Gestión fotovoltaica",
-                                                className="muted",
-                                            ),
-                                        ]
-                                    ),
-                                ],
-                                className="brand",
-                            ),
+                            html.Button([html.Span(className="orbita-toggle-icon", **{"aria-hidden": "true"}), html.Span("Plegar menú", className="orbita-nav-text", id="orbita-menu-label")], id="orbita-menu-toggle", type="button", title="Plegar o desplegar menú", **{"aria-label": "Plegar o desplegar menú", "aria-expanded": "false", "aria-controls": "page"}),
                             dcc.RadioItems(
                                 id="page",
                                 options=[
                                     {
                                         "label": html.Span(
                                             [
-                                                html.Span(
-                                                    ICONS[k], className="nav-symbol"
-                                                ),
-                                                k,
+                                                html.Span(className=f"nav-symbol orbita-icon-{ICONS[k]}"),
+                                                html.Span(k, className="orbita-nav-text"),
                                             ]
                                         ),
                                         "value": k,
@@ -156,7 +151,7 @@ app.layout = html.Div(
                                 labelClassName="nav-label",
                             ),
                             html.Div(
-                                "Escenario sintético · UV", className="sidebar-foot"
+                                [html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Escenario sintético · UV", className="solar-scenario")], className="sidebar-foot"
                             ),
                         ],
                         className="sidebar",
@@ -164,33 +159,51 @@ app.layout = html.Div(
                     xs=12,
                     md=3,
                     lg=2,
+                    className="orbita-sidebar-col",
                 ),
                 dbc.Col(
                     html.Div(
                         [
                             html.Div(
                                 [
-                                    html.Div("Gestión técnica", className="topbrand"),
                                     html.Div([
+                                        html.Span(className="solar-logo", **{"aria-hidden": "true"}),
                                         html.Div([
-                                            html.Span("Gmail · comprobando", id="gmail-estado", className="gmail-estado gmail-conectando", role="status"),
-                                            html.Button(
-                                                "↻",
-                                                id="gmail-reconectar",
-                                                n_clicks=0,
-                                                type="button",
-                                                title="Reconectar Gmail ahora",
-                                                className="gmail-reconectar",
-                                                style={"display": "none"},
-                                                **{"aria-label": "Reconectar Gmail ahora"},
+                                            html.Div("Solar Manager", className="solar-brand-name"),
+                                            html.Div("Gestión fotovoltaica", className="solar-brand-sub"),
+                                            html.Div(id="solar-cartera", className="solar-cartera"),
+                                        ]),
+                                    ], className="orbita-top-left"),
+                                    html.Div(
+                                        [
+                                            html.Div(
+                                                [
+                                                    html.Span(
+                                                        [html.Span("Gmail", className="gmail-marca"), html.Span("comprobando", className="gmail-texto-estado")],
+                                                        id="gmail-estado",
+                                                        className="gmail-estado gmail-conectando",
+                                                        role="status",
+                                                    ),
+                                                    html.Button(
+                                                        "↻",
+                                                        id="gmail-reconectar",
+                                                        n_clicks=0,
+                                                        type="button",
+                                                        title="Reconectar Gmail ahora",
+                                                        className="gmail-reconectar",
+                                                        style={"display": "none"},
+                                                        **{
+                                                            "aria-label": "Reconectar Gmail ahora"
+                                                        },
+                                                    ),
+                                                ],
+                                                className="gmail-estado-grupo",
                                             ),
-                                        ], className="gmail-estado-grupo"),
-                                        html.Span(
-                                            f"{modo_reloj().capitalize()} · {hoy():%d/%m/%Y}",
-                                            id="fecha-operativa-etiqueta",
-                                            className="demo-tag",
-                                        ),
-                                    ], className="topbar-estados"),
+                                            html.Div(id="fecha-operativa-etiqueta", className="solar-clock"),
+                                            widget_notificaciones(),
+                                        ],
+                                        className="topbar-estados",
+                                    ),
                                 ],
                                 className="topbar",
                             ),
@@ -201,13 +214,28 @@ app.layout = html.Div(
                     xs=12,
                     md=9,
                     lg=10,
+                    className="orbita-main-col",
                 ),
             ],
             className="g-0",
         ),
         dbc.Modal(
             [
-                dbc.ModalHeader(dbc.ModalTitle(id="modal-title"), close_button=False),
+                dbc.ModalHeader(
+                    [
+                        dbc.ModalTitle(id="modal-title"),
+                        html.Button(
+                            "×",
+                            id="close-modal-all",
+                            n_clicks=0,
+                            type="button",
+                            className="solar-modal-x",
+                            title="Cerrar todos los detalles",
+                            **{"aria-label": "Cerrar todos los modales"},
+                        ),
+                    ],
+                    close_button=False,
+                ),
                 dbc.ModalBody(
                     [html.Div(id="modal-feedback"), html.Div(id="modal-body")]
                 ),
@@ -236,14 +264,23 @@ app.layout = html.Div(
 @app.callback(
     Output("cierre-monitoreo", "data"),
     Output("fecha-operativa-etiqueta", "children"),
+    Output("solar-cartera", "children"),
     Input("pulso-operativo", "n_intervals"),
     State("cierre-monitoreo", "data"),
 )
 def actualizar_cierre_operativo(n, anterior):
     estado = {"cierre": str(ultimo_dia_monitoreo()), "fecha": str(hoy())}
     from services.tiempo_agenda import ahora
-    etiqueta = f"Real · {ahora():%d/%m/%Y %H:%M} · Chile" if modo_reloj()=="real" else f"Demostración · {hoy():%d/%m/%Y}"
-    return (estado if estado != anterior else no_update), etiqueta
+
+    momento = ahora()
+    dias = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+    meses = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+    fecha = f"{dias[momento.weekday()]}, {momento.day} de {meses[momento.month-1]} de {momento.year}"
+    real = modo_reloj() == "real"
+    etiqueta = [html.Div(momento.strftime("%H:%M") if real else "Demo", className="solar-clock-time"), html.Div(fecha, className="solar-clock-date"), html.Small("Chile" if real else "Fecha simulada", className="solar-clock-zone")]
+    cartera = f"{int(read('clientes').estado_cliente.ne('Inactivo').sum())} instalaciones activas"
+    return (estado if estado != anterior else no_update), etiqueta, cartera
+
 
 
 @app.callback(
@@ -257,22 +294,27 @@ def actualizar_cierre_operativo(n, anterior):
     State("gmail-version", "data"),
 )
 def actualizar_gmail(n, clicks, version_anterior):
-    from services.gmail_operativo import estado_conexion, version_respuestas, reconectar_ahora
+    from services.gmail_operativo import (
+        estado_conexion,
+        version_respuestas,
+        reconectar_ahora,
+    )
+
     if ctx.triggered_id == "gmail-reconectar" and clicks:
         reconectar_ahora()
     estado, detalle = estado_conexion()
     texto = {
-        "conectado": "Gmail conectado",
-        "conectando": "Gmail · conectando",
-        "sin-configurar": "Gmail sin configurar",
-        "error": "Gmail sin conexión",
-    }.get(estado, "Gmail sin conexión")
+        "conectado": "conectado",
+        "conectando": "conectando…",
+        "sin-configurar": "sin configurar",
+        "error": "sin conexión",
+    }.get(estado, "sin conexión")
     try:
         version = version_respuestas()
     except sqlite3.Error:
         version = version_anterior  # Reintentar en el siguiente pulso.
     return (
-        texto,
+        [html.Span("Gmail", className="gmail-marca"), html.Span(texto, className="gmail-texto-estado")],
         "gmail-estado gmail-" + estado,
         detalle,
         version if version != version_anterior else no_update,
@@ -280,9 +322,18 @@ def actualizar_gmail(n, clicks, version_anterior):
     )
 
 
-@app.callback(Output('page','options'), Input('page','value'))
+@app.callback(Output("page", "options"), Input("page", "value"))
 def menu_activo(page):
-    return [{'label':html.Span([html.Span(ICONS[k],className='nav-symbol'),k],className='nav-selected' if k==page else 'nav-unselected'),'value':k} for k in PAGES]
+    return [
+        {
+            "label": html.Span(
+                [html.Span(className=f"nav-symbol orbita-icon-{ICONS[k]}"), html.Span(k, className="orbita-nav-text")],
+                className="nav-selected" if k == page else "nav-unselected",
+            ),
+            "value": k,
+        }
+        for k in PAGES
+    ]
 
 
 @app.callback(
@@ -293,8 +344,17 @@ def menu_activo(page):
     Input("cierre-monitoreo", "data"),
     Input("gmail-version", "data"),
     State("modal-context", "data"),
+    State("monitor-vista", "data"),
 )
-def render_page(page, revision, destination, cierre, gmail_version, modal_context=None):
+def render_page(
+    page,
+    revision,
+    destination,
+    cierre,
+    gmail_version,
+    modal_context=None,
+    monitor_vista=None,
+):
     # Una respuesta automática refresca Inicio, sin reconstruir formularios ni
     # reiniciar filtros en otra sección. Agenda ya tiene su propio pulso.
     if page != "Inicio" and set(ctx.triggered_prop_ids) == {"gmail-version.data"}:
@@ -305,14 +365,37 @@ def render_page(page, revision, destination, cierre, gmail_version, modal_contex
         contexto = modal_context or {}
         seleccion = (
             contexto.get("key")
-            if "revision.data" in ctx.triggered_prop_ids and contexto.get("kind") == "client"
+            if "revision.data" in ctx.triggered_prop_ids
+            and contexto.get("kind") == "client"
             else None
         )
         return page_clients(seleccion)
     if page == "Recomendaciones":
         return page_recommendations(destination.get("filter", "todas"))
     if page == "Análisis energético":
-        return page_monitor(destination.get("cid"), destination.get("retorno"), destination.get("caso"), destination.get("vivo", False))
+        # Una revisión de datos no debe devolver el selector al primer cliente.
+        # La navegación explícita (Inicio, avisos, caso) conserva su prioridad.
+        cambios = set(ctx.triggered_prop_ids)
+        vista = monitor_vista or {}
+        if (
+            cambios
+            and cambios
+            <= {"revision.data", "cierre-monitoreo.data", "gmail-version.data"}
+            and vista.get("cid")
+        ):
+            return page_monitor(
+                vista["cid"],
+                destination.get("retorno"),
+                destination.get("caso"),
+                destination.get("vivo", False),
+                tab_actual=vista.get("tab"),
+            )
+        return page_monitor(
+            destination.get("cid"),
+            destination.get("retorno"),
+            destination.get("caso"),
+            destination.get("vivo", False),
+        )
     if page == "Agenda":
         return page_agenda(
             "confirmed" if destination.get("filter") == "visitas" else "cal"
@@ -333,20 +416,34 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
     trigger = ctx.triggered_id
     if not isinstance(trigger, dict):
         return no_update, no_update
-    group = ctx.inputs_list[1 if trigger.get("type") == "home-nav" else 2 if trigger.get("kind") == "analisis-caso" else 3 if trigger.get("kind") == "regresar-caso" else 0]
+    group = ctx.inputs_list[
+        1
+        if trigger.get("type") == "home-nav"
+        else 2
+        if trigger.get("kind") == "analisis-caso"
+        else 3
+        if trigger.get("kind") == "regresar-caso"
+        else 0
+    ]
     if not any(x.get("id") == trigger and x.get("value", 0) for x in group):
         return no_update, no_update
     if trigger.get("kind") == "regresar-caso":
-        return "Recomendaciones", {"filter": trigger["key"].split("|",2)[1]}
+        return "Recomendaciones", {"filter": trigger["key"].split("|", 2)[1]}
     if trigger.get("kind") == "analisis-caso":
         cid, category, ids = trigger["key"].split("|", 2)
-        return "Análisis energético", {"cid": cid, "retorno": category, "caso": trigger["key"]}
+        if category == "vivo-ficha":
+            return "Análisis energético", {"cid": cid, "vivo": True}
+        return "Análisis energético", {
+            "cid": cid,
+            "retorno": category,
+            "caso": trigger["key"],
+        }
     if trigger.get("type") == "home-nav":
         key = trigger["key"]
         if key.startswith("vivo-notif|"):
             return "Análisis energético", {"cid": key.split("|", 2)[1], "vivo": True}
         if key.startswith("volver-rec|"):
-            return "Recomendaciones", {"filter": key.split("|",1)[1]}
+            return "Recomendaciones", {"filter": key.split("|", 1)[1]}
         return ("Agenda" if key == "visitas" else "Recomendaciones"), {"filter": key}
     return "Mapa", None
 
@@ -358,7 +455,17 @@ app.index_string = """<!DOCTYPE html><html lang="es"><head>{%metas%}<title>{%tit
 if __name__ == "__main__":
     init_db()
     from services.gmail_operativo import iniciar_gmail_guardado
+
     iniciar_gmail_guardado()
     print(f"Solar Manager · {DB.name} · {len(read('clientes'))} clientes")
     # Dash 2 y 3/4: usar run() cuando está disponible.
-    app.run(host="127.0.0.1", port=8050, debug=False)
+    app.run(
+        host="127.0.0.1",
+        port=8050,
+        debug=True,
+        dev_tools_ui=True,
+        dev_tools_props_check=True,
+        dev_tools_hot_reload=False,
+        use_reloader=False,
+        use_debugger=False,
+    )

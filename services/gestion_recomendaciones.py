@@ -29,7 +29,9 @@ def recomendacion(tipo):
 
 def casos(criterio="tecnico", gestion="abiertas"):
     a = alert_view()
-    if gestion == "historial":
+    if gestion == "historial_operativo":
+        a = a[~a.estado.eq("Activa") | a.gestion.isin(["Descartada", "Atendida"])].copy()
+    elif gestion == "historial":
         a = a[
             a.gestion.isin(["Aprobada", "En seguimiento", "Descartada", "Atendida"])
         ].copy()
@@ -37,7 +39,7 @@ def casos(criterio="tecnico", gestion="abiertas"):
         a = a[a.estado.eq("Activa")].copy()
     if gestion == "pendientes":
         a = a[a.gestion.isin(["Pendiente", "En revisión"])]
-    elif gestion == "historial":
+    elif gestion in ("historial", "historial_operativo"):
         pass
     elif gestion == "abiertas":
         a = a[~a.gestion.isin(["Descartada", "Atendida"])]
@@ -57,7 +59,7 @@ def casos(criterio="tecnico", gestion="abiertas"):
         on="id_cliente",
         how="left",
     )
-    if gestion != "historial":
+    if gestion not in ("historial", "historial_operativo"):
         a = a[~a.estado_cliente.eq("Inactivo")].copy()
     from services.monitoreo_vivo import ultimo_dia_monitoreo
     cierre = ultimo_dia_monitoreo()

@@ -31,7 +31,7 @@ def formulario(cid,vid=None):
         html.Small('Problemas vinculados: '+ ' / '.join(x['tipo_alerta'] for x in casos),className='muted') if casos else None,
         field('maint-date','Fecha de intervención',str(d),'date',disabled=bool(vid),max=str(hoy())),
         dbc.Label('Actividades efectivamente realizadas',className='fw-semibold'),
-        dcc.Checklist(id={'type':'field','name':'maint-activities'},options=options(ACTIVIDADES),value=[],labelStyle={'display':'block','padding':'3px 0'},inputStyle={'marginRight':'8px'}),
+        dcc.Checklist(id={'type':'field','name':'maint-activities'},options=options(ACTIVIDADES),value=[],className='solar-activities',labelStyle={'display':'block','padding':'3px 0'},inputStyle={'marginRight':'8px'}),
         field('maint-result','Resultado del trabajo',None,options=options(RESULTADOS),searchable=False,placeholder='Seleccionar resultado'),
         field('maint-observation','Observaciones (obligatorias si queda trabajo pendiente)',typ='textarea',rows=2),
         html.Details([html.Summary('Registrar detalle de inspección (opcional)',className='fw-semibold'),html.P('Completa solo los puntos que deseas conservar en el historial. No necesitas transcribir la pauta impresa completa.',className='muted small'),*detail],className='interv-extra'),
@@ -56,10 +56,19 @@ def detalle_registrado(mid):
         return f"{x[k]:.2f}" if isinstance(x[k],(int,float)) else str(x[k])
     def hora(x):return datetime.fromtimestamp(x['instante_utc'],ZONA).strftime('%d/%m/%Y %H:%M:%S') if x else 'Sin muestra'
     a,b=m.get('antes'),m.get('despues')
-    return 'Intervención registrada',[
-        html.H5(c['nombre_completo']),html.P(f"{mid} · {r['vid'] or 'Sin visita vinculada'} · {to_date(r['fecha']):%d/%m/%Y}"),
-        html.H6('Actividades'),html.Ul([html.Li(x) for x in acts]),html.H6('Resultado'),html.P(r['resultado']),html.P(r['observacion'] or 'Sin observaciones adicionales.'),
-        html.H6('Detalle de inspección'),table(['Comprobación','Resultado','Observación'],[[i['texto'],i['resultado'],i['nota'] or '—'] for i in checklist]) if checklist else html.P('No se registró detalle opcional.',className='muted'),
-        html.H6('Mediciones recuperadas'),table(['Variable','Antes','Después'],[['Instante de muestra',hora(a),hora(b)],*[[label,medida(a,k),medida(b,k)] for label,k in [('Potencia observada (kW)','potencia_observada_kw'),('Potencia esperada (kW)','potencia_esperada_kw'),('Irradiancia (W/m²)','irradiancia_w_m2'),('Rendimiento relativo (%)','rendimiento_pct'),('Comunicación','estado_comunicacion')]]]) if m else html.P('No se indicaron horas reales para recuperar muestras.',className='muted'),
+    return 'Intervención registrada', [html.Div([
+        html.Div([html.Small(mid, className='visit-label'), html.H5(c['nombre_completo'], className='visit-name')]),
+        html.Div([
+            html.Div([html.Div('Visita vinculada', className='visit-label'), html.Div(r['vid'] or 'Sin visita vinculada', className='visit-value')]),
+            html.Div([html.Div('Fecha de intervención', className='visit-label'), html.Div(f"{to_date(r['fecha']):%d/%m/%Y}", className='visit-value')]),
+            html.Div([html.Div('Resultado', className='visit-label'), html.Div(r['resultado'], className='visit-value')]),
+        ], className='visit-summary'),
+        html.Div([
+            html.Section([html.H6('Actividades'), html.Ul([html.Li(x) for x in acts])], className='visit-section'),
+            html.Section([html.H6('Observaciones'), html.P(r['observacion'] or 'Sin observaciones adicionales.')], className='visit-section'),
+        ], className='record-grid'),
+        html.Section([html.H6('Detalle de inspección'), table(['Comprobación','Resultado','Observación'],[[i['texto'],i['resultado'],i['nota'] or '—'] for i in checklist]) if checklist else html.P('No se registró detalle opcional.',className='muted')], className='visit-section record-section'),
+        html.Section([html.H6('Mediciones recuperadas'), table(['Variable','Antes','Después'],[['Instante de muestra',hora(a),hora(b)],*[[label,medida(a,k),medida(b,k)] for label,k in [('Potencia observada (kW)','potencia_observada_kw'),('Potencia esperada (kW)','potencia_esperada_kw'),('Irradiancia (W/m²)','irradiancia_w_m2'),('Rendimiento relativo (%)','rendimiento_pct'),('Comunicación','estado_comunicacion')]]]) if m else html.P('No se indicaron horas reales para recuperar muestras.',className='muted')], className='visit-section record-section'),
         dbc.Alert([html.Strong('Cambios del escenario sintético'),html.Ul([html.Li(f"{e['tipo']} · desde {datetime.fromtimestamp(e['efecto_utc'],ZONA):%d/%m/%Y %H:%M:%S}") for e in efectos]),html.Small('Las nuevas muestras reflejarán estos cambios; el historial permanece intacto.')],color='info') if efectos else None,
-        html.Small('Las mediciones instantáneas no prueban recuperación sostenida.',className='muted')]
+        html.Div(html.Small('Las mediciones instantáneas no prueban recuperación sostenida.',className='muted'), className='visit-evidence'),
+    ], className='visit-executive intervention-record')]

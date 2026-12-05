@@ -17,16 +17,25 @@ from services.formatos import txt
 
 # ---------- Vista y callbacks de página ----------
 
+
 def confirmed_visits():
     from services.tiempo_agenda import estado_visita
     from services.capacidad_jornadas import etiqueta_visita
+
     ag = read("agenda")
-    ag = ag[ag.estado.eq("Confirmada") & ag.fecha.astype(str).str[:10].ge(str(hoy()))].copy()
+    ag = ag[
+        ag.estado.eq("Confirmada") & ag.fecha.astype(str).str[:10].ge(str(hoy()))
+    ].copy()
     with connection() as con:
-        ag["estado_temporal"] = [estado_visita(con,r) for r in ag.to_dict('records')]
-    ag = ag[ag.estado_temporal.ne('Pendiente de registrar resultado')].copy()
-    ag['ventana_etiqueta']=[etiqueta_visita(r.id_visita,r.hora) for r in ag.itertuples()]
-    return ag.sort_values(["fecha", "hora"]).merge(read("clientes")[["id_cliente", "nombre_completo"]],on="id_cliente",how="left")
+        ag["estado_temporal"] = [estado_visita(con, r) for r in ag.to_dict("records")]
+    ag = ag[ag.estado_temporal.ne("Pendiente de registrar resultado")].copy()
+    ag["ventana_etiqueta"] = [
+        etiqueta_visita(r.id_visita, r.hora) for r in ag.itertuples()
+    ]
+    return ag.sort_values(["fecha", "hora"]).merge(
+        read("clientes")[["id_cliente", "nombre_completo"]], on="id_cliente", how="left"
+    )
+
 
 def visit_table(visits, context):
     return (
@@ -35,7 +44,7 @@ def visit_table(visits, context):
             [
                 [
                     pd.Timestamp(r.fecha).strftime("%d/%m/%Y"),
-                    getattr(r,"ventana_etiqueta",r.hora),
+                    getattr(r, "ventana_etiqueta", r.hora),
                     link_cliente(
                         r.id_cliente, txt(r.nombre_completo), f"{context}-{r.id_visita}"
                     ),
@@ -47,14 +56,18 @@ def visit_table(visits, context):
         else empty("Sin visitas confirmadas próximas.")
     )
 
+
 def page_home():
     a = casos(gestion="abiertas")
     op = a[a.origen.eq("Monitoreo energético")]
     prev = a[a.origen.eq("Mantenimiento preventivo")]
     future = confirmed_visits()
     from services.prioridad_operativa import contexto_operativo
-    visitas_abiertas, _, _ = contexto_operativo()
-    por_registrar = int(visitas_abiertas.estado_temporal.eq("Pendiente de registrar resultado").sum())
+
+    visitas_abiertas = contexto_operativo()[0]
+    por_registrar = int(
+        visitas_abiertas.estado_temporal.eq("Pendiente de registrar resultado").sum()
+    )
     counts = [
         (
             "Problemas técnicos abiertos",
@@ -91,16 +104,7 @@ def page_home():
     return [
         html.Div(
             [
-                html.Div(
-                    [
-                        html.H3("Resumen operativo", className="mb-0"),
-                        html.Small(
-                            f"Cartera: {int(read('clientes').estado_cliente.ne('Inactivo').sum())} instalaciones activas",
-                            className="muted",
-                        ),
-                    ],
-                    className="home-heading",
-                ),
+                html.Div(html.H3("Resumen operativo", className="mb-0"), className="home-heading"),
                 dbc.Row(
                     [
                         dbc.Col(
@@ -118,7 +122,7 @@ def page_home():
                                         else "Revisar casos →",
                                     ),
                                 ],
-                                "home-kpi",
+                                "home-kpi orbita-kpi-" + key,
                             ),
                             xs=12,
                             md=4,

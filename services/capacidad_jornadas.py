@@ -84,9 +84,15 @@ def responder(con,sid,respuesta):
     if respuesta=='Aceptada':
         x=validar(con,r['fecha'],r['jornada'],r['cid'],r['duracion'],r['anterior'])
         if r['anterior']:
-            vid=r['anterior']; old=con.execute('SELECT estado FROM agenda WHERE id_visita=?',(vid,)).fetchone()
+            vid=r['anterior']; old=con.execute('SELECT estado,fecha,hora FROM agenda WHERE id_visita=?',(vid,)).fetchone()
             if not old or old[0]!='Confirmada': raise ValueError('La visita original ya no está confirmada.')
+            anterior_j = con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?',(vid,)).fetchone()
             con.execute('UPDATE agenda SET fecha=?,hora=?,duracion_min=?,motivo=?,id_alerta=COALESCE(id_alerta,?) WHERE id_visita=?',(r['fecha'],x['inicio'],r['duracion'],r['motivo'],r['aid'],vid))
+            j_ant = anterior_j[0] if anterior_j else jornada_hora(old['hora'])
+            if to_date(old['fecha']) != to_date(r['fecha']) or old['hora'] != x['inicio'] or j_ant != r['jornada']:
+                from services.fechas import fecha_visible
+                event(con,r['cid'],c['id_instalacion'],hoy(),'Agenda','Visita reprogramada',
+                      f"Fecha anterior: {fecha_visible(old['fecha'])} · {j_ant} ({old['hora']}). Nueva fecha: {fecha_visible(r['fecha'])} · {r['jornada']} ({x['inicio']}). Aceptación registrada.",vid)
         else:
             vid=new_id(con,'agenda','id_visita','VIS'); insert(con,'agenda',dict(id_visita=vid,id_cliente=r['cid'],id_instalacion=c['id_instalacion'],fecha=r['fecha'],hora=x['inicio'],duracion_min=r['duracion'],motivo=r['motivo'],estado='Confirmada',id_mantenimiento=None,id_alerta=r['aid'],nota='Ventana de atención confirmada.'))
         con.execute('INSERT OR REPLACE INTO jornada_visitas VALUES (?,?)',(vid,r['jornada']))

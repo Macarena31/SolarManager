@@ -19,9 +19,21 @@ def clase_atencion(tipos):
     return 4, 'Preventiva próxima', 'Preparar mantenimiento preventivo.'
 
 
-def casos_operativos(orden='tecnico', estado='abiertas'):
+def casos_operativos(orden='tecnico', estado='abiertas', contexto=None):
     # Los datos y prioridades del detector se conservan. La cola de trabajo
     # usa categorías de acción, no una nueva clasificación de fallas.
+    if estado in ('cola-pendientes', 'cola-agendados', 'cola-seguimiento', 'cola-historial'):
+        # Una alerta puede dejar de estar vigente antes de completar el seguimiento.
+        # Incorporar ambos conjuntos y clasificar sin modificar estado ni gestión.
+        a = pd.concat([casos(orden, 'abiertas'), casos(orden, 'historial_operativo')], ignore_index=True).drop_duplicates('id_alerta')
+        cols = {'tecnico': ['orden', 'deficit_7d', 'fecha_deteccion'], 'energia': ['deficit_7d', 'orden', 'fecha_deteccion'], 'preventivo': ['vencimiento', 'orden', 'fecha_deteccion']}
+        keys = cols.get(orden, cols['tecnico'])
+        a = a.sort_values(keys, ascending=[False, True, True] if orden=='energia' else [True, False, True] if orden=='tecnico' else [True, True, True], na_position='last')
+        if a.empty:
+            return a
+        contexto = contexto if contexto is not None else contexto_operativo()
+        seleccion = [i for i, r in a.iterrows() if categoria_operativa(r, contexto) == estado]
+        return a.loc[seleccion]
     if estado == 'pendientes':
         # Compatibilidad con rechazos anteriores que quedaron como En seguimiento.
         a = casos(orden, 'abiertas')
@@ -68,14 +80,37 @@ def contexto_operativo():
             for sid, resultado in con.execute("SELECT e.sid,r.resultado FROM gmail_respuestas r JOIN gmail_envios e ON e.token=r.token WHERE e.estado='Enviado' AND r.resultado != 'Requiere revisión' ORDER BY r.recibida_utc DESC, r.rowid DESC"):
                 if sid in por_id:
                     por_id[sid].setdefault('respuesta_gmail', resultado)
-    return ag, solicitudes, links
+        # Asociar únicamente efectos de una intervención a sus alertas explícitas.
+        seguimiento = {}
+        if {'recuperacion_simulada', 'detalle_intervenciones'} <= tables:
+            import json
+            from services.recuperacion_simulada import evidencia_recuperacion
+            for e in con.execute("""SELECT DISTINCT r.iid,r.tipo,r.efecto_utc,r.mid,d.casos
+                    FROM recuperacion_simulada r JOIN detalle_intervenciones d ON d.mid=r.mid
+                    WHERE r.tipo IN ('Bajo rendimiento','Interrupción de generación','Sin comunicación')
+                    ORDER BY r.efecto_utc DESC, r.mid DESC"""):
+                try:
+                    ids = json.loads(e['casos'])
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(ids, list):
+                    continue
+                for aid in ids:
+                    if aid in seguimiento:
+                        continue
+                    alerta = con.execute('SELECT id_instalacion,tipo_alerta FROM alertas WHERE id_alerta=?', (aid,)).fetchone()
+                    if not alerta or alerta['id_instalacion'] != e['iid'] or alerta['tipo_alerta'] != e['tipo']:
+                        continue
+                    texto, dias = evidencia_recuperacion(con, e['iid'], e['efecto_utc'], e['tipo'])
+                    seguimiento[aid] = {'texto': texto, 'dias': dias, 'mid': e['mid']}
+    return ag, solicitudes, links, seguimiento
 
 
 def situacion(g, contexto):
-    ag, solicitudes, links = contexto
+    ag, solicitudes, links = contexto[:3]
     cid = g.iloc[0].id_cliente
     aids = set(g.id_alerta.astype(str))
-    pendientes = [s for s in solicitudes if s['cid']==cid and s['estado']=='Pendiente']
+    pendientes = [s for s in solicitudes if s['cid']==cid and s['estado']=='Pendiente' and (aids & (links.get(s['id'], set()) | ({str(s['aid'])} if s['aid'] else set())))]
     visitas = ag[ag.id_cliente.eq(cid)].sort_values(['fecha','hora'])
     detalles = []
     cubiertos = set()
@@ -125,16 +160,56 @@ def situacion(g, contexto):
         else:
             estado = 'Solicitud pendiente'
             antecedente = 'Propuesta preparada · envío no registrado.'
-    elif detalles:
-        estado = 'Visita existente: revisar alcance'
     elif ultima:
         estado = 'Propuesta rechazada' if ultima['estado'] == 'Rechazada' else 'Propuesta postergada'
-    elif g.gestion.eq('En seguimiento').all():
+    elif g.gestion.eq('En seguimiento').all() and not g.tipo_alerta.isin(['Mantención vencida','Mantención próxima']).any():
         estado = 'En seguimiento energético'
+    elif detalles:
+        estado = 'Visita existente: revisar alcance'
     else:
         estado = 'Por gestionar'
+    seg = contexto[3] if len(contexto) > 3 else {}
+    evidencias = [seg[str(r.id_alerta)] for r in g.itertuples() if r.gestion == 'En seguimiento' and str(r.id_alerta) in seg]
+    if evidencias and not pendientes and not aids <= cubiertos and all(r.gestion == 'En seguimiento' for r in g.itertuples()):
+        if any(e['dias'] < 3 for e in evidencias) or g.estado.eq('Activa').any():
+            estado = 'En seguimiento energético'
+            antecedente = ' · '.join(dict.fromkeys(f"{e['texto']} · {min(e['dias'],3)}/3 jornadas completas" for e in evidencias))
     if ultima and not pendientes and not aids <= cubiertos:
         canal = 'Respuesta por Gmail' if ultima.get('respuesta_gmail') == ultima['estado'] else 'Canal de propuesta: ' + ultima['canal']
         antecedente = canal + ' · pendiente de acordar nueva fecha.'
     return dict(pendientes=pendientes, visitas=detalles, cubiertos=cubiertos, todos=aids,
                 estado=estado, antecedente=antecedente, reintentos=reintentos, ultima=ultima)
+
+
+def categoria_operativa(r, contexto):
+    """Clasifica un problema, no toda la instalación ni la decisión administrativa.
+
+    Una visita pasada sin resultado sigue en Agendados; una solicitud pendiente
+    no es una reserva. Una preventiva parcial sigue pendiente aunque se haya atendido.
+    """
+    if r.gestion in ('Descartada', 'Atendida') or r.get('estado_cliente') == 'Inactivo':
+        return 'cola-historial'
+    seg = (contexto[3] if len(contexto) > 3 else {}).get(str(r.id_alerta))
+    if r.estado != 'Activa':
+        return 'cola-seguimiento' if r.gestion == 'En seguimiento' and seg and seg['dias'] < 3 else 'cola-historial'
+    op = situacion(pd.DataFrame([r]), contexto)
+    if str(r.id_alerta) in op['cubiertos']:
+        return 'cola-agendados'
+    if op['estado'] == 'En seguimiento energético':
+        return 'cola-seguimiento'
+    return 'cola-pendientes'
+
+
+def estado_historico(r, contexto=None):
+    if r.get('estado_cliente') == 'Inactivo':
+        return 'Ficha archivada'
+    if r.gestion == 'Descartada':
+        return 'Descartada por revisión'
+    if r.estado != 'Activa':
+        e = (contexto[3] if contexto is not None and len(contexto)>3 else {}).get(str(r.id_alerta))
+        if e and e['dias'] >= 3:
+            return 'Recuperación sostenida observada (sintética)'
+        return 'No vigente · consultar evidencia de cierre'
+    if r.gestion == 'Atendida':
+        return 'Gestión atendida · alerta técnica aún activa'
+    return str(r.estado)

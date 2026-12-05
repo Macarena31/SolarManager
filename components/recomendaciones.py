@@ -1,5 +1,5 @@
 from services.capacidad_jornadas import etiqueta_visita
-from services.prioridad_operativa import clase_atencion, casos_operativos, ordenar_grupos, contexto_operativo, situacion
+from services.prioridad_operativa import clase_atencion, casos_operativos, ordenar_grupos, contexto_operativo, situacion, estado_historico
 """Recomendaciones orientadas a acciones, con revisión individual de alertas."""
 
 from dash import dcc, html
@@ -74,7 +74,7 @@ def accion_integrada(tipos):
 
 
 def page_recommendations(category="todas"):
-    categories = [{"label": label, "value": value} for label, value in CATEGORIAS]
+    categories = [{"label": label, "value": value} for label, value in CATEGORIAS if value in ("todas", "tecnico", "preventivo")]
     # Conservar los accesos filtrados desde Inicio.
     legacy = {
         "Interrupción de generación": "Interrupción de generación",
@@ -85,26 +85,30 @@ def page_recommendations(category="todas"):
     }
     if category in legacy:
         categories.append({"label": legacy[category], "value": category})
+    elif category in dict((v, l) for l, v in CATEGORIAS) and category not in [x["value"] for x in categories]:
+        categories.append({"label": dict((v, l) for l, v in CATEGORIAS)[category], "value": category})
     elif category not in [x["value"] for x in categories]:
         category = "todas"
     return [
         title(
             "Recomendaciones",
-            "Compara los casos abiertos y revisa cada instalación antes de coordinar su atención.",
+            "Consulta qué necesita atención, qué está agendado y qué requiere seguimiento.",
         ),
         panel(
             [
                 dbc.RadioItems(
                     id="rec-status",
                     options=[
-                        {"label": "Casos abiertos", "value": "abiertas"},
-                        {"label": "Pendientes de revisión", "value": "pendientes"},
-                        {"label": "Decisiones registradas", "value": "historial"},
+                        {"label": "Pendientes", "value": "cola-pendientes"},
+                        {"label": "Agendados", "value": "cola-agendados"},
+                        {"label": "En seguimiento", "value": "cola-seguimiento"},
+                        {"label": "Historial", "value": "cola-historial"},
                     ],
-                    value="abiertas",
+                    value="cola-pendientes",
                     inline=True,
                     labelStyle={"marginRight": "20px"},
                 ),
+                html.Small("Agendados incluye visitas confirmadas y visitas pendientes de registrar resultado. Las propuestas sin confirmar permanecen en Pendientes.", className="muted d-block mt-2"),
                 dbc.Row([
                     dbc.Col([dbc.Label("Tipo de atención"), dcc.Dropdown(id="rec-type", options=categories, value=category, searchable=False, clearable=False)], md=6),
                     dbc.Col([dbc.Label("Buscar cliente"), dbc.Input(id="rec-search", type="search", placeholder="Nombre, apellido o comuna", debounce=True, persistence=True, persistence_type="memory")], md=6),
@@ -173,7 +177,8 @@ def page_recommendations(category="todas"):
 
 
 def recommendations_content(criterion, status, category="todas", page=1, size=5, search=None):
-    a = casos_operativos(criterion, status)
+    contexto = contexto_operativo()
+    a = casos_operativos(criterion, status, contexto=contexto)
     if a.empty:
         return empty("No hay recomendaciones en esta vista."), 1, 1
     if search and str(search).strip():
@@ -202,7 +207,6 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
     size = int(size) if str(size) in ("5", "10", "20", "50") else 5
     pages = max(1, (len(groups)+size-1)//size)
     page = max(1,min(int(page or 1),pages))
-    contexto = contexto_operativo()
     rows = []
     for iid,g,_,advice in groups[(page-1)*size:page*size]:
         r=g.iloc[0]
@@ -212,7 +216,7 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
             html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+iid),html.Small(r.comuna,className='d-block muted')]),
             html.Div([html.Strong(tipo,style={'color': {'Interrupción':'#b83d35','Pérdida comprobada':'#925a12','Verificación remota':'#365a76'}.get(tipo,'#43574e')}),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
             html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
-            html.Div([html.Strong(op['estado'] if status!='historial' else ' / '.join(dict.fromkeys(g.gestion))),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='historial' else html.Small(razon,className='d-block muted')]),
+            html.Div([html.Strong(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if status=='cola-historial' else op['estado']),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='cola-historial' else html.Small('Consulta histórica' if status=='cola-historial' else razon,className='d-block muted')]),
             opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
         ])
     return [
@@ -224,28 +228,33 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
 
 def vista_caso_integrado(key):
     cid, category, ids = key.split('|',2)
-    a=pd.concat([casos_operativos(estado='todas'),casos_operativos(estado='historial')]).drop_duplicates('id_alerta')
+    a=pd.concat([casos_operativos(estado='todas'),casos(gestion='historial_operativo')]).drop_duplicates('id_alerta')
     g=a[a.id_cliente.eq(cid)&a.id_alerta.isin(ids.split(','))]
     if g.empty:
         return 'Caso no disponible', empty('El caso ya no está disponible. Vuelve al listado.')
     r=g.iloc[0]; iid=r.id_instalacion
+    contexto = contexto_operativo()
+    from services.prioridad_operativa import categoria_operativa
+    historico = all(categoria_operativa(x, contexto)=='cola-historial' for _,x in g.iterrows())
     _,advice=accion_integrada(g.tipo_alerta)
     _,tipo,razon=clase_atencion(g.tipo_alerta)
-    op=situacion(g,contexto_operativo())
+    op=situacion(g,contexto)
     evidencias=[]
     for x in g.itertuples():
         gestion = 'Por recoordinar' if str(x.id_alerta) in op['reintentos'] else x.gestion
         evidencias.append([x.tipo_alerta,x.descripcion,pd.Timestamp(x.fecha_deteccion).strftime('%d/%m/%Y'),f'{x.estado} / {gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
     actions=[opener('analisis-caso',f'{cid}|{category}|{ids}','Análisis energético',color='success',outline=True),opener('pauta-tecnica',f'{cid}|rec|{ids}','Ver pauta técnica',outline=True)]
-    activos=g[g.estado.eq('Activa') & ~g.gestion.isin(['Descartada','Atendida'])]
+    if r.get('estado_cliente') == 'Inactivo':
+        actions=actions[1:]
+    activos=g[g.estado.eq('Activa') & ~g.gestion.isin(['Descartada','Atendida'])] if not historico else g.iloc[0:0]
     if op['pendientes'] and not activos.empty:
         actions.append(opener('respuesta-jornada',op['pendientes'][0]['id'],'Continuar solicitud',color='success'))
     elif op['todos'] <= op['cubiertos']:
         pass
     elif not op['visitas'] and not activos.empty and op['estado']!='En seguimiento energético':
         actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Proponer nueva fecha' if op['ultima'] else 'Coordinar atención',color='success'))
-    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas']]
-    if visits and not op['todos'] <= op['cubiertos']:
+    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas'] if cover or not historico]
+    if visits and not historico and not op['todos'] <= op['cubiertos']:
         visits.append(html.Small('Hay una visita cuyo alcance no incluye todos estos casos. Revisa la duración y confirma la ampliación con el cliente.',className='text-warning d-block'))
         if not op['pendientes'] and not activos.empty:
             for v,cover in op['visitas']:
@@ -255,11 +264,10 @@ def vista_caso_integrado(key):
     return 'Revisar instalación',[
         html.H4(link_cliente(cid,r.nombre_completo,'caso-integrado')),
         link_direccion(iid,direccion(r.calle,r.numero_sintetico,r.comuna),'caso-integrado'),
-        html.H6(tipo,className='mt-3'),html.P(razon),
-        html.H6('Evidencia técnica'),table(['Problema','Evidencia','Detección','Estado técnico / gestión','Detalle'],evidencias),
-        html.P(f"Déficit registrado: {fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'} · {r.dias_validos}/7 días con datos",className='mt-3'),
-        html.H6('Acción recomendada'),html.P(advice),
-        html.H6('Situación operativa'),html.P(op['estado']),
+        html.Div([html.H6('Diagnóstico operativo',className='solar-op-heading'),html.Div([html.Div([html.Small('Tipo de atención'),html.H6(tipo)]),html.Div([html.Small('Déficit registrado · 7 días'),html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos')]),html.Div([html.Small('Disponibilidad de datos'),html.Strong(f'{r.dias_validos}/7 días')])],className='solar-op-metrics'),html.P('Antecedentes del caso cerrado.' if historico else razon if op['estado']!='En seguimiento energético' else 'Evaluar la recuperación con evidencia, sin confundir el retiro del episodio con una reparación comprobada.',className='solar-op-explain')],className='solar-op-panel'),
+        html.H6('Evidencia técnica',className='solar-op-section'),table(['Problema','Evidencia','Detección','Estado técnico / gestión','Detalle'],evidencias),
+        html.Div([html.H6('Acción recomendada'),html.P('Consulta histórica; no requiere una nueva gestión desde este caso.' if historico else 'Verificar la evolución energética antes de decidir otra intervención.' if op['estado']=='En seguimiento energético' else advice)],className='solar-op-advice'),
+        html.Div([html.H6('Situación operativa'),html.P(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _,x in g.iterrows())) if historico else op['estado'])],className='solar-op-status'),
         html.P(op['antecedente'],className='muted') if op['antecedente'] else html.Div(),
         opener('resultado-solicitud',op['ultima']['id'],'Ver gestión anterior',outline=True) if op['ultima'] else html.Div(),*visits,
         html.Div(actions,className='d-flex flex-wrap gap-2 mt-3'),

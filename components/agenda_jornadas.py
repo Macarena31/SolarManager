@@ -18,6 +18,7 @@ from components.comunes import (
     options,
     opener,
     action,
+    aviso_operativo,
     panel,
     table,
     empty,
@@ -212,7 +213,7 @@ def solicitudes():
                             className="d-flex flex-wrap gap-1",
                         )
                         if r["estado"] == "Pendiente"
-                        else "—",
+                        else opener("resultado-solicitud", r["id"], "Ver gestión", color="link"),
                     ]
                     for r in rows
                 ],
@@ -316,10 +317,7 @@ def modal_jornada(context):
             html.H5(v["nombre_completo"]),
             html.P(f"{first} · {to_date(v['fecha']):%d/%m/%Y} · {horario}"),
             html.P(v["motivo"]),
-            dbc.Alert(
-                "Confirma que la cancelación se ha comunicado al cliente. La visita permanece en el historial y se libera su capacidad; las anomalías no se cierran.",
-                color="warning",
-            ),
+            aviso_operativo("Confirma que la cancelación se ha comunicado al cliente. La visita permanece en el historial y se libera su capacidad; las anomalías no se cierran."),
             action("cancel", first, "Confirmar cancelación", "danger"),
         ]
     if kind in ("editar-solicitud", "cancelar-solicitud"):
@@ -567,7 +565,23 @@ def modal_jornada(context):
         duracion = old["duracion_min"] if old else estimate
         with connection() as con:
             preferencias = bloque_preferencias(con, cid, d, j, duracion, first if old else None, conservar_jornada)
-        return "Proponer ventana de atención", [
+        programacion = []
+        if old:
+            from components.calendario import visitas_dia, texto_ventana
+            with connection() as con:
+                vigente = next((v for v in visitas_dia(con, to_date(old["fecha"])) if v["id_visita"] == first), None)
+                horario_vigente = texto_ventana(con, vigente) if vigente else str(old["hora"])
+            programacion = [html.Div([
+                html.H6("Programación vigente", className="solar-op-heading"),
+                html.Div([
+                    html.Div([html.Small("Fecha"), html.Strong(f"{to_date(old['fecha']):%d/%m/%Y}")]),
+                    html.Div([html.Small("Jornada / horario"), html.Strong(horario_vigente)]),
+                    html.Div([html.Small("Duración estimada"), html.Strong(f"{old['duracion_min']} min")]),
+                ], className="solar-op-metrics"),
+                html.Small(first, className="muted solar-op-explain"),
+            ], className="solar-op-panel")]
+        return ("Reagendar visita" if old else "Proponer ventana de atención"), [
+            *programacion,
             field(
                 "jp-cliente",
                 "Cliente",
@@ -576,8 +590,8 @@ def modal_jornada(context):
                 searchable=True,
                 disabled=bool(aids or old),
             ),
-            *preferencias,
-            field("jp-fecha", "Fecha propuesta de visita", d, "date"),
+            html.H6("Nueva propuesta de atención" if old else "Planificación de la visita", className="solar-op-section"),
+            html.Div([field("jp-fecha", "Fecha propuesta de visita", d, "date"),
             jf(name="jp-jornada", value=j),
             field(
                 "jp-duracion",
@@ -587,7 +601,8 @@ def modal_jornada(context):
                 min=30,
                 step=15,
             ),
-            field("j-motivo", "Motivo", motive),
+            field("j-motivo", "Motivo", motive)], className="solar-op-fields"),
+            *preferencias,
             field(
                 "j-canal",
                 "Canal",
@@ -829,6 +844,7 @@ def modal_jornada(context):
             if not r:
                 raise ValueError("Solicitud no encontrada.")
             c = get_client(r["cid"], con)
+            actual = con.execute("SELECT estado,fecha FROM agenda WHERE id_visita=?", (r["visita"],)).fetchone() if r["visita"] else None
             from services.gmail_operativo import ultima_respuesta
 
             respuesta = ultima_respuesta(con, r["id"])
@@ -837,8 +853,7 @@ def modal_jornada(context):
             confirmacion = estado_confirmacion(con, r["id"]) if r["estado"] == "Aceptada" and r["visita"] else None
         body = [
             datos_contacto(c, f"resultado-solicitud-{first}"),
-            html.P(f"Solicitud {first} · {r['estado']}"),
-            html.P(r["motivo"]),
+            html.Div([html.H6(f"Solicitud {first} · {r['estado']}", className="solar-op-heading"), html.Div([html.Small("Motivo"), html.P(r["motivo"])], className="solar-op-explain")], className="solar-op-panel"),
         ]
         if respuesta:
             if r["estado"] != "Pendiente" and respuesta["resultado"] != r["estado"]:
@@ -852,11 +867,11 @@ def modal_jornada(context):
                 body.append(html.P(respuesta["detalle"]))
         if r["estado"] == "Aceptada" and r["visita"]:
             body += [
-                html.P(
-                    f"Visita {r['visita']} · {to_date(r['fecha']):%d/%m/%Y} · {r['jornada']}"
-                ),
-                html.P(confirmacion, className="small muted"),
-                opener("day", r["fecha"], "Ver jornada confirmada", "success"),
+                html.Div([html.H6("Fecha aceptada en esta solicitud", className="solar-op-heading"),
+                    html.Div([html.Div([html.Small("Fecha"), html.Strong(f"{to_date(r['fecha']):%d/%m/%Y}")]), html.Div([html.Small("Jornada"), html.Strong(r['jornada'])]), html.Div([html.Small("Visita vinculada"), html.Strong(r['visita'])])], className="solar-op-metrics"),
+                    html.P(confirmacion, className="small muted solar-op-explain")], className="solar-op-panel"),
+                html.Div([html.H6("Estado actual de la visita", className="solar-op-heading"), html.Div([html.Strong(actual['estado']), html.Span(f" · {to_date(actual['fecha']):%d/%m/%Y}")], className="solar-op-explain")], className="solar-op-panel solar-current-visit", **{"data-visit-state": actual['estado']}) if actual else html.Div(),
+                opener("visita-detalle", f"{r['visita']}|solicitud", "Ver visita actual", "success") if actual else html.Div(),
                 opener(
                     "pauta-tecnica",
                     f"{r['cid']}|visita|{r['visita']}",

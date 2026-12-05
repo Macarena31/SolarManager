@@ -24,15 +24,15 @@ def widget_notificaciones():
             html.Button('Ver aviso',id='notif-toast-ver',type='button',className='notif-link'),
         ],id='notif-toast',hidden=True,role='status',**{'aria-live':'polite'}),
         html.Button([
-            html.Span('🔔',className='notif-icono', **{'aria-hidden':'true'}),
+            html.Span(className='notif-icono', **{'aria-hidden':'true'}),
             html.Span('0',id='notif-contador',className='notif-contador')],
-            id='notif-burbuja',type='button',title='Notificaciones · arrastra para mover',
+            id='notif-burbuja',type='button',title='Notificaciones · clic para abrir, arrastrar para mover',
             **{'aria-label':'Notificaciones','aria-expanded':'false','aria-controls':'notif-panel'}),
         html.Div([
             html.Div([html.Div([html.Strong('Notificaciones'),html.Small('Solar Manager',className='d-block muted')]),
                 html.Button('×',id='notif-cerrar',type='button',title='Cerrar notificaciones',**{'aria-label':'Cerrar notificaciones'})],className='notif-cabecera'),
             dcc.RadioItems(id='notif-filtro',options=[{'label':'No leídas','value':'no-leidas'},{'label':'Leídas','value':'leidas'},{'label':'Historial','value':'historial'}],value='no-leidas',inline=True,className='notif-filtro'),
-            html.Div([html.Button('Marcar todas como leídas',id='notif-leer-todas',n_clicks=0,type='button',className='notif-link'),html.Button('Restablecer posición',id='notif-restablecer',type='button',className='notif-link')],className='notif-acciones'),
+            html.Div([html.Button('Marcar todas como leídas',id='notif-leer-todas',n_clicks=0,type='button',className='notif-link'), html.Button('Restablecer posición',id='notif-restablecer',type='button',className='notif-link')],className='notif-acciones'),
             html.Div(id='notif-estado',className='notif-estado',role='status'),
             html.Div(id='notif-lista',className='notif-lista'),
             html.Div('Las leídas pasan al historial a las 24 h. Archivar no resuelve un problema ni modifica una visita.',className='notif-pie')],id='notif-panel',hidden=True,role='region',**{'aria-label':'Bandeja de notificaciones'})

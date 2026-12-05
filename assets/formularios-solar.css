@@ -1,0 +1,45 @@
+/* Formularios: reglas locales a cada contexto existente. Sin cambios de callbacks. */
+#detail-modal:has([data-solar-modal-kind="edit"]) { --solar-form-width:800px; }
+#detail-modal:has([data-solar-modal-kind="note"]) { --solar-form-width:650px; }
+#detail-modal:has([data-solar-modal-kind="registrar-instalacion"]) { --solar-form-width:850px; }
+#detail-modal:has([data-solar-modal-kind="add"]) { --solar-form-width:1100px; }
+#detail-modal:has([data-solar-modal-kind="maintenance"]) { --solar-form-width:1000px; }
+#detail-modal:has([data-solar-modal-kind="alert"]) { --solar-form-width:900px; }
+#detail-modal:has([data-solar-modal-kind="edit-confirm"]) { --solar-form-width:850px; }
+#detail-modal:has([data-solar-modal-kind="archivar-ficha"]) { --solar-form-width:800px; }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) {
+  --bs-modal-width:var(--solar-form-width); --bs-primary:var(--solar-action);
+}
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .modal-dialog,
+#detail-modal.modal-dialog:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) { max-width:min(var(--solar-form-width),calc(100vw - 32px)); }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .modal-header { background:var(--solar-header-ink); color:white; border-bottom:3px solid var(--solar-sun); padding:9px 18px; align-items:center; }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .modal-title { font-size:1.25rem; font-weight:650; }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .solar-modal-x { color:white; }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .modal-body { padding:14px 18px; }
+#detail-modal:has(:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"])) .modal-footer { padding:7px 18px; }
+:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"],[data-solar-modal-kind="edit-confirm"],[data-solar-modal-kind="archivar-ficha"]) { font-size:.94rem; color:var(--solar-text); }
+:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="registrar-instalacion"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"]) :is(h5,h6) { color:var(--solar-brand); font-weight:650; }
+:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"]) .form-control { font-size:.94rem; border-color:var(--solar-line); }
+:is([data-solar-modal-kind="edit"],[data-solar-modal-kind="note"],[data-solar-modal-kind="add"],[data-solar-modal-kind="maintenance"],[data-solar-modal-kind="alert"]) .form-control:focus { border-color:var(--solar-action); box-shadow:0 0 0 2px var(--solar-soft); }
+.solar-edit-grid,.solar-form-grid,.solar-choice-grid,.solar-activities { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+.solar-edit-grid > :first-child { grid-column:1/-1; }
+[data-solar-modal-kind="edit"] h6 { font-size:.94rem; border-bottom:1px solid var(--solar-line); padding-bottom:5px; margin:8px 0; }
+[data-solar-modal-kind="edit"] .solar-edit-field { margin-bottom:0; min-width:0; }
+[data-solar-modal-kind="edit"] .solar-edit-field .solar-restore-link { position:static; margin-top:-4px; margin-bottom:4px; }
+.solar-choice { min-width:0; border:1px solid var(--solar-line); border-radius:8px; padding:12px; }
+.solar-choice-title { background:var(--solar-soft); margin:-12px -12px 12px; padding:10px 12px; border-radius:7px 7px 0 0; }
+.solar-choice p { font-size:.88rem; }
+.solar-form-info,.solar-form-origin { background:var(--solar-bg); border-left:3px solid var(--solar-sun); padding:10px 12px; margin:12px 0; border-radius:0 6px 6px 0; overflow-wrap:anywhere; }
+.solar-form-origin { background:var(--solar-soft); color:var(--solar-brand); }
+.solar-form-tabs { border-bottom:1px solid var(--solar-line); display:flex; flex-wrap:wrap; }
+.solar-form-tabs .nav-item { flex:1 1 auto; text-align:center; }
+.solar-form-tabs .nav-link { width:100%; color:var(--solar-muted); border:0; border-bottom:2px solid transparent; padding:8px 10px; }
+.solar-form-tabs .nav-link.active { background:var(--solar-soft); color:var(--solar-brand); border:0; border-bottom:2px solid var(--solar-action); font-weight:650; }
+[data-solar-modal-kind="maintenance"] .solar-activities { margin:4px 0 12px; }
+[data-solar-modal-kind="maintenance"] input[type="checkbox"] { accent-color:var(--solar-action); }
+[data-solar-modal-kind="maintenance"] .interv-extra { border-color:var(--solar-line); margin:8px 0; padding:9px 12px; }
+[data-solar-modal-kind="maintenance"] .interv-extra summary { color:var(--solar-brand); }
+[data-solar-modal-kind="maintenance"] .interv-item { border-color:var(--solar-line); }
+[data-solar-modal-kind="alert"] .alert-light { background:var(--solar-bg); border:0; border-left:3px solid var(--solar-sun); color:var(--solar-text); padding:10px 12px; }
+[data-solar-modal-kind="alert"] > .badge { margin-bottom:8px; }
+@media(max-width:700px) { .solar-edit-grid,.solar-form-grid,.solar-choice-grid,.solar-activities { grid-template-columns:1fr; } }
