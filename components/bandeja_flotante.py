@@ -41,7 +41,7 @@ def widget_notificaciones():
 
 
 def _fila(r):
-    categorias={'tecnica':'Detector diario','vivo':'Señal en vivo','cliente':'Respuesta de cliente'}
+    categorias={'tecnica':'Detector diario','vivo':'Señal en vivo','cliente':'Respuesta de cliente','recuperacion':'Recuperación verificada'}
     fecha=datetime.fromtimestamp(r['creada_utc'],ZONA).strftime('%d/%m %H:%M')
     activa=r['cerrada_utc'] is None and r['archivada_utc'] is None
     botones=[]
@@ -49,6 +49,8 @@ def _fila(r):
         botones.append(opener('caso-integrado',f"{r['cid']}|tecnico|{','.join(r['casos'])}",'Revisar caso','success',outline=True,className='notif-ir'))
     elif r['categoria']=='vivo' and activa:
         botones.append(html.Button('Ver monitoreo',id={'type':'home-nav','key':'vivo-notif|'+r['cid']+'|'+r['clave']},n_clicks=0,type='button',className='btn btn-sm btn-outline-success notif-ir'))
+    elif r['categoria']=='recuperacion' and r['referencia']:
+        botones.append(opener('resultado-solicitud',r['referencia'],'Ver gestión','success',outline=True,className='notif-ir'))
     elif r['categoria']=='cliente' and r['referencia']:
         botones.append(opener('resultado-solicitud',r['referencia'],'Ver respuesta','success',outline=True,className='notif-ir'))
     if activa and r['leida_utc'] is None:

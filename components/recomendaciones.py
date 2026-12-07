@@ -71,6 +71,65 @@ def accion_integrada(tipos):
     return "mantencion", "Coordinar la mantención preventiva."
 
 
+def accion_situacion(op, consejo, historico=False):
+    """Texto orientativo según la gestión actual; no cambia el estado del caso."""
+    if historico:
+        return 'Consulta histórica; no requiere una nueva gestión desde este caso.'
+    estado = op['estado']
+    if estado == 'Solicitud pendiente':
+        solicitud = next(iter(op['pendientes']), {})
+        return ('Revisar la respuesta del cliente y continuar la gestión de la solicitud.'
+                if solicitud.get('enviado') else 'Completar el contacto y registrar el envío de la propuesta.')
+    return {
+        'Intervención programada': 'Preparar la intervención programada.',
+        'Pendiente de registrar resultado': 'Registrar el resultado de la intervención.',
+        'En seguimiento energético': ('Comprobar la recuperación de la comunicación antes de decidir otra intervención.' if op.get('seguimiento_solicitud') else 'Verificar la evolución energética antes de decidir otra intervención.'),
+        'Cliente solicita contacto': 'Contactar al cliente y continuar la gestión de la solicitud.',
+        'Propuesta rechazada': 'Revisar el motivo del rechazo y acordar una nueva fecha si corresponde.',
+        'Propuesta postergada': 'Acordar una nueva fecha de atención con el cliente.',
+        'Visita existente: revisar alcance': 'Revisar los casos vinculados y coordinar la ampliación del alcance si corresponde.',
+    }.get(estado, consejo)
+
+
+def _estado_operativo_visible(estado, historico=False):
+    tono = ('historico' if historico else {
+        'Intervención programada': 'confirmed',
+        'Confirmada': 'confirmed',
+        'Agendada': 'confirmed',
+        'Pendiente de registrar resultado': 'pending',
+        'Solicitud pendiente': 'pending',
+        'Cliente solicita contacto': 'pending',
+        'Por gestionar': 'pending',
+        'Propuesta rechazada': 'recoordinar',
+        'Propuesta postergada': 'recoordinar',
+        'Visita existente: revisar alcance': 'recoordinar',
+        'En seguimiento energético': 'seguimiento',
+    }.get(estado, 'historico'))
+    return html.Span(estado, className='visit-state solar-op-state visit-state-' + tono)
+
+
+def _avance_seguimiento(g, contexto, op):
+    """Mostrar únicamente evidencia de seguimiento vinculada a cada alerta."""
+    if op['estado'] != 'En seguimiento energético' or len(contexto) < 4:
+        return []
+    avances = []
+    for r in g.itertuples():
+        evidencia = contexto[3].get(str(r.id_alerta))
+        if r.gestion != 'En seguimiento' or not evidencia or evidencia.get('dias') is None:
+            continue
+        dias = max(0, min(3, int(evidencia['dias'])))
+        etiqueta = f'{dias}/3 días completos'
+        avances.append(html.Div([
+            html.Small(r.tipo_alerta, className='solar-nota-auxiliar') if len(g) > 1 else None,
+            html.Div([
+                html.Progress(value=str(dias), max="3", **{'aria-label': 'Seguimiento de ' + r.tipo_alerta + ': ' + etiqueta}),
+                html.Strong(etiqueta),
+            ], className='solar-op-progress'),
+            html.Small('El caso pasará al Historial al verificar tres días completos, comunicación reciente y ausencia de alerta vigente.' if evidencia.get('remota') else 'Evidencia de seguimiento diario; no acredita por sí sola una reparación.', className='solar-nota-auxiliar'),
+        ], className='solar-op-followup'))
+    return avances
+
+
 def page_recommendations(category="todas", status="cola-pendientes", active_only=False):
     categories = [{"label": label, "value": value} for label, value in CATEGORIAS if value in ("todas", "tecnico", "preventivo")]
     # Conservar los accesos filtrados desde Inicio.
@@ -214,13 +273,15 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
         r=g.iloc[0]
         _,tipo,razon=clase_atencion(g.tipo_alerta)
         op=situacion(g,contexto)
-        seguimiento=op['estado']=='En seguimiento energético'
-        if seguimiento: razon=op['antecedente'] or 'Verificar recuperación mediante telemetría; no implica resolución comprobada.'
+        historico = status == 'cola-historial'
+        estado_visible = ' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if historico else op['estado']
+        consejo_actual = accion_situacion(op, razon, historico)
         rows.append([
             html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+str(iid)+'-'+str(r.cola_operativa)),html.Small(r.comuna,className='d-block muted')]),
             html.Div([html.Strong(tipo, className='prisma-tipo-atencion prisma-tipo-' + {'Interrupción':'urgente','Pérdida comprobada':'perdida','Verificación remota':'remota'}.get(tipo,'preventiva')),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
             html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
-            html.Div([html.Strong(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if status=='cola-historial' else op['estado']),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='cola-historial' and not seguimiento else html.Small('Consulta histórica' if status=='cola-historial' else razon,className='d-block muted')]),
+            html.Div([html.Strong(estado_visible), html.Small(consejo_actual,className='solar-nota-auxiliar'),
+                      html.Small(op['antecedente'],className='solar-nota-auxiliar') if op['antecedente'] and not historico else None]),
             opener('caso-integrado',f"{r.id_cliente}|{retorno}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
         ])
     return [
@@ -248,7 +309,7 @@ def vista_caso_integrado(key):
     evidencias=[]
     for x in g.itertuples():
         gestion = 'Por recoordinar' if str(x.id_alerta) in op['reintentos'] else x.gestion
-        evidencias.append([x.tipo_alerta,x.descripcion,pd.Timestamp(x.fecha_deteccion).strftime('%d/%m/%Y'),f'{x.estado} / {gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
+        evidencias.append([x.tipo_alerta,x.descripcion,fecha_visible(x.fecha_deteccion),f'{x.estado} / {gestion}',opener('evidencia-alerta',x.id_alerta,'Ver evidencia',outline=True)])
     actions=[opener('analisis-caso',f'{cid}|{category}|{ids}','Análisis energético',color='success',outline=True),opener('pauta-tecnica',f'{cid}|rec|{ids}','Ver pauta técnica',outline=True)]
     if r.get('estado_cliente') == 'Inactivo':
         actions=actions[1:]
@@ -259,7 +320,24 @@ def vista_caso_integrado(key):
         pass
     elif not op['visitas'] and not activos.empty and op['estado']!='En seguimiento energético':
         actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Proponer nueva fecha' if op['ultima'] else 'Coordinar atención',color='success'))
-    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora,v.fecha)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas'] if cover or not historico]
+    visits=[]
+    for v,cover in op['visitas']:
+        if historico and not cover:
+            continue
+        estado_visita_visible = v.estado_temporal
+        horario = etiqueta_visita(v.id_visita,v.hora,v.fecha)
+        if estado_visita_visible == 'Pendiente de registrar resultado':
+            horario += ' · Finalizada'
+        visits.append(html.Div([
+            html.Div([
+                html.Div([html.Strong(fecha_visible(v.fecha)), html.Small(horario,className='d-block muted')]),
+                _estado_operativo_visible(estado_visita_visible) if len(op['visitas']) > 1 or estado_visita_visible != op['estado'] else None,
+            ], className='solar-op-visit-head'),
+            html.Div([
+                html.Div([html.Span(v.motivo),html.Small(f'{len(cover)}/{len(op["todos"])} casos vinculados',className='solar-nota-auxiliar')]),
+                opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True),
+            ],className='solar-op-visit-foot'),
+        ],className='solar-op-visit'))
     if visits and not historico and not op['todos'] <= op['cubiertos']:
         visits.append(html.Small('Hay una visita cuyo alcance no incluye todos estos casos. Revisa la duración y confirma la ampliación con el cliente.',className='text-warning d-block'))
         if not op['pendientes'] and not activos.empty:
@@ -270,13 +348,14 @@ def vista_caso_integrado(key):
     return 'Revisar instalación',[
         html.H4(link_cliente(cid,r.nombre_completo,'caso-integrado')),
         link_direccion(iid,direccion(r.calle,r.numero_sintetico,r.comuna),'caso-integrado'),
-        html.Div([html.H6('Diagnóstico operativo',className='solar-op-heading'),html.Div([html.Div([html.Small('Tipo de atención'),html.H6(tipo)]),html.Div([html.Small('Déficit registrado · 7 días'),html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos')]),html.Div([html.Small('Disponibilidad de datos'),html.Strong(f'{r.dias_validos}/7 días')])],className='solar-op-metrics'),html.P('Antecedentes del caso cerrado.' if historico else razon if op['estado']!='En seguimiento energético' else 'Evaluar la recuperación con evidencia, sin confundir el retiro del episodio con una reparación comprobada.',className='solar-op-explain')],className='solar-op-panel'),
+        html.Div([html.H6('Diagnóstico operativo',className='solar-op-heading'),html.Div([html.Div([html.Small('Tipo de atención'),html.H6(tipo)]),html.Div([html.Small('Déficit registrado · 7 días'),html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos')]),html.Div([html.Small('Disponibilidad de datos'),html.Strong(f'{r.dias_validos}/7 días')])],className='solar-op-metrics'),html.P('Antecedentes de la gestión histórica.' if historico else 'Evaluar la recuperación con evidencia, sin confundir el retiro del episodio con una reparación comprobada.' if op['estado']=='En seguimiento energético' else razon, className='solar-op-explain') if historico or op['estado'] in ('Por gestionar','En seguimiento energético') else None],className='solar-op-panel'),
         html.H6('Evidencia técnica',className='solar-op-section'),table(['Problema','Evidencia','Detección','Estado técnico / gestión','Detalle'],evidencias),
-        html.Div([html.H6('Acción recomendada'),html.P('Consulta histórica; no requiere una nueva gestión desde este caso.' if historico else 'Verificar la evolución energética antes de decidir otra intervención.' if op['estado']=='En seguimiento energético' else advice)],className='solar-op-advice'),
-        html.Div([html.H6('Situación operativa'),html.P(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _,x in g.iterrows())) if historico else op['estado'])],className='solar-op-status'),
-        html.P(op['antecedente'],className='muted') if op['antecedente'] else html.Div(),
+        html.Div([html.H6('Acción recomendada'),html.P(accion_situacion(op, advice, historico))],className='solar-op-advice'),
+        html.Div([html.H6('Situación operativa'),_estado_operativo_visible(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _,x in g.iterrows())) if historico else op['estado'], historico)],className='solar-op-status'),
+        html.P(op['antecedente'],className='mb-2') if op['antecedente'] and not historico else None,
+        *(_avance_seguimiento(g, contexto, op) if not historico else []),
         opener('resultado-solicitud',op['ultima']['id'],'Ver gestión anterior',outline=True) if op['ultima'] else html.Div(),
-        opener('resultado-solicitud',op['seguimiento_solicitud']['id'],'Ver gestión de seguimiento',outline=True) if op['seguimiento_solicitud'] and op['estado']=='En seguimiento energético' else html.Div(),*visits,
+        opener('resultado-solicitud',op['seguimiento_solicitud']['id'],'Ver gestión de seguimiento' if not historico else 'Ver gestión registrada',outline=True) if op['seguimiento_solicitud'] and (op['estado']=='En seguimiento energético' or historico) else html.Div(),*visits,
         html.Div(actions,className='d-flex flex-wrap gap-2 mt-3'),
     ]
 

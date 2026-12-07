@@ -125,6 +125,8 @@ def contexto_operativo():
                         continue
                     texto, dias = evidencia_recuperacion(con, e['iid'], e['efecto_utc'], e['tipo'])
                     seguimiento[aid] = {'texto': texto, 'dias': dias, 'mid': e['mid']}
+        from services.recuperacion_simulada import seguimiento_remoto
+        seguimiento.update(seguimiento_remoto(con))
     return ag, solicitudes, links, seguimiento
 
 
@@ -193,14 +195,14 @@ def situacion(g, contexto):
     seg = contexto[3] if len(contexto) > 3 else {}
     evidencias = [seg[str(r.id_alerta)] for r in g.itertuples() if r.gestion == 'En seguimiento' and str(r.id_alerta) in seg]
     if evidencias and not pendientes and not aids <= cubiertos and all(r.gestion == 'En seguimiento' for r in g.itertuples()):
-        if any(e['dias'] < 3 for e in evidencias) or g.estado.eq('Activa').any():
+        if any(e['dias'] < 3 or (e.get('remota') and e.get('cierre_utc') is None) for e in evidencias) or g.estado.eq('Activa').any():
             estado = 'En seguimiento energético'
             antecedente = ' · '.join(dict.fromkeys(f"{e['texto']} · {min(e['dias'],3)}/3 jornadas completas" for e in evidencias))
     if ultima and not pendientes and not aids <= cubiertos:
         canal = 'Respuesta por Gmail' if ultima.get('respuesta_gmail') == ultima['estado'] else 'Canal de propuesta: ' + ultima['canal']
         antecedente = canal + ' · pendiente de acordar nueva fecha.'
     seguimiento_solicitud = max((s for s in ultimas.values() if s['estado'] in ('Conectividad restablecida','Persiste el problema')),key=lambda s:s['id'],default=None)
-    if estado == 'En seguimiento energético' and seguimiento_solicitud:
+    if estado == 'En seguimiento energético' and seguimiento_solicitud and not evidencias:
         antecedente = ('Cliente informa conectividad restablecida. ' if seguimiento_solicitud['estado']=='Conectividad restablecida' else 'El cliente informa que el problema persiste. ') + 'Comprobar telemetría y evaluar si requiere atención adicional.'
     return dict(pendientes=pendientes, visitas=detalles, cubiertos=cubiertos, todos=aids,
                 estado=estado, antecedente=antecedente, reintentos=reintentos, ultima=ultima, seguimiento_solicitud=seguimiento_solicitud)
@@ -216,7 +218,7 @@ def categoria_operativa(r, contexto):
         return 'cola-historial'
     seg = (contexto[3] if len(contexto) > 3 else {}).get(str(r.id_alerta))
     if r.estado != 'Activa':
-        return 'cola-seguimiento' if r.gestion == 'En seguimiento' and seg and seg['dias'] < 3 else 'cola-historial'
+        return 'cola-seguimiento' if r.gestion == 'En seguimiento' and seg and (seg['dias'] < 3 or (seg.get('remota') and seg.get('cierre_utc') is None)) else 'cola-historial'
     op = situacion(pd.DataFrame([r]), contexto)
     if str(r.id_alerta) in op['cubiertos']:
         return 'cola-agendados'
@@ -232,7 +234,7 @@ def estado_historico(r, contexto=None):
         return 'Descartada por revisión'
     if r.estado != 'Activa':
         e = (contexto[3] if contexto is not None and len(contexto)>3 else {}).get(str(r.id_alerta))
-        if e and e['dias'] >= 3:
+        if e and e['dias'] >= 3 and (not e.get('remota') or e.get('cierre_utc') is not None):
             return 'Recuperación sostenida observada (sintética)'
         return 'No vigente · consultar evidencia de cierre'
     if r.gestion == 'Atendida':

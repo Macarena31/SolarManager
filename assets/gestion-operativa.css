@@ -27,7 +27,24 @@
 .solar-op-section {color:var(--solar-brand);font-weight:650;margin:12px 0 8px;}
 .solar-op-advice {background:var(--solar-bg);border-left:3px solid var(--solar-sun);padding:10px 12px;margin:10px 0;}
 .solar-op-advice h6,.solar-op-status h6 {color:var(--solar-brand);font-weight:650;margin:0 0 4px;}
-.solar-op-status {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--solar-line);padding:8px 0;}
+/* Estados y detalle de la situación operativa: solo Revisión de instalación. */
+.solar-op-status {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--solar-line);padding:9px 0;margin-bottom:8px;}
+[data-solar-modal-kind="caso-integrado"] .solar-op-status h6 {margin:0;}
+[data-solar-modal-kind="caso-integrado"] .solar-op-state {display:inline-block;white-space:normal;line-height:1.35;}
+[data-solar-modal-kind="caso-integrado"] .visit-state-seguimiento {color:var(--solar-action);background:var(--solar-soft);}
+[data-solar-modal-kind="caso-integrado"] .visit-state-historico {color:var(--solar-cancelled);background:var(--solar-cancelled-bg);}
+[data-solar-modal-kind="caso-integrado"] .visit-state-recoordinar {color:var(--solar-pending);background:var(--solar-pending-bg);box-shadow:inset 0 0 0 1px var(--solar-kpi-warning);}
+.solar-op-visit {padding:9px 12px;margin:6px 0 8px;border:1px solid var(--solar-line);border-radius:8px;background:var(--solar-bg);}
+.solar-op-visit-head,.solar-op-visit-foot {display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;}
+.solar-op-visit-head strong {color:var(--solar-brand);font-weight:650;}
+.solar-op-visit-head small {font-size:var(--prisma-font-secondary,.875rem);}
+.solar-op-visit-foot {margin-top:7px;}
+.solar-op-followup {margin:6px 0 10px;}
+.solar-op-progress {display:flex;align-items:center;gap:10px;margin:4px 0;color:var(--solar-action);font-size:.85rem;}
+.solar-op-progress progress {flex:1;min-width:0;max-width:360px;height:8px;accent-color:var(--solar-action);border:0;border-radius:6px;background:var(--solar-soft);overflow:hidden;}
+.solar-op-progress progress::-webkit-progress-bar {background:var(--solar-soft);border-radius:6px;}
+.solar-op-progress progress::-webkit-progress-value {background:var(--solar-action);border-radius:6px;}
+.solar-op-progress progress::-moz-progress-bar {background:var(--solar-action);border-radius:6px;}
 .solar-op-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;}
 .solar-op-fields>div {min-width:0;}
 /* Jerarquía de textos auxiliares: se aplica solo donde se utiliza la clase. */

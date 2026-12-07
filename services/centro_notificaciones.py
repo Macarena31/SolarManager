@@ -121,6 +121,9 @@ def _sincronizar_vivo(con, ahora, diarias):
 def actualizar_bandeja(con, instante=None):
     esquema_notificaciones(con)
     ahora=int(reloj().timestamp()) if instante is None else int(instante)
+    from datetime import datetime, timezone
+    from services.recuperacion_simulada import cerrar_recuperaciones_remotas
+    cerrar_recuperaciones_remotas(con,momento=datetime.fromtimestamp(ahora,timezone.utc))
     diarias=_sincronizar_diarias(con,ahora)
     # Retirar señales de instalaciones dadas de baja y las ya cubiertas por
     # el detector diario, incluso si no hay muestras recientes.

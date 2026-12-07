@@ -998,6 +998,8 @@ def modal_jornada(context):
             notas_contacto = notas_manuales(con,sid=r["id"])
             contactos = contactos_solicitud(con,r["id"])
             confirmacion = estado_confirmacion(con, r["id"]) if r["estado"] == "Aceptada" and r["visita"] else None
+            from services.recuperacion_simulada import estado_simulacion_remota
+            simulacion = estado_simulacion_remota(con, r['id'])
         body = [
             datos_contacto(c, f"resultado-solicitud-{first}"),
             html.Div([html.H6(f"Solicitud {first} · {r['estado']}", className="solar-op-heading"), html.Div([html.Small("Motivo"), html.P(r["motivo"])], className="solar-op-explain")], className="solar-op-panel"),
@@ -1037,6 +1039,16 @@ def modal_jornada(context):
             body.append(
                 html.P("Revisa los casos abiertos para decidir la siguiente acción.")
             )
+        if simulacion:
+            disponible = simulacion['estado']=='disponible'
+            body.append(html.Div([
+                html.H6('Escenario de simulación', className='solar-op-heading'),
+                html.Div([
+                    html.P('Existe una falla WiFi sintética pendiente.' if disponible else simulacion['texto']),
+                    action('simular-conectividad', first, 'Simular restablecimiento de conectividad', 'success', outline=True) if disponible else None,
+                    html.Small('Solo modifica emisiones sintéticas futuras. No cambia el historial ni acredita una reparación real.', className='solar-nota-auxiliar d-block mt-2'),
+                ], className='solar-op-explain')
+            ], className='solar-op-panel'))
         return "Resultado de la gestión", body
     if kind == "config-jornada":
         return "Configurar disponibilidad", [
@@ -1098,6 +1110,10 @@ def modal_jornada(context):
 
 def accion_jornada(con, kind, key, f):
     esquema(con)
+    if kind == 'simular-conectividad':
+        from services.recuperacion_simulada import simular_restablecimiento_remoto
+        simular_restablecimiento_remoto(con,int(key))
+        return {'kind':'resultado-solicitud','key':str(key)}, 'Restablecimiento sintético iniciado. Se verificará la recuperación con nuevas mediciones.'
     if kind == "editar-solicitud":
         editar_solicitud(
             con,
