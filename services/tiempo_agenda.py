@@ -29,11 +29,11 @@ def estado_jornada(fecha, inicio, fin, habilitada=True, *, momento=None):
 
 
 def limites_visita(con, v):
-    from services.capacidad_jornadas import esquema, ventana
+    from services.capacidad_jornadas import esquema, horario_visita
     esquema(con)
     r = con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?', (v['id_visita'],)).fetchone()
     if r:
-        _, ini, fin, _ = ventana(con, to_date(v['fecha']), r[0])
+        ini, fin = horario_visita(con, v['id_visita'], v['fecha'], r[0])
         return instante(v['fecha'], ini), instante(v['fecha'], fin)
     inicio = instante(v['fecha'], v['hora'])
     return inicio, inicio + timedelta(minutes=int(v['duracion_min']))

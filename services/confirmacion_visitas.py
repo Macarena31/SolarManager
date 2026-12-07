@@ -43,7 +43,8 @@ def datos_visita_anterior(con, vid):
     if not v: return None
     j=con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?',(vid,)).fetchone()
     if j:
-        ini,fin=ventana(con,to_date(v['fecha']),j[0])[1:3]
+        from services.capacidad_jornadas import horario_visita
+        ini,fin=horario_visita(con,vid,v['fecha'],j[0])
         return dict(fecha=v['fecha'],jornada=j[0],inicio=ini,fin=fin)
     # Visita histórica con hora exacta: no atribuirle una jornada inexistente.
     return dict(fecha=v['fecha'],jornada='Horario anterior',inicio=v['hora'],fin=hhmm(minutes(v['hora'])+int(v['duracion_min'])))

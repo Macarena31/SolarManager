@@ -347,6 +347,7 @@ def menu_activo(page):
     Input("gmail-version", "data"),
     State("modal-context", "data"),
     State("monitor-vista", "data"),
+    State("agenda-nav-context", "data", allow_optional=True),
 )
 def render_page(
     page,
@@ -356,6 +357,7 @@ def render_page(
     gmail_version,
     modal_context=None,
     monitor_vista=None,
+    agenda_nav=None,
 ):
     # Una respuesta automática refresca Inicio, sin reconstruir formularios ni
     # reiniciar filtros en otra sección. Agenda actualiza sus listados por separado.
@@ -399,11 +401,15 @@ def render_page(
             destination.get("vivo", False),
         )
     if page == "Agenda":
+        cambios = set(ctx.triggered_prop_ids)
+        if agenda_nav and cambios and cambios <= {"revision.data", "cierre-monitoreo.data", "gmail-version.data"}:
+            return page_agenda(agenda_nav["section"], agenda_nav["fecha"], agenda_nav["clave"], agenda_nav["modo"])
+        # Un acceso directo no debe reutilizar un destino anterior de Inicio.
+        destino = destination if "home-destination.data" in cambios else {}
         return page_agenda(
-            "confirmed" if destination.get("filter") == "visitas" else "cal",
-            fecha_inicial=destination.get("agenda_fecha"),
-            clave_navegacion=destination.get("agenda_clave"),
-            modo_inicial=destination.get("agenda_modo", "Día"),
+            fecha_inicial=destino.get("agenda_fecha"),
+            clave_navegacion=destino.get("agenda_clave"),
+            modo_inicial=destino.get("agenda_modo", "Mes"),
         )
     return PAGES.get(page, page_home)()
 
@@ -452,7 +458,7 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
             fecha = to_date(key.split("|", 2)[1])
             if fecha is None:
                 return no_update, no_update
-            return "Agenda", {"agenda_fecha": str(fecha), "agenda_clave": str(uuid4())}
+            return "Agenda", {"agenda_fecha": str(fecha), "agenda_clave": str(uuid4()), "agenda_modo": "Día"}
         if key.startswith("vivo-notif|"):
             return "Análisis energético", {"cid": key.split("|", 2)[1], "vivo": True}
         if key.startswith("volver-rec|"):

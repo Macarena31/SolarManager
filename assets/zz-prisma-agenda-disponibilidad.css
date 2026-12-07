@@ -7,6 +7,8 @@
 .prisma-availability .prisma-av-body { padding:12px 14px; font-size:var(--prisma-font-body, 1rem); display:flex; flex-direction:column; gap:9px; }
 .prisma-availability .prisma-av-label { color:var(--solar-muted); font-size:var(--prisma-font-body, 1rem); font-weight:600; }
 .prisma-availability .prisma-av-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.prisma-availability .prisma-av-week-column { display:flex; flex-direction:column; gap:4px; text-align:center; min-width:0; }
+.prisma-availability .prisma-av-week-column strong { font-size:var(--prisma-font-secondary,.875rem); color:var(--solar-brand); }
 .prisma-availability .prisma-av-weekday { padding:6px 2px; text-align:center; color:var(--solar-muted); border:1px solid var(--solar-line); border-radius:5px; font-size:var(--prisma-font-body, 1rem); background:var(--solar-bg); }
 .prisma-availability .prisma-av-weekday.is-working { background:var(--solar-soft); color:var(--solar-action); font-weight:650; border-color:var(--solar-action); }
 .prisma-availability .prisma-av-note { display:block; color:var(--solar-muted); font-size:var(--prisma-font-secondary, .875rem); line-height:1.45; margin:0; }
@@ -34,3 +36,25 @@
 .prisma-availability .prisma-av-holiday-exceptions > :not(summary) { margin:0 9px 7px; }
 @media(max-width:900px) { .prisma-availability { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:450px) { .prisma-availability .prisma-av-shifts { grid-template-columns:minmax(0,1fr); } .prisma-availability .prisma-av-date-row { flex-wrap:wrap; } }
+
+/* Formularios de disponibilidad: misma identidad de los modales operativos. */
+.prisma-av-form { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.prisma-av-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; align-items:start; }
+.prisma-av-form .mb-2 { margin-bottom:0; min-width:0; }
+.prisma-av-form .form-label { margin-bottom:4px; }
+.prisma-av-form .prisma-av-segment { display:flex; gap:6px; }
+.prisma-av-form .prisma-av-segment .form-check { padding:0; margin:0; flex:1; }
+.prisma-av-form .prisma-av-segment .btn { width:100%; margin:0; padding:6px 10px; border-color:var(--solar-line); color:var(--solar-brand); background:var(--solar-surface); }
+.prisma-av-form .prisma-av-segment .btn-check:checked + .btn { background:var(--solar-action); color:var(--solar-on-action); border-color:var(--solar-action); }
+.prisma-av-form .prisma-av-segment .btn-check:focus-visible + .btn { outline:2px solid var(--solar-action); outline-offset:2px; }
+.prisma-av-form .prisma-av-check { padding:3px 0; }
+.prisma-av-form .prisma-av-check .form-check-input:checked { background-color:var(--solar-action); border-color:var(--solar-action); }
+.prisma-av-form #config-jornada-horarios:not([hidden]) { display:flex; flex-direction:column; gap:7px; padding-top:9px; border-top:1px solid var(--solar-line); }
+.prisma-av-form .prisma-av-capacity-row { display:grid; grid-template-columns:minmax(0,180px) minmax(0,1fr); gap:14px; align-items:center; }
+.prisma-av-form .prisma-av-capacity-row:has(.prisma-av-max[hidden]) { grid-template-columns:minmax(0,1fr); }
+.prisma-av-form .prisma-av-max { min-width:0; }
+.prisma-av-form .prisma-av-block-action { width:min(100%, 300px); }
+.prisma-av-form .prisma-av-capacity { background:var(--solar-soft); border:1px solid var(--solar-line); border-radius:6px; padding:9px 12px; color:var(--solar-brand); }
+.prisma-av-form .prisma-av-capacity strong { display:block; font-weight:650; }
+.prisma-av-form .prisma-av-form-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; border-top:1px solid var(--solar-line); padding-top:10px; }
+@media(max-width:480px) { .prisma-av-form-grid,.prisma-av-form .prisma-av-capacity-row { grid-template-columns:minmax(0,1fr); } .prisma-av-form .prisma-av-max,.prisma-av-form .prisma-av-block-action { width:100%; } }

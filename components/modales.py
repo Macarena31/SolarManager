@@ -1341,7 +1341,7 @@ def registrar_callbacks_pagina(app):
                 message = "Cambios guardados."
                 if kind == 'simular-conectividad' and (not context or context.get('kind')!='resultado-solicitud' or str(context.get('key')).split('|')[0]!=str(key)):
                     raise ValueError('Vuelve a abrir el resultado de esta gestión.')
-                if kind in ("simular-conectividad", "crear-jornada", "crear-remota", "registrar-envio", "resolver-jornada", "guardar-jornada", "guardar-bloqueo", "editar-solicitud", "cancelar-solicitud", "ampliar-visita"):
+                if kind in ("simular-conectividad", "crear-jornada", "crear-remota", "registrar-envio", "resolver-jornada", "guardar-jornada", "restablecer-jornada", "guardar-bloqueo", "editar-solicitud", "cancelar-solicitud", "ampliar-visita"):
                     newcontext, message = accion_jornada(con, kind, key, f)
                 elif kind == "add":
                     from services.clientes import reemplazar_ficha

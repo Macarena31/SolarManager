@@ -42,7 +42,8 @@ def grupo_visita(v):
 def texto_ventana(con, v):
     if not v['ventana_registrada']:
         return f"{v['hora']} · horario anterior"
-    _, inicio, fin, _ = ventana(con, to_date(v['fecha']), v['ventana_registrada'])
+    from services.capacidad_jornadas import horario_visita
+    inicio, fin = horario_visita(con, v['id_visita'], v['fecha'], v['ventana_registrada'])
     return jornada_visible(v['ventana_registrada'],inicio=inicio,fin=fin)
 
 
@@ -270,8 +271,8 @@ def calendar_content(mode, anchor):
     from components.calendario import vista_calendario
     return vista_calendario(mode, anchor)
 
-def page_calendar(fecha_inicial=None, clave_navegacion=None, modo_inicial="Día"):
-    persistencia = clave_navegacion or True
+def page_calendar(fecha_inicial=None, clave_navegacion=None, modo_inicial="Mes"):
+    persistencia = clave_navegacion or False
     return [
         title(
             "Calendario",
@@ -287,7 +288,7 @@ def page_calendar(fecha_inicial=None, clave_navegacion=None, modo_inicial="Día"
                                 options=options(["Mes", "Semana", "Día"]),
                                 value=modo_inicial,
                                 persistence=persistencia,
-                                persistence_type="session",
+                                persistence_type="memory",
                                 inline=True,
                                 inputStyle={"marginRight": "5px"},
                                 labelStyle={"marginRight": "15px"},
@@ -299,7 +300,7 @@ def page_calendar(fecha_inicial=None, clave_navegacion=None, modo_inicial="Día"
                                 id="calendar-anchor",
                                 date=to_date(fecha_inicial) or hoy(),
                                 persistence=persistencia,
-                                persistence_type="session",
+                                persistence_type="memory",
                             ),
                             md=4,
                         ),

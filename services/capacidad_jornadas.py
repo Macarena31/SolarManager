@@ -22,6 +22,7 @@ def esquema(con):
     if 'ventana_anterior' not in {r[1] for r in con.execute('PRAGMA table_info(jornada_solicitudes)')}:
         con.execute('ALTER TABLE jornada_solicitudes ADD COLUMN ventana_anterior TEXT')
     con.execute('CREATE TABLE IF NOT EXISTS jornada_visitas (vid TEXT PRIMARY KEY, jornada TEXT)')
+    con.execute('CREATE TABLE IF NOT EXISTS jornada_ventanas_registradas (vid TEXT PRIMARY KEY, inicio TEXT NOT NULL, fin TEXT NOT NULL)')
 
 
 def visitas_vigentes(con, cid):
@@ -44,6 +45,67 @@ def ventana(con,d,j):
     r=con.execute('SELECT * FROM jornada_config WHERE dia=? AND jornada=?',(d.weekday(),j)).fetchone()
     if r: return bool(r['habilitada']),r['inicio'],r['fin'],r['max_visitas']
     return d.weekday()<5,*VENTANAS[j],3
+
+def configuracion_semanal(con, dia, jornada):
+    if not 0 <= int(dia) <= 6 or jornada not in VENTANAS:
+        raise ValueError('Selecciona un día y jornada válidos.')
+    d = hoy() + timedelta(days=(int(dia)-hoy().weekday()) % 7)
+    return ventana(con,d,jornada)
+
+
+def horario_visita(con, vid, fecha, jornada):
+    esquema(con)
+    r = con.execute('SELECT inicio,fin FROM jornada_ventanas_registradas WHERE vid=?',(vid,)).fetchone()
+    return tuple(r) if r else ventana(con,to_date(fecha),jornada)[1:3]
+
+
+def guardar_configuracion_semanal(con, dia, jornada, habilitada=None, inicio=None, fin=None, max_visitas=None, *, restablecer=False):
+    """Validar antes de escribir; la llamada de UI usa BEGIN IMMEDIATE."""
+    esquema(con)
+    dia = int(dia)
+    anterior = configuracion_semanal(con,dia,jornada)
+    if restablecer:
+        habilitada, inicio, fin, max_visitas = dia < 5, *VENTANAS[jornada], 3
+    if habilitada not in (True,False):
+        raise ValueError('Indica si la jornada estará habilitada.')
+    a,b=map(minutes,(inicio,fin))
+    if a>=b:
+        raise ValueError('La hora de término debe ser posterior a la de inicio.')
+    if jornada=='Mañana' and b>780:
+        raise ValueError('La Jornada AM debe terminar a más tardar a las 13:00.')
+    if jornada=='Tarde' and a<840:
+        raise ValueError('La Jornada PM debe comenzar a partir de las 14:00.')
+    if max_visitas is None or isinstance(max_visitas,bool) or int(max_visitas)!=float(max_visitas) or not 1<=int(max_visitas)<=10:
+        raise ValueError('El máximo de visitas debe ser un entero entre 1 y 10.')
+    max_visitas=int(max_visitas); inicio,fin=hhmm(a),hhmm(b)
+    horas_cambian=(inicio,fin)!=anterior[1:3]
+    deshabilita=anterior[0] and not habilitada
+    dates=con.execute("SELECT DISTINCT substr(fecha,1,10) FROM agenda WHERE estado IN ('Confirmada','Agendada') AND substr(fecha,1,10)>=?",(str(hoy()),)).fetchall()
+    for r in dates:
+        d=to_date(r[0])
+        if d.weekday()!=dia: continue
+        x=capacidad(con,d,jornada)
+        comprometidas=[v for v in x['rows'] if v['estado'] in ('Confirmada','Agendada')]
+        if not comprometidas: continue
+        if horas_cambian or deshabilita:
+            raise ValueError(f'{fecha_visible(d)}: hay visitas comprometidas. Conserva el horario y la habilitación o reagéndalas primero.')
+        if max_visitas<anterior[3] and x['n']>max_visitas:
+            raise ValueError(f'{fecha_visible(d)}: hay {x["n"]} visitas; el nuevo máximo es {max_visitas}.')
+    if horas_cambian or deshabilita:
+        for r in con.execute("SELECT fecha FROM jornada_solicitudes WHERE estado='Pendiente' AND jornada=? AND fecha>=?",(jornada,str(hoy()))):
+            d=to_date(r[0])
+            if d and d.weekday()==dia:
+                raise ValueError(f'{fecha_visible(d)}: hay propuestas pendientes. Resuélvelas antes de cambiar el horario o deshabilitar la jornada.')
+    # Conservar el horario de las visitas ya registradas cuando cambia la plantilla semanal.
+    if horas_cambian:
+        for r in con.execute('SELECT a.id_visita,a.fecha FROM agenda a JOIN jornada_visitas v ON v.vid=a.id_visita WHERE v.jornada=?',(jornada,)):
+            if to_date(r['fecha']).weekday()==dia:
+                con.execute('INSERT OR IGNORE INTO jornada_ventanas_registradas VALUES (?,?,?)',(r['id_visita'],*anterior[1:3]))
+    if restablecer:
+        con.execute('DELETE FROM jornada_config WHERE dia=? AND jornada=?',(dia,jornada))
+    else:
+        con.execute('INSERT OR REPLACE INTO jornada_config VALUES (?,?,?,?,?,?)',(dia,jornada,int(habilitada),inicio,fin,max_visitas))
+
 
 def opciones_fecha(con, fecha):
     """Opciones de presentación, con valores internos y horario efectivo de la fecha."""
@@ -87,7 +149,7 @@ def capacidad(con,fecha,j,cid=None,duracion=None,exclude=None, *, excepciones=()
     if blocked: restricciones.append('bloqueo')
     if restriccion: restricciones.append('feriado' if feriado else 'calendario_desconocido')
     if not enabled: restricciones.append('disponibilidad_tecnico')
-    if d.weekday() >= 5: restricciones.append('fin_semana')
+    if d.weekday() >= 5 and not enabled: restricciones.append('fin_semana')
     habilitada = all(k in excepciones for k in restricciones)
     if not habilitada and not motivo_bloqueo: motivo_bloqueo = 'Fin de semana.'
     if habilitada: motivo_bloqueo = None
@@ -110,7 +172,7 @@ def restricciones_excepcion(con,cid,fecha,j):
     keys=[]
     if j not in jornadas_preferidas(c): keys.append('preferencia_jornada')
     if not dia_preferido(c,d): keys.append('preferencia_dia')
-    if d.weekday()>=5: keys.append('fin_semana')
+    if d.weekday()>=5 and not enabled: keys.append('fin_semana')
     if not enabled: keys.append('disponibilidad_tecnico')
     restriccion=restriccion_feriado(con,d,j,hoy())
     if restriccion and not nombre_feriado(d): raise ValueError(restriccion)
@@ -176,6 +238,7 @@ def responder(con,sid,respuesta):
         else:
             vid=new_id(con,'agenda','id_visita','VIS'); insert(con,'agenda',dict(id_visita=vid,id_cliente=r['cid'],id_instalacion=c['id_instalacion'],fecha=r['fecha'],hora=x['inicio'],duracion_min=r['duracion'],motivo=r['motivo'],estado='Confirmada',id_mantenimiento=None,id_alerta=r['aid'],nota='Ventana de atención confirmada.'))
         con.execute('INSERT OR REPLACE INTO jornada_visitas VALUES (?,?)',(vid,r['jornada']))
+        con.execute('INSERT OR REPLACE INTO jornada_ventanas_registradas VALUES (?,?,?)',(vid,x['inicio'],x['fin']))
     con.execute('UPDATE jornada_solicitudes SET estado=?,visita=? WHERE id=?',(respuesta,vid,sid))
     event(con,r['cid'],c['id_instalacion'],hoy(),'Agenda','Respuesta a solicitud',f'{respuesta}: {fecha_visible(r["fecha"])} · {jornada_visible(r["jornada"])}',vid or str(sid))
     return vid
@@ -190,7 +253,7 @@ def etiqueta_visita(vid,hora,fecha=None,*,con=None,compacto=False):
     if not r:
         return str(hora)+' (anterior)'
     if fecha is not None:
-        _,ini,fin,_=ventana(con,to_date(fecha),r[0])
+        ini,fin=horario_visita(con,vid,fecha,r[0])
         return jornada_visible(r[0],compacto=compacto,inicio=ini,fin=fin)
     return jornada_visible(r[0],compacto=compacto)
 
