@@ -826,7 +826,8 @@ def modal_jornada(context):
                 searchable=False,
             ),
             html.P(
-                "Se comunicará una ventana, no una hora exacta. Guardar crea una solicitud pendiente; no envía mensajes reales ni reserva capacidad."
+                "Se comunicará una ventana, no una hora exacta. Guardar crea una solicitud pendiente; no envía mensajes reales ni reserva capacidad.",
+                className="solar-nota-auxiliar",
             ),
             action(
                 "crear-jornada",

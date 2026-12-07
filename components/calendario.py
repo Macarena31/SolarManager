@@ -52,21 +52,21 @@ def enlace_pdf(v):
         download=f"Pauta_{v['id_instalacion']}_{v['id_visita']}.pdf", className='btn btn-outline-success btn-sm')
 
 
-def fila_visita(con, v, scope):
+def fila_visita(con, v, scope, *, solo_consulta=False):
     vid = v['id_visita']
     estado = estado_visita(con,v)
     return html.Div([
-        html.Div([link_cliente(v['id_cliente'], v['nombre_completo'], f'agenda-{scope}-{vid}'),
+        html.Div([html.Strong(v['nombre_completo']) if solo_consulta else link_cliente(v['id_cliente'], v['nombre_completo'], f'agenda-{scope}-{vid}'),
                   html.Span(estado, className='agenda-estado', **{'data-visit-state': estado})], className='agenda-visit-heading'),
-        html.Div(link_direccion(v['id_instalacion'], direccion(v['calle'], v['numero_sintetico'], v['comuna']), f'agenda-{scope}-{vid}'), className='small muted'),
+        html.Div(direccion(v['calle'], v['numero_sintetico'], v['comuna']) if solo_consulta else link_direccion(v['id_instalacion'], direccion(v['calle'], v['numero_sintetico'], v['comuna']), f'agenda-{scope}-{vid}'), className='small muted'),
         html.Div(v['motivo'], className='agenda-motivo'),
         html.Small(f"{texto_ventana(con,v)} · {v['duracion_min']} min estimados", className='muted'),
         html.Div([opener('visita-detalle', f'{vid}|{scope}', 'Ver visita', 'success', outline=True), enlace_pdf(v)],
-                 className='d-flex flex-wrap gap-2 mt-2'),
+                 className='d-flex flex-wrap gap-2 mt-2') if not solo_consulta else None,
     ], className='agenda-visit-card' + (' agenda-visit-cancelled' if v['estado']=='Cancelada' else ''))
 
 
-def detalle_jornada(fecha, scope='modal'):
+def detalle_jornada(fecha, scope='modal', *, solo_consulta=False):
     d = to_date(fecha) or hoy()
     with connection() as con:
         rows = visitas_dia(con, d)
@@ -119,15 +119,15 @@ def detalle_jornada(fecha, scope='modal'):
                     ],className='prisma-shift-summary',**{'data-capacity-level':nivel}),
                     html.Div([
                         html.H6('Visitas de la jornada',className='prisma-shift-list-title'),
-                        *([fila_visita(con,v,scope) for v in active] or [html.Div('Sin visitas registradas.',className='prisma-shift-empty')]),
+                        *([fila_visita(con,v,scope,solo_consulta=solo_consulta) for v in active] or [html.Div('Sin visitas registradas.',className='prisma-shift-empty')]),
                     ],className='prisma-shift-list'),
-                    html.Div(opener('schedule',f'day|{d}|{j}|90|{scope}','Proponer visita',outline=True,disabled=not puede),className='prisma-shift-action'),
+                    html.Div(opener('schedule',f'day|{d}|{j}|90|{scope}','Proponer visita',outline=True,disabled=not puede),className='prisma-shift-action') if not solo_consulta else None,
                 ],className='prisma-shift-body'),
             ], className='agenda-shift prisma-day-shift'+(' agenda-shift-finished' if temporal=='Finalizada' else '')))
         cancelled=[v for v in rows if v['estado']=='Cancelada']
         history = [html.Details([
             html.Summary([html.Span('Visitas canceladas'),html.Span(f'{len(cancelled)} registro(s)',className='prisma-history-count')]),
-            html.Div([fila_visita(con,v,scope) for v in cancelled],className='prisma-history-body'),
+            html.Div([fila_visita(con,v,scope,solo_consulta=solo_consulta) for v in cancelled],className='prisma-history-body'),
         ],className='prisma-day-history')] if cancelled else []
     return [html.Div([
         html.Small(f'Hora de Chile: {fecha_visible(t)} · {t:%H:%M}' if modo_reloj()=='real' else f'Fecha de demostración: {fecha_visible(hoy())} (sin reloj intradiario real)',className='prisma-day-clock'),

@@ -25,10 +25,10 @@ from dash import ctx
 ORDENES = [
     ("Nombre A–Z", "nombre"),
     ("Nombre Z–A", "nombre_desc"),
-    ("Potencia ↑", "potencia"),
-    ("Potencia ↓", "potencia_desc"),
-    ("Paneles ↑", "paneles"),
-    ("Paneles ↓", "paneles_desc"),
+    ("Potencia: menor a mayor", "potencia"),
+    ("Potencia: mayor a menor", "potencia_desc"),
+    ("Paneles: menor a mayor", "paneles"),
+    ("Paneles: mayor a menor", "paneles_desc"),
 ]
 
 
@@ -175,8 +175,12 @@ def client_list(search, town, estado, orden, page, size):
         "Sin alertas energéticas": "normal",
         "Sin datos observados": "unknown",
     }
+    preventivos = {"Al día": "normal", "Próximo a vencer": "warning", "Vencido": "critical"}
     body = []
     for r in rows.itertuples():
+        preventivo = getattr(r, "estado_preventivo", None)
+        if not isinstance(preventivo, str) or preventivo not in preventivos:
+            preventivo = "Sin datos"
         body.append(
             [
                 html.Div(
@@ -206,6 +210,10 @@ def client_list(search, town, estado, orden, page, size):
                         for label in r.estado_tecnico
                     ]
                 ),
+                html.Small("Histórico", className="muted") if r.estado_cliente == "Inactivo" else html.Div(
+                    [html.Span(className="client-state-dot"), preventivo],
+                    className="client-state " + preventivos.get(preventivo, "unknown"),
+                ),
             ]
         )
     count = (
@@ -222,13 +230,14 @@ def client_list(search, town, estado, orden, page, size):
                     "Paneles",
                     "Potencia DC (kWp)",
                     "Estado energético",
+                    "Estado de mantención",
                 ],
                 body,
             )
             if body
             else empty("No se encontraron clientes."),
             html.Small(
-                "Estado según alertas energéticas activas del escenario histórico; ausencia de alertas no garantiza ausencia de fallas. Las mantenciones se gestionan en Recomendaciones.",
+                "Estado energético según alertas activas; su ausencia no garantiza ausencia de fallas. Estado de mantención según vencimiento preventivo.",
                 className="muted client-note",
             ),
         ],

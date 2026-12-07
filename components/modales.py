@@ -120,7 +120,7 @@ def formulario_alta(anterior=None):
     tabs = [("cliente", "Cliente", cliente), ("propiedad", "Propiedad", propiedad),
             ("equipo", "Equipamiento", equipo), ("activacion", "Activación", activacion)]
     # Mantener todos los campos montados para preservar valores y State(ALL).
-    return [html.P("Completa las cuatro pestañas antes de guardar.", className="muted"),
+    return [html.Small("Completa las cuatro pestañas antes de guardar.", className="muted d-block small mb-2"),
             html.P(f"Ficha de origen: {anterior} · {c.get('id_instalacion')} · {c.get('nombre_completo')}. Se asignarán nuevos identificadores al guardar.", className="fw-semibold solar-form-origin") if anterior else None,
             dbc.Tabs([dbc.Tab(label=label, tab_id=key) for key, label, _ in tabs],
                      id="alta-tabs", active_tab="cliente", className="solar-form-tabs"),
@@ -313,6 +313,27 @@ def client_tab(cid, tab, r=None):
     if tab == "monitoreo":
         c = get_client(cid)
         hist = read_filtered("monitoreo", installation=c["id_instalacion"])
+        resumen_vivo = None
+        if c.get("estado_cliente") != "Inactivo":
+            from datetime import datetime
+            from services.monitoreo_vivo import serie
+            from services.generacion_energetica import reloj, ZONA, PASO
+            datos, ultima_valida = serie(c["id_instalacion"])
+            estado = "Sin muestras disponibles"
+            if not datos.empty:
+                muestra = datos.iloc[-1]
+                if reloj().timestamp() - int(muestra.instante_utc) > 3 * PASO:
+                    estado = "Telemetría no reciente · estado actual no verificable"
+                else:
+                    estado = str(muestra.estado_comunicacion)
+            ultima = (datetime.fromtimestamp(int(ultima_valida), ZONA).strftime("%d/%m/%Y · %H:%M:%S")
+                      if ultima_valida is not None else "Sin medición válida registrada en vivo")
+            resumen_vivo = html.Div([
+                html.Div([html.Strong("Comunicación · "), estado]),
+                html.Small("Última medición observada: " + ultima, className="muted d-block"),
+                html.Small("Estado al abrir esta pestaña. Telemetría emulada.", className="muted d-block"),
+                opener("analisis-caso", f"{cid}|vivo-ficha|", "Consultar monitoreo en vivo", color="link"),
+            ], className="solar-op-panel p-2 mb-3")
         if hist.empty:
             eventos = read_filtered("bitacora", client=cid)
             altas = eventos.loc[eventos.titulo.eq("Alta en Solar Manager"), "fecha"]
@@ -320,7 +341,7 @@ def client_tab(cid, tab, r=None):
             return [html.H6("Aún no hay jornadas completas de generación." if not altas.empty else "Sin historial energético diario."),
                     html.P("El análisis diario estará disponible cuando se consoliden jornadas completas. La falta de historial no implica ausencia de fallas." if c.get("estado_cliente") != "Inactivo" else "Esta ficha archivada no recibe nuevas mediciones.", className="muted"),
                     html.Small(f"Fecha de incorporación: {fecha_visible(altas.min())}.", className="muted d-block") if not altas.empty else None,
-                    opener("analisis-caso", f"{cid}|vivo-ficha|", "Consultar monitoreo en vivo", color="link") if c.get("estado_cliente") != "Inactivo" else None]
+                    resumen_vivo]
         fig = energy_fig(c["id_instalacion"], data=hist)
         fig.update_layout(font=dict(family="Segoe UI, Arial, sans-serif", color="#536663", size=12),
                           margin=dict(l=18, r=16, t=12, b=65),
@@ -340,6 +361,7 @@ def client_tab(cid, tab, r=None):
             elif name.startswith("Sin dato observado"):
                 trace.update(legendrank=50)
         return [
+            resumen_vivo,
             html.H6("Rendimiento energético", className="client-monitor-title"),
             dcc.Graph(config={"displayModeBar": False}, figure=fig),
             html.Small(

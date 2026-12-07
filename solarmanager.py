@@ -153,7 +153,7 @@ app.layout = html.Div(
                                 labelClassName="nav-label",
                             ),
                             html.Div(
-                                [html.Button([html.Span("?", className="prisma-help-icon", **{"aria-hidden": "true"}), html.Span("Centro de ayuda", className="orbita-nav-text")], id="prisma-help-toggle", type="button", title="Centro de ayuda", **{"aria-label": "Centro de ayuda", "aria-haspopup": "dialog"}), html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Escenario sintético · UV", className="solar-scenario")], className="sidebar-foot"
+                                [html.Button([html.Span("?", className="prisma-help-icon", **{"aria-hidden": "true"}), html.Span("Centro de ayuda", className="orbita-nav-text")], id="prisma-help-toggle", type="button", title="Centro de ayuda", **{"aria-label": "Centro de ayuda", "aria-haspopup": "dialog"}), html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Proyecto académico · UV", className="solar-scenario")], className="sidebar-foot"
                             ),
                         ],
                         className="sidebar",
