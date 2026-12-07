@@ -3,7 +3,9 @@
 import pandas as pd
 import plotly.graph_objects as go
 from config import GREEN
-from database import read_filtered
+from database import read_filtered, connection
+from html import escape
+from services.fechas import fecha_visible
 
 
 def stylefig(fig, height=340):
@@ -95,7 +97,7 @@ def energy_fig(iid=None, start=None, end=None, *, data=None, perdida=None):
     return stylefig(fig, 370)
 
 
-def rendimiento_fig(iid, m, perdida, dias):
+def rendimiento_fig(iid, m, perdida, dias, *, episodios=None):
     from services.gestion_recomendaciones import detectar
 
     m = m.copy().sort_values("fecha")
@@ -104,8 +106,8 @@ def rendimiento_fig(iid, m, perdida, dias):
             go.Figure().add_annotation(text="Sin monitoreo", showarrow=False)
         )
     m["fecha"] = pd.to_datetime(m.fecha)
-    e = m.energia_esperada_kwh
-    o = m.energia_observada_kwh
+    e = pd.to_numeric(m.energia_esperada_kwh, errors="coerce")
+    o = pd.to_numeric(m.energia_observada_kwh, errors="coerce")
     r = 100 * o / e.where(e.ge(1))
     fig = go.Figure(
         go.Scatter(
@@ -114,6 +116,7 @@ def rendimiento_fig(iid, m, perdida, dias):
             name="Rendimiento diario",
             line=dict(color=GREEN),
             connectgaps=False,
+            hovertemplate="%{x|%d/%m/%Y}<br>Rendimiento: %{y:.2f} %<extra></extra>",
         )
     )
     fig.add_hline(
@@ -122,30 +125,72 @@ def rendimiento_fig(iid, m, perdida, dias):
         line_color="#b56538",
         annotation_text=f"Umbral {100 - perdida:g}%",
     )
-    hist = read_filtered("monitoreo", installation=iid)
-    for ep in detectar(hist, perdida, dias).itertuples():
+    # El eje auxiliar representa la altura del gráfico, no valores de energía.
+    # Las superficies de consulta no intervienen en la escala del rendimiento.
+    fig.update_layout(yaxis2=dict(overlaying="y", anchor="x", range=[0, 1],
+                                  visible=False, fixedrange=True, showgrid=False))
+    if episodios is None:
+        hist = read_filtered("monitoreo", installation=iid)
+        for columna in ("energia_esperada_kwh", "energia_observada_kwh"):
+            hist[columna] = pd.to_numeric(hist[columna], errors="coerce")
+        episodios = detectar(hist, perdida, dias)
+    for ep in episodios.itertuples():
         if ep.fin < m.fecha.min() or ep.inicio > m.fecha.max():
             continue
-        fig.add_vrect(
-            x0=max(ep.inicio, m.fecha.min()),
-            x1=min(ep.fin + pd.Timedelta(days=1), m.fecha.max() + pd.Timedelta(days=1)),
-            fillcolor="#87948e" if ep.tipo_alerta == "Sin comunicación" else "#c43c3c",
-            opacity=0.13,
-            line_width=0,
-        )
-    for x in read_filtered("mantenimientos", installation=iid).itertuples():
-        d = pd.Timestamp(x.fecha)
-        if m.fecha.min() <= d <= m.fecha.max():
-            fig.add_shape(
-                type="line",
-                x0=d,
-                x1=d,
-                y0=0,
-                y1=1,
-                yref="paper",
-                line=dict(color="#337fba", dash="dash"),
-            )
-    fig.update_yaxes(title="Rendimiento (%)", rangemode="tozero")
+        x0 = max(ep.inicio, m.fecha.min())
+        x1 = min(ep.fin + pd.Timedelta(days=1), m.fecha.max() + pd.Timedelta(days=1))
+        color = "#87948e" if ep.tipo_alerta == "Sin comunicación" else "#c43c3c"
+        texto = (f"<b>{escape(ep.tipo_alerta)}</b><br>Inicio: {fecha_visible(ep.inicio)}"
+                 f"<br>Detección: {fecha_visible(ep.deteccion)}"
+                 f"<br>Último día afectado: {fecha_visible(ep.fin)}"
+                 f"<br>Duración registrada: {ep.dias} días")
+        fig.add_vrect(x0=x0, x1=x1, fillcolor=color, opacity=0.13, line_width=0,
+                      layer="below")
+        # La franja visible es la forma; una superficie transparente permite
+        # consultar todo su interior, sin añadir símbolos visibles.
+        fig.add_scatter(x=[x0, x1, x1, x0, x0], y=[0, 0, 1, 1, 0], yaxis="y2",
+                        mode="lines", line=dict(width=0, color=color), fill="toself",
+                        fillcolor="rgba(0,0,0,0)", hoveron="fills", text=texto,
+                        hoverinfo="text", name=ep.tipo_alerta, showlegend=False,
+                        hoverlabel=dict(bgcolor=color, bordercolor=color,
+                                        font=dict(color="white")))
+    mantenciones = read_filtered("mantenimientos", installation=iid)
+    resultados = {}
+    if not mantenciones.empty:
+        # Los registros anteriores al formulario de intervención no siempre
+        # cuentan con un resultado detallado. No se crea ni migra ninguna tabla.
+        with connection() as con:
+            if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='detalle_intervenciones'").fetchone():
+                resultados = dict(con.execute("SELECT d.mid, d.resultado FROM detalle_intervenciones d JOIN mantenimientos m ON m.id_mantenimiento=d.mid WHERE m.id_instalacion=?", (iid,)))
+    def dato(valor, defecto="Sin registro"):
+        return escape(str(valor)) if pd.notna(valor) and str(valor).strip() else defecto
+
+    mantenciones = mantenciones.assign(fecha=pd.to_datetime(mantenciones.fecha, errors="coerce").dt.normalize())
+    for d, grupo in mantenciones.groupby("fecha"):
+        if not m.fecha.min() <= d <= m.fecha.max():
+            continue
+        partes = [f"<b>Mantención · {fecha_visible(d)}</b>"]
+        for x in grupo.itertuples():
+            resultado = resultados.get(x.id_mantenimiento)
+            partes.append(f"{dato(x.tipo_mantenimiento)} · {dato(x.id_mantenimiento)}")
+            if resultado:
+                partes.append(f"Resultado: {dato(resultado)}")
+            else:
+                partes.append(f"Estado registrado: {dato(x.estado)}")
+        texto = "<br>".join(partes)
+        fig.add_shape(type="line", x0=d, x1=d, y0=0, y1=1, yref="paper",
+                      line=dict(color="#337fba", dash="dash"))
+        # Superficie de consulta sobre toda la línea: todos los puntos
+        # son invisibles y comparten una única etiqueta azul.
+        niveles = [i / 200 for i in range(201)]
+        fig.add_scatter(x=[d]*len(niveles), y=niveles, yaxis="y2", mode="markers",
+                        marker=dict(size=8, color="rgba(51,127,186,0)", symbol="circle"),
+                        text=[texto]*len(niveles), hovertemplate="%{text}<extra></extra>",
+                        name="Mantenciones", showlegend=False,
+                        hoverlabel=dict(bgcolor="#337fba", bordercolor="#337fba",
+                                        font=dict(color="white")))
+    # Especificar el eje primario evita modificar la escala auxiliar.
+    fig.update_layout(yaxis=dict(title="Rendimiento (%)", rangemode="tozero"), hovermode="closest", showlegend=False)
     fig.update_xaxes(title="Fecha")
     return stylefig(fig, 300)
 

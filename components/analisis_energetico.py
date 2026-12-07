@@ -88,7 +88,7 @@ def _individual_identidad(cid, c):
 def _individual_kpi(label, value, sub=""):
     return html.Div([html.Div(label, className="prisma-individual-kpi-label"),
                      html.Div(str(value), className="kpi"),
-                     html.Div(sub, className="prisma-individual-nota") if sub else None],
+                     html.Div(sub, className="solar-nota-auxiliar") if sub else None],
                     className="prisma-individual-kpi")
 
 
@@ -98,13 +98,22 @@ def _individual_figura(fig, *, altura):
         height=altura, autosize=True, separators=",.",
         font=dict(family="Segoe UI, Arial, sans-serif", size=14),
         margin=dict(l=55, r=20, t=15, b=65),
-        legend=dict(orientation="h", x=0, y=-.19, yanchor="top", font=dict(size=14)),
+        legend=dict(orientation="h", x=0, y=-.19, yanchor="top", font=dict(size=14), traceorder="normal"),
     )
     # Fechas numéricas inequívocas en español, también al ampliar el gráfico.
     fig.update_xaxes(tickformat="%d/%m/%Y", hoverformat="%d/%m/%Y", automargin=True)
     fig.update_yaxes(automargin=True)
+    orden = {"Esperada": 0, "Observada": 1, "Día bajo el umbral": 3,
+             "Sin dato observado (marca en esperada)": 4}
     for trace in fig.data:
-        trace.hovertemplate = "%{x|%d/%m/%Y}<br>%{y:.2f}<extra>%{fullData.name}</extra>"
+        if trace.hovertemplate is not None or trace.hoveron == "fills":
+            continue
+        trace.legendrank = orden.get(trace.name, 2)
+        if trace.name == "Sin dato observado (marca en esperada)":
+            trace.name = "Sin dato observado"
+            trace.hovertemplate = "%{x|%d/%m/%Y}<br>Sin medición observada<br>Energía esperada: %{y:.2f} kWh<extra></extra>"
+        else:
+            trace.hovertemplate = "%{x|%d/%m/%Y}<br>%{fullData.name}: %{y:.2f} kWh<extra></extra>"
     return dcc.Graph(figure=fig, config={"displayModeBar": False},
                      className="prisma-individual-plot", responsive=True, style={"height": f"{altura}px"})
 
@@ -135,6 +144,10 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
         return [_individual_identidad(cid, c),
                 html.Div(mensaje, className="prisma-individual-estado prisma-individual-seccion")]
     hist["fecha"] = pd.to_datetime(hist.fecha).dt.normalize()
+    # SQLite puede devolver una columna sin mediciones como object/None.
+    # Normalizar a NaN conserva la ausencia de datos y evita comparaciones inválidas.
+    for columna in ("energia_esperada_kwh", "energia_observada_kwh"):
+        hist[columna] = pd.to_numeric(hist[columna], errors="coerce")
     cierre = ultimo_dia_monitoreo()
     start, end = pd.Timestamp(start or INICIO), pd.Timestamp(end or cierre)
     m = hist[hist.fecha.between(start, end)].sort_values("fecha")
@@ -182,7 +195,7 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
             *status,
             html.Div(
                 f"Estado al {fecha_visible(cierre)} · criterio vigente: pérdida superior al {perdida:g}% durante {dias} días consecutivos elegibles.",
-                className="prisma-individual-nota",
+                className="solar-nota-auxiliar",
             ),
         ], className=f"prisma-individual-estado prisma-individual-seccion {status_class}"),
         html.Div([
@@ -193,26 +206,27 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
                             f"De {len(m)} días registrados"),
         ], className="prisma-individual-kpis prisma-individual-seccion"),
         html.Div([
-            html.H5("Evolución del rendimiento", className="prisma-individual-grafico-titulo"),
+            html.H5("Rendimiento relativo diario", className="prisma-individual-grafico-titulo"),
+            html.Div("¿Qué tan bien produce la instalación respecto de lo esperado? Cada punto corresponde a un día.", className="solar-nota-auxiliar"),
             html.P(description, className="prisma-individual-descripcion"),
-            _individual_figura(rendimiento_fig(iid, m, perdida, dias), altura=335),
+            _individual_figura(rendimiento_fig(iid, m, perdida, dias, episodios=selected), altura=335),
             html.Div([
                 html.Span([html.Span(className="prisma-individual-muestra muestra-episodio"), "Bajo rendimiento o interrupción"]),
                 html.Span([html.Span(className="prisma-individual-muestra muestra-sin-comunicacion"), "Sin comunicación"]),
                 html.Span([html.Span(className="prisma-individual-muestra muestra-mantencion"), "Mantenciones"]),
             ], className="prisma-individual-leyenda"),
-            html.Div("Un valor de 100% indica producción igual a la esperada.", className="prisma-individual-nota"),
+            html.Div("100 % significa energía observada igual a la esperada. Pasa el cursor por las franjas sombreadas o las líneas azules punteadas para consultar episodios y mantenciones. El último día afectado no implica recuperación.", className="solar-nota-auxiliar"),
         ], className="prisma-individual-grafico prisma-individual-seccion"),
         html.Div([
-            html.H5("Producción diaria: esperada y observada", className="prisma-individual-grafico-titulo"),
+            html.H5("Producción energética diaria", className="prisma-individual-grafico-titulo"),
+            html.Div("¿Cuánta energía produjo la instalación y cuánta se esperaba? Cada punto representa la energía de un día, en kWh.", className="solar-nota-auxiliar"),
             html.Div([
                 html.Span("Energía esperada en días comparables: "),
                 html.Strong(fmt(expected if len(v) else None, 1, " kWh")),
             ], className="prisma-individual-descripcion"),
-            html.Div("Los días sin dato observado no se cuentan como producción cero.", className="prisma-individual-nota"),
             _individual_figura(energy_fig(iid, start, end, data=m, perdida=perdida), altura=385),
-            html.Div("La banda es una tolerancia operativa, no un intervalo de confianza. Los puntos rojos indican días bajo el umbral, no necesariamente episodios confirmados.",
-                     className="prisma-individual-nota"),
+            html.Div("Los días sin dato observado no se cuentan como producción cero. La banda es una tolerancia operativa, no un intervalo de confianza. Los puntos rojos indican días bajo el umbral, no necesariamente episodios confirmados.",
+                     className="solar-nota-auxiliar"),
         ], className="prisma-individual-grafico prisma-individual-seccion"),
     ]
 

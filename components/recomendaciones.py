@@ -285,7 +285,8 @@ def exploration_panel():
     loss, days = criterio_actual()
     return panel([
         html.H5("Evaluación del detector", className="prisma-det-titulo"),
-        html.P("Compara la sensibilidad de dos criterios sobre el mismo historial. Útil para investigar posibles alertas excesivas, casos no detectados o detecciones tardías.", className="prisma-det-intro"),
+        html.P("Compara dos criterios de bajo rendimiento sobre el mismo historial.", className="prisma-det-intro"),
+        html.Div("Simulación de solo lectura: no modifica el detector operativo, las recomendaciones, la agenda ni las notificaciones.", className="solar-nota-auxiliar"),
         html.Div([
             html.Div([
                 dbc.Label("Pérdida tolerada alternativa", html_for="expl-loss"),
@@ -313,7 +314,6 @@ def exploration_panel():
         ], className="prisma-det-grid"),
         html.Div(id="expl-content", className="prisma-det-contenido"),
         html.Div(dbc.Button("Restablecer", id="expl-reset", color="secondary", outline=True, n_clicks=0, disabled=True), className="prisma-det-acciones"),
-        html.P("Solo evaluación retrospectiva. No modifica el detector operativo, las recomendaciones, la agenda ni las notificaciones.", className="prisma-det-nota"),
         html.Details([
             html.Summary("Método y limitaciones"),
             html.P("Se usa el mismo historial de días completos de las instalaciones activas y la misma función de detección para ambos criterios. Solo se compara bajo rendimiento; interrupción y falta de comunicación no cambian."),
@@ -322,7 +322,7 @@ def exploration_panel():
             html.P("Los casos al cierre son episodios que llegan hasta el último día del período analizado. No equivalen necesariamente a recomendaciones abiertas. El déficit es la suma de las diferencias positivas entre energía esperada y observada durante esos episodios."),
             html.P("Un caso que deja de detectarse no demuestra recuperación; más casos tampoco implican mayor precisión. Para evaluar falsos positivos y negativos se necesita una referencia independiente."),
             html.P("El criterio inicial de 15 % y 3 días es un supuesto operativo, no un estándar universal."),
-        ], className="prisma-det-metodo"),
+        ], className="prisma-det-metodo solar-nota-auxiliar"),
     ], "prisma-det")
 
 
@@ -334,7 +334,7 @@ def _expl_criterio_card(label, loss, days, note, proposed=False):
     return html.Div([
         html.Div(label, className="prisma-det-card-label"),
         html.Div([html.Strong(f"{_expl_num(loss)} %"), html.Span(f" / {int(days)} días")], className="prisma-det-valor"),
-        html.Div(note, className="prisma-det-nota"),
+        html.Div(note, className="solar-nota-auxiliar"),
     ], className="prisma-det-card" + (" prisma-det-propuesto" if proposed else ""))
 
 
@@ -355,7 +355,7 @@ def _expl_filtrar_periodo(m, period):
 
 def _expl_episodios_detalle(ep, m):
     if ep.empty:
-        vacio = pd.DataFrame(columns=["id_instalacion", "episodios", "dias", "deficit", "primera_deteccion", "ultima_deteccion"])
+        vacio = pd.DataFrame(columns=["id_instalacion", "episodios", "dias", "deficit", "primera_deteccion", "ultima_deteccion", "primer_inicio", "ultimo_inicio"])
         return vacio, {}, 0.0, 0
     registros = []
     casos_cierre = {}
@@ -381,6 +381,8 @@ def _expl_episodios_detalle(ep, m):
         deficit=("deficit", "sum"),
         primera_deteccion=("deteccion", "min"),
         ultima_deteccion=("deteccion", "max"),
+        primer_inicio=("inicio", "min"),
+        ultimo_inicio=("inicio", "max"),
     )
     total_deficit = float(det.deficit.sum())
     total_dias = int(det.dias.sum())
@@ -388,8 +390,8 @@ def _expl_episodios_detalle(ep, m):
 
 
 def _expl_cambios_historicos(a_hist, b_hist):
-    a_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion) for r in a_hist.itertuples()}
-    b_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion) for r in b_hist.itertuples()}
+    a_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion, r.primer_inicio, r.ultimo_inicio) for r in a_hist.itertuples()}
+    b_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion, r.primer_inicio, r.ultimo_inicio) for r in b_hist.itertuples()}
     added = b_map.keys() - a_map.keys()
     removed = a_map.keys() - b_map.keys()
     revised = {iid for iid in (a_map.keys() & b_map.keys()) if a_map[iid] != b_map[iid]}
@@ -397,33 +399,69 @@ def _expl_cambios_historicos(a_hist, b_hist):
     return a_map, b_map, added, removed, revised, unchanged
 
 
-def _expl_build_sensitivity(m, days, current_loss, current_days):
-    losses = sorted(set(range(5, 41, 5)) | {int(current_loss)})
+def _expl_build_sensitivity(m, days, current_loss, current_days, alternative_loss, old, new):
+    # La curva usa los días alternativos. El punto operativo usa sus propios días.
+    losses = sorted(set(range(5, 41, 5)) | {float(current_loss), float(alternative_loss)})
     filas = []
     for loss in losses:
-        ep = detectar(m, loss, days)
-        ep = ep[ep.tipo_alerta.eq("Bajo rendimiento")]
-        _, casos_cierre, _, total_dias = _expl_episodios_detalle(ep, m)
-        filas.append({
-            "loss": loss,
-            "episodios": int(len(ep)),
-            "dias": int(total_dias),
-            "cierre": int(len(casos_cierre)),
-        })
+        if float(loss) == float(alternative_loss):
+            dias_total, cierre_total = new["dias_total"], len(new["cierre"])
+        elif float(loss) == float(current_loss) and int(days) == int(current_days):
+            dias_total, cierre_total = old["dias_total"], len(old["cierre"])
+        else:
+            ep = detectar(m, loss, days)
+            ep = ep[ep.tipo_alerta.eq("Bajo rendimiento")]
+            _, casos_cierre, _, dias_total = _expl_episodios_detalle(ep, m)
+            cierre_total = len(casos_cierre)
+        filas.append({"loss": loss, "dias": int(dias_total), "cierre": int(cierre_total)})
+
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=[f["loss"] for f in filas], y=[f["dias"] for f in filas], mode="lines+markers", name="Días en episodios históricos"))
-    fig.add_trace(go.Scatter(x=[f["loss"] for f in filas], y=[f["cierre"] for f in filas], mode="lines+markers", name="Casos al cierre", yaxis="y2"))
+    for key, label, color, axis, dash in [
+        ("dias", "Días acumulados en episodios", "#397e83", "y", "solid"),
+        ("cierre", "Casos al cierre", "#426BBA", "y2", "dash"),
+    ]:
+        fig.add_trace(go.Scatter(
+            x=[f["loss"] for f in filas], y=[f[key] for f in filas],
+            mode="lines+markers", name=label, yaxis=axis,
+            line=dict(color=color, width=2, dash=dash), marker=dict(size=6),
+            hovertemplate="Pérdida tolerada: %{x:g} %<br>" + label + ": %{y}<br>" + f"Mínimo: {days} días consecutivos<extra></extra>",
+        ))
+
+    iguales = _expl_sin_cambios(alternative_loss, days, current_loss, current_days)
+    criterios = [("Operativo y alternativo" if iguales else "Operativo", current_loss, current_days, old, "#243a54", "circle-open")]
+    if not iguales:
+        criterios.append(("Alternativo", alternative_loss, days, new, "#B58332", "diamond"))
+    for nombre, loss, n, datos, color, symbol in criterios:
+        for label, valor, axis in [
+            ("Días acumulados en episodios", datos["dias_total"], "y"),
+            ("Casos al cierre", len(datos["cierre"]), "y2"),
+        ]:
+            fig.add_trace(go.Scatter(
+                x=[float(loss)], y=[valor], mode="markers", yaxis=axis,
+                name=f"{nombre}: {_expl_num(loss)} % / {int(n)} días",
+                legendgroup=nombre, showlegend=axis == "y",
+                marker=dict(color=color, symbol=symbol, size=14 if symbol == "circle-open" else 10, line=dict(color=color, width=2)),
+                hovertemplate=f"{nombre}<br>Pérdida tolerada: {_expl_num(loss)} %<br>Mínimo: {int(n)} días consecutivos<br>{label}: %{{y}}<extra></extra>",
+                hoverlabel=dict(bgcolor=color, font=dict(color="white")),
+            ))
+        # Si los umbrales coinciden, basta una sola referencia vertical.
+        if nombre != "Alternativo" or float(loss) != float(current_loss):
+            fig.add_vline(x=float(loss), line_dash="dot", line_width=1.5, line_color=color)
     fig.update_layout(
-        margin=dict(l=30, r=30, t=20, b=30),
-        height=280,
-        template="plotly_white",
-        xaxis=dict(title="Pérdida tolerada (%)", tickmode="array", tickvals=[f["loss"] for f in filas]),
-        yaxis=dict(title="Días en episodios históricos"),
-        yaxis2=dict(title="Casos al cierre", overlaying="y", side="right", rangemode="tozero"),
+        margin=dict(l=55, r=55, t=65, b=45), height=340,
+        template="plotly_white", separators=",.",
+        font=dict(family="Segoe UI, Arial, sans-serif", size=13),
+        xaxis=dict(title="Pérdida tolerada (%)", tickmode="array", tickvals=losses, automargin=True),
+        yaxis=dict(title="Días acumulados", rangemode="tozero", automargin=True),
+        yaxis2=dict(title="Casos al cierre", overlaying="y", side="right", rangemode="tozero", automargin=True, showgrid=False),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+        hovermode="closest",
     )
-    fig.add_vline(x=float(current_loss), line_dash="dash", line_width=1)
-    return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="prisma-det-grafico")
+    return dcc.Graph(
+        figure=fig, config={"displayModeBar": False},
+        className="prisma-det-grafico", responsive=True,
+        style={"height": "360px", "minHeight": "360px", "width": "100%", "minWidth": 0},
+    )
 
 
 def _expl_comparar(m, current_loss, current_days, loss, days):
@@ -455,7 +493,7 @@ def _expl_comparar(m, current_loss, current_days, loss, days):
 
 def exploration_content(loss, days, period):
     if loss is None or days is None or period is None:
-        return html.P("Selecciona los parámetros para comparar.", className="prisma-det-nota")
+        return html.P("Selecciona los parámetros para comparar.", className="solar-nota-auxiliar")
     with connection() as con:
         con.execute("PRAGMA query_only=ON")
         con.execute("BEGIN")
@@ -489,7 +527,7 @@ def exploration_content(loss, days, period):
     metrics_hist = [
         ["Episodios históricos", old["n_episodios"], new["n_episodios"]],
         ["Instalaciones con episodios históricos", old["n_inst_hist"], new["n_inst_hist"]],
-        ["Días incluidos en episodios", old["dias_total"], new["dias_total"]],
+        ["Días acumulados en episodios", old["dias_total"], new["dias_total"]],
         ["Déficit acumulado en episodios", fdef(old["deficit_total"]), fdef(new["deficit_total"])],
     ]
     metrics_close = [
@@ -498,12 +536,13 @@ def exploration_content(loss, days, period):
     ]
 
     result.extend([
-        html.Div(f"Toda la cartera activa · {m.id_instalacion.nunique()} instalaciones con registros · {fecha_visible(start)} – {fecha_visible(end)}", className="prisma-det-nota"),
+        html.Div(f"Toda la cartera activa · {m.id_instalacion.nunique()} instalaciones con registros · {fecha_visible(start)} – {fecha_visible(end)}", className="solar-nota-auxiliar"),
         html.H6("Sensibilidad histórica", className="prisma-det-subtitulo"),
-        _expl_build_sensitivity(m, int(days), current_loss, current_days),
-        html.P("El gráfico resume cómo cambia la detección histórica al variar la pérdida tolerada, manteniendo fijo el número de días consecutivos alternativos seleccionado.", className="prisma-det-nota"),
-        html.H6("Perspectiva 1 · Historial completo", className="prisma-det-subtitulo"),
+        _expl_build_sensitivity(m, int(days), current_loss, current_days, loss, old, new),
+        html.Div(f"Curvas calculadas con un mínimo de {int(days)} días consecutivos. Cambiar la pérdida tolerada mueve el marcador alternativo; cambiar los días recalcula las curvas." + (" El marcador operativo usa sus propios días consecutivos y puede quedar fuera de las curvas." if int(days) != int(current_days) else " Ambos criterios usan el mismo mínimo de días."), className="solar-nota-auxiliar"),
+        html.H6("Perspectiva 1 · Historial del período", className="prisma-det-subtitulo"),
         table(["Indicador", "Operativo", "Alternativo"], metrics_hist),
+        html.Div("Días acumulados: suma de las duraciones de todos los episodios, por instalación. Dos instalaciones afectadas durante cinco días suman diez días. Déficit: suma de las pérdidas positivas de energía (kWh) en esos episodios; no son pérdidas nuevas provocadas por cambiar el criterio.", className="solar-nota-auxiliar"),
         html.Div([
             html.Div([html.Div(label, className="prisma-det-card-label"), html.Strong(str(count), className="prisma-det-conteo")], className="prisma-det-card")
             for label, count in [
@@ -518,13 +557,15 @@ def exploration_content(loss, days, period):
     def detalle_hist(row):
         if row is None:
             return "Sin episodios"
-        episodios, dias_total, deficit, primera, ultima = row
+        episodios, dias_total, deficit, primera, ultima, primer_inicio, ultimo_inicio = row
         return html.Div([
             html.Div(f"Episodios: {episodios}"),
-            html.Div(f"Días: {dias_total}"),
-            html.Div(f"Déficit: {fdef(deficit)}"),
+            html.Div(f"Días acumulados: {dias_total}"),
+            html.Div(f"Déficit acumulado: {fdef(deficit)}"),
+            html.Div(f"Primer episodio · inicio: {fecha_visible(primer_inicio)}"),
             html.Div(f"Primera detección: {fecha_visible(primera)}"),
-            html.Div(f"Última detección: {fecha_visible(ultima)}"),
+            html.Div(f"Último episodio · inicio: {fecha_visible(ultimo_inicio)}") if episodios > 1 else None,
+            html.Div(f"Última detección: {fecha_visible(ultima)}") if episodios > 1 else None,
         ])
 
     rows_hist = []
@@ -533,11 +574,13 @@ def exploration_content(loss, days, period):
             c = clients.loc[iid]
             rows_hist.append([link_cliente(c.id_cliente, c.nombre_completo, f"hist-{label}-{i}"), label, detalle_hist(hist_map_a.get(iid)), detalle_hist(hist_map_b.get(iid))])
     result.append(html.H6("Detalle de cambios en el historial", className="prisma-det-subtitulo"))
+    result.append(html.Div("Inicio: primer día bajo el umbral de un episodio. Detección: día en que se cumple el mínimo de días consecutivos exigido. Se muestran los episodios primero y último del período.", className="solar-nota-auxiliar"))
     result.append(table(["Cliente", "Cambio", "Operativo", "Alternativo"], rows_hist) if rows_hist else empty("No hay cambios en el historial con esta comparación."))
 
     result.extend([
         html.H6("Perspectiva 2 · Situación al cierre", className="prisma-det-subtitulo"),
         table(["Indicador", "Operativo", "Alternativo"], metrics_close),
+        html.Div("Incluye únicamente episodios que alcanzan el último día del período. No equivale al número de recomendaciones pendientes.", className="solar-nota-auxiliar"),
         html.Div([
             html.Div([html.Div(label, className="prisma-det-card-label"), html.Strong(str(count), className="prisma-det-conteo")], className="prisma-det-card")
             for label, count in [
@@ -553,7 +596,7 @@ def exploration_content(loss, days, period):
     def detalle_cierre(r):
         if r is None:
             return "No detectado"
-        return html.Div([html.Div(f"Inicio: {fecha_visible(r[0])}"), html.Div(f"Detección: {fecha_visible(r[1])}"), html.Div(f"Déficit: {fdef(r[2])}")])
+        return html.Div([html.Div(f"Inicio del episodio: {fecha_visible(r[0])}"), html.Div(f"Fecha de detección: {fecha_visible(r[1])}"), html.Div(f"Déficit acumulado: {fdef(r[2])}")])
 
     rows_close = []
     for label, keys in [("Adicional", close_added), ("Dejaría de detectarse", close_removed), ("Fechas modificadas", close_revised)]:
@@ -561,7 +604,7 @@ def exploration_content(loss, days, period):
             c = clients.loc[iid]
             rows_close.append([link_cliente(c.id_cliente, c.nombre_completo, f"close-{label}-{i}"), label, detalle_cierre(cierre_a.get(iid)), detalle_cierre(cierre_b.get(iid))])
     result.append(table(["Cliente", "Cambio", "Operativo", "Alternativo"], rows_close) if rows_close else empty("No hay cambios en los casos al cierre."))
-    result.append(html.P("La perspectiva histórica permite ver cambios acumulados durante el período seleccionado. La perspectiva al cierre muestra solo los episodios que siguen activos al final del período. Ambas son útiles y pueden contar historias distintas.", className="prisma-det-nota"))
+    result.append(html.P("La perspectiva histórica permite ver cambios acumulados durante el período seleccionado. La perspectiva al cierre muestra solo los episodios que siguen activos al final del período. Ambas son útiles y pueden contar historias distintas.", className="solar-nota-auxiliar"))
     return result
 
 
