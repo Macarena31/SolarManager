@@ -32,13 +32,25 @@
     container-name: prisma-navegacion;
     padding-top: 12px !important;
 }
-#page-body:has(> .tab-parent) { --prisma-nav-titulo: var(--prisma-nav-titulo-agenda); --prisma-nav-nombre: "Agenda"; }
-#page-body:has(> #rec-status) { --prisma-nav-titulo: var(--prisma-nav-titulo-recomendaciones); --prisma-nav-nombre: "Recomendaciones"; }
-#page-body:has(> #monitor-selector-comun) { --prisma-nav-titulo: var(--prisma-nav-titulo-energia); --prisma-nav-nombre: "Análisis energético"; }
+
+#page-body:has(> .tab-parent) {
+    --prisma-nav-titulo: var(--prisma-nav-titulo-agenda);
+    --prisma-nav-nombre: "Agenda";
+}
+
+#page-body:has(> #rec-status) {
+    --prisma-nav-titulo: var(--prisma-nav-titulo-recomendaciones);
+    --prisma-nav-nombre: "Recomendaciones";
+}
+
+#page-body:has(> #monitor-selector-comun) {
+    --prisma-nav-titulo: var(--prisma-nav-titulo-energia);
+    --prisma-nav-nombre: "Análisis energético";
+}
 
 /* Carril común. Se mantienen las estructuras de los tres componentes. */
-#page-body > .tab-parent > .tab-container,
-#page-body > #rec-status,
+#page-body>.tab-parent>.tab-container,
+#page-body>#rec-status,
 #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs) {
     display: flex !important;
     flex-direction: row !important;
@@ -62,10 +74,11 @@
     background: var(--prisma-nav-fondo) !important;
     overflow: visible !important;
 }
+
 /* Título integrado: superficie continua con el contenido. La curva SVG
    es una máscara; el relleno usa los tokens claro/oscuro del proyecto. */
-#page-body > .tab-parent > .tab-container::before,
-#page-body > #rec-status::before,
+#page-body>.tab-parent>.tab-container::before,
+#page-body>#rec-status::before,
 #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::before {
     content: var(--prisma-nav-nombre);
     position: absolute;
@@ -88,8 +101,9 @@
     white-space: nowrap;
     pointer-events: none;
 }
-#page-body > .tab-parent > .tab-container::after,
-#page-body > #rec-status::after,
+
+#page-body>.tab-parent>.tab-container::after,
+#page-body>#rec-status::after,
 #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::after {
     content: "";
     position: absolute;
@@ -103,18 +117,26 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 87 50' preserveAspectRatio='none'%3E%3Cpath d='M0 0 C24 0 25 8 37 25 S52 50 87 50 H0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     pointer-events: none;
 }
+
 /* El nombre Agenda ya existe en Python; se evita duplicarlo visualmente. */
-#page-body:has(> .tab-parent) > div:has(> h3.mb-1 + p.muted) {
+#page-body:has(> .tab-parent)>div:has(> h3.mb-1 + p.muted) {
     position: absolute !important;
-    width: 1px !important; height: 1px !important;
-    overflow: hidden; clip-path: inset(50%);
-    display: block !important; padding: 0 !important; margin: 0 !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
 }
-#page-body:has(> .tab-parent) > div:has(> h3.mb-1 + p.muted) > p { display: none; }
+
+#page-body:has(> .tab-parent)>div:has(> h3.mb-1 + p.muted)>p {
+    display: none;
+}
 
 /* Controles nativos, misma altura y ancho mínimo, sin acentos inferiores. */
-#page-body > .tab-parent > .tab-container > .tab,
-#page-body > #rec-status .form-check-label,
+#page-body>.tab-parent>.tab-container>.tab,
+#page-body>#rec-status .form-check-label,
 #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link {
     display: flex !important;
     align-items: center !important;
@@ -138,40 +160,52 @@
     cursor: pointer;
     box-sizing: border-box;
 }
-#page-body > #rec-status .form-check,
-#page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-item { flex: 0 0 auto; padding: 0; margin: 0 !important; }
-#page-body > .tab-parent > .tab-container > .tab:hover,
-#page-body > #rec-status .form-check-label:hover,
+
+#page-body>#rec-status .form-check,
+#page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-item {
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0 !important;
+}
+
+#page-body>.tab-parent>.tab-container>.tab:hover,
+#page-body>#rec-status .form-check-label:hover,
 #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link:hover {
     background: var(--solar-bg) !important;
     border-color: var(--solar-action) !important;
     color: var(--solar-text) !important;
 }
-#page-body > .tab-parent > .tab-container > .tab.tab--selected,
-#page-body > #rec-status .form-check:has(input:checked) .form-check-label,
+
+#page-body>.tab-parent>.tab-container>.tab.tab--selected,
+#page-body>#rec-status .form-check:has(input:checked) .form-check-label,
 #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link.active {
     background: var(--solar-action) !important;
     color: var(--solar-on-action) !important;
     border-color: var(--solar-action) !important;
     font-weight: 600 !important;
 }
-#page-body > .tab-parent > .tab-container > .tab:focus-visible,
-#page-body > #rec-status .form-check:has(input:focus-visible) .form-check-label,
-#page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link:focus-visible { outline: 2px solid var(--solar-action); outline-offset: 2px; }
+
+#page-body>.tab-parent>.tab-container>.tab:focus-visible,
+#page-body>#rec-status .form-check:has(input:focus-visible) .form-check-label,
+#page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
 
 /* Unión visual del carril y las superficies existentes. Solo el borde
    exterior del primer panel; no se modifica la grilla del calendario. */
-#page-body > #rec-status + .prisma-rec-panel,
-#page-body > .tab-parent > .tab-content > .panel,
-#page-body > .tab-parent > .tab-content > div > .panel,
-#page-body > .tab-parent > .tab-content > div > div > .panel,
+#page-body>#rec-status+.prisma-rec-panel,
+#page-body>.tab-parent>.tab-content>.panel,
+#page-body>.tab-parent>.tab-content>div>.panel,
+#page-body>.tab-parent>.tab-content>div>div>.panel,
 #page-body:has(> #monitor-selector-comun) :is(.prisma-vivo.panel, .prisma-individual.panel, .prisma-det.panel) {
     border-top: 0;
     border-top-left-radius: 0;
     border-top-right-radius: 0;
     box-shadow: none;
 }
-#page-body > .tab-parent > .tab-content:has(.prisma-availability) {
+
+#page-body>.tab-parent>.tab-content:has(.prisma-availability) {
     background: var(--solar-surface);
     border: 1px solid var(--solar-line);
     border-radius: 0 0 12px 12px;
@@ -185,79 +219,131 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
 }
-#page-body:has(> #monitor-selector-comun) > :first-child { grid-row: 1; }
-#page-body:has(> #monitor-selector-comun) > :is(:has(> #monitor-tabs.nav-tabs), #monitor-tabs:has(> .nav-tabs)) { display: contents; }
-#page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs) { grid-row: 2; }
-#page-body > #monitor-selector-comun.prisma-monitor-selector {
+
+#page-body:has(> #monitor-selector-comun)> :first-child {
+    grid-row: 1;
+}
+
+#page-body:has(> #monitor-selector-comun)> :is(:has(> #monitor-tabs.nav-tabs), #monitor-tabs:has(> .nav-tabs)) {
+    display: contents;
+}
+
+#page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs) {
+    grid-row: 2;
+}
+
+#page-body>#monitor-selector-comun.prisma-monitor-selector {
     grid-row: 3;
     margin: 0 !important;
     padding: 10px 14px;
     border-inline: 1px solid var(--solar-line);
     background: var(--solar-surface);
 }
-#page-body:has(> #monitor-selector-comun) > :is(:has(> #monitor-tabs.nav-tabs), #monitor-tabs:has(> .nav-tabs)) > .tab-content,
-#page-body:has(> #monitor-selector-comun) > .tab-content { grid-row: 4; min-width: 0; }
+
+#page-body:has(> #monitor-selector-comun)> :is(:has(> #monitor-tabs.nav-tabs), #monitor-tabs:has(> .nav-tabs))>.tab-content,
+#page-body:has(> #monitor-selector-comun)>.tab-content {
+    grid-row: 4;
+    min-width: 0;
+}
 
 /* Cuando no cabe la fila, el título y los controles se acomodan sin
    reducir el zoom ni truncar nombres. Solo sucede en ventanas estrechas. */
 @container prisma-navegacion (max-width: 780px) {
-    #page-body > .tab-parent > .tab-container { flex-wrap: wrap !important; justify-content: flex-start !important; padding: 6px 10px 8px !important; }
-    #page-body > .tab-parent > .tab-container::before { position: static; flex: 1 0 100%; width: auto; border: 0; border-radius: 5px; padding: 6px 10px; }
-    #page-body > .tab-parent > .tab-container::after { display: none; }
+    #page-body>.tab-parent>.tab-container {
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        padding: 6px 10px 8px !important;
+    }
+
+    #page-body>.tab-parent>.tab-container::before {
+        position: static;
+        flex: 1 0 100%;
+        width: auto;
+        border: 0;
+        border-radius: 5px;
+        padding: 6px 10px;
+    }
+
+    #page-body>.tab-parent>.tab-container::after {
+        display: none;
+    }
 }
+
 /* Menú abierto: compactar únicamente el espacio horizontal, sin perder
    la curva, la altura ni la escala tipográfica de los botones. */
 @container prisma-navegacion (max-width: 1050px) {
-    #page-body > #rec-status,
+
+    #page-body>#rec-status,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs) {
         --prisma-nav-ancho-min: 112px;
         --prisma-nav-padding-x: 12px;
         --prisma-nav-gap: 6px;
     }
 }
+
 /* En ventanas realmente estrechas, mantener la curva en una primera
    franja y colocar los controles debajo; no convertir el título en caja. */
 @container prisma-navegacion (max-width: 940px) {
-    #page-body > #rec-status,
+
+    #page-body>#rec-status,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs) {
         flex-wrap: wrap !important;
         justify-content: flex-start !important;
         padding: calc(var(--prisma-nav-alto) + 6px) 10px 8px !important;
     }
-    #page-body > #rec-status::before,
+
+    #page-body>#rec-status::before,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::before {
         bottom: auto;
         height: var(--prisma-nav-alto);
         width: min(var(--prisma-nav-titulo), calc(100% - var(--prisma-nav-curva)));
     }
-    #page-body > #rec-status::after,
+
+    #page-body>#rec-status::after,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::after {
         bottom: auto;
         height: var(--prisma-nav-alto);
         left: calc(min(var(--prisma-nav-titulo), 100% - var(--prisma-nav-curva)) - 2px);
     }
 }
+
 @container prisma-navegacion (max-width: 420px) {
-    #page-body > #rec-status::before,
+
+    #page-body>#rec-status::before,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::before {
         padding: 0 10px;
         width: calc(100% - 34px);
     }
-    #page-body > #rec-status::after,
+
+    #page-body>#rec-status::after,
     #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::after {
         left: calc(100% - 35px);
         width: 34px;
     }
 }
+
 @container prisma-navegacion (max-width: 420px) {
-    #page-body > .tab-parent > .tab-container > .tab,
-    #page-body > #rec-status .form-check-label,
-    #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link { min-width: 0 !important; max-width: 100%; white-space: normal; height: auto !important; }
-    #page-body > #rec-status .form-check,
-    #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-item { max-width: 100%; }
-    #page-body > .tab-parent > .tab-container::before,
-    #page-body > #rec-status::before,
-    #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::before { white-space: normal; font-size: 1.35rem; }
+
+    #page-body>.tab-parent>.tab-container>.tab,
+    #page-body>#rec-status .form-check-label,
+    #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-link {
+        min-width: 0 !important;
+        max-width: 100%;
+        white-space: normal;
+        height: auto !important;
+    }
+
+    #page-body>#rec-status .form-check,
+    #page-body:has(> #monitor-selector-comun) #monitor-tabs .nav-item {
+        max-width: 100%;
+    }
+
+    #page-body>.tab-parent>.tab-container::before,
+    #page-body>#rec-status::before,
+    #page-body:has(> #monitor-selector-comun) :is(#monitor-tabs.nav-tabs, #monitor-tabs > .nav-tabs)::before {
+        white-space: normal;
+        font-size: 1.35rem;
+    }
 }
 
 
@@ -265,9 +351,15 @@
    Se usa el H3 real existente. Los controles conservan su posición en el DOM,
    sus IDs y sus callbacks. En pantallas estrechas vuelven a la zona del panel.
    No se seleccionan mapas individuales ni fichas. */
-#page-body:has(> .client-directory) { --prisma-nav-titulo: var(--prisma-nav-titulo-clientes); }
-#page-body:has(> .panel > #map-content) { --prisma-nav-titulo: var(--prisma-nav-titulo-mapa); }
-#page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted) {
+#page-body:has(> .client-directory) {
+    --prisma-nav-titulo: var(--prisma-nav-titulo-clientes);
+}
+
+#page-body:has(> .panel > #map-content) {
+    --prisma-nav-titulo: var(--prisma-nav-titulo-mapa);
+}
+
+#page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted) {
     position: relative;
     isolation: isolate;
     display: flex;
@@ -281,7 +373,8 @@
     margin: 0;
     padding: 0;
 }
-#page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted) > h3 {
+
+#page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted)>h3 {
     position: relative;
     z-index: 1;
     display: flex;
@@ -298,7 +391,8 @@
     font: 700 var(--prisma-nav-titulo-font)/1.15 var(--solar-font);
     letter-spacing: -.02em;
 }
-#page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted)::after {
+
+#page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted)::after {
     content: "";
     position: absolute;
     top: -1px;
@@ -310,8 +404,9 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 87 50' preserveAspectRatio='none'%3E%3Cpath d='M0 0 C24 0 25 8 37 25 S52 50 87 50 H0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     pointer-events: none;
 }
+
 /* Ocultar solo visualmente subtítulos repetidos, no avisos de datos sintéticos. */
-#page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted) > p {
+#page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted)>p {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -319,31 +414,35 @@
     clip-path: inset(50%);
     margin: 0 !important;
 }
-#page-body > .client-directory,
-#page-body > .panel:has(> #map-content) {
+
+#page-body>.client-directory,
+#page-body>.panel:has(> #map-content) {
     position: relative;
     overflow: visible;
     border-top: 0;
     border-radius: 0 0 12px 12px;
     box-shadow: none;
 }
+
 /* Mapa general: filtros + acceso compacto al gráfico alternativo. */
-#page-body > .panel > .prisma-map-toolbar {
+#page-body>.panel>.prisma-map-toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     align-items: center;
     gap: var(--prisma-nav-gap);
     margin: 0 0 .75rem !important;
 }
-#page-body > .panel > .prisma-map-toolbar > * {
+
+#page-body>.panel>.prisma-map-toolbar>* {
     width: auto;
     max-width: none;
     min-width: 0;
     padding: 0;
     margin: 0;
 }
+
 @container prisma-navegacion (min-width: 1000px) {
-    #page-body > .panel > .prisma-map-toolbar {
+    #page-body>.panel>.prisma-map-toolbar {
         position: absolute;
         z-index: 5;
         right: var(--prisma-nav-derecha);
@@ -352,10 +451,17 @@
         margin: 0 !important;
     }
 }
+
 @container prisma-navegacion (max-width: 560px) {
-    #page-body > .panel > .prisma-map-toolbar { grid-template-columns: minmax(0, 1fr); }
-    #page-body > .panel > .prisma-map-toolbar > :last-child { justify-self: start; }
+    #page-body>.panel>.prisma-map-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #page-body>.panel>.prisma-map-toolbar> :last-child {
+        justify-self: start;
+    }
 }
+
 #map-coordinate-toggle {
     display: inline-flex;
     align-items: center;
@@ -372,12 +478,21 @@
     cursor: pointer;
     white-space: nowrap;
 }
-#map-coordinate-toggle:hover { background: var(--solar-soft); }
-#map-coordinate-toggle:focus-visible { outline: 2px solid var(--solar-action); outline-offset: 2px; }
+
+#map-coordinate-toggle:hover {
+    background: var(--solar-soft);
+}
+
+#map-coordinate-toggle:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+
 #map-coordinate-toggle[aria-expanded="true"] {
     background: var(--solar-action);
     color: var(--solar-on-action, white);
 }
+
 #map-coordinate-toggle .prisma-map-coord-icon {
     display: inline-block;
     width: 17px;
@@ -386,7 +501,11 @@
     background: currentColor;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3v18h18' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3Cg fill='black'%3E%3Ccircle cx='8' cy='15' r='1.8'/%3E%3Ccircle cx='12' cy='9' r='1.8'/%3E%3Ccircle cx='16' cy='13' r='1.8'/%3E%3Ccircle cx='20' cy='6' r='1.8'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
-#map-coordinate-panel { scroll-margin-top: 18px; }
+
+#map-coordinate-panel {
+    scroll-margin-top: 18px;
+}
+
 #map-coordinate-panel .prisma-map-coord-card {
     border: 1px solid var(--solar-line);
     border-radius: 8px;
@@ -395,33 +514,42 @@
     padding: .8rem;
     min-width: 0;
 }
+
 #map-coordinate-panel .prisma-map-coord-title {
     font-size: var(--prisma-font-card, 1.0625rem);
     font-weight: 600;
     margin: 0 0 .25rem;
 }
+
 #map-coordinate-panel .prisma-map-coord-hint {
     font-size: var(--prisma-font-secondary, .875rem);
     margin: 0;
 }
+
 @container prisma-navegacion (max-width: 520px) {
-    #page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted) > h3 {
+    #page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted)>h3 {
         flex: 1 1 auto;
         padding: 9px 14px;
         font-size: 1.35rem;
         border-radius: 9px 9px 0 0;
     }
-    #page-body:has(> .client-directory, > .panel > #map-content) > div:has(> h3.mb-1 + p.muted)::after { display: none; }
+
+    #page-body:has(> .client-directory, > .panel > #map-content)>div:has(> h3.mb-1 + p.muted)::after {
+        display: none;
+    }
 }
 
 /* ===== CLIENTES: controles realmente ubicados en la franja =====
    El layout de Clientes declara sus propios contenedores; no depende de la
    estructura interna de dcc.Dropdown ni de desplazar columnas Bootstrap. */
-#page-body > .prisma-client-strip {
+#page-body>.prisma-client-strip {
     align-items: stretch;
     overflow: visible;
+    z-index: 2;
+
 }
-#page-body > .prisma-client-strip > .prisma-client-strip-controls {
+
+#page-body>.prisma-client-strip>.prisma-client-strip-controls {
     position: relative;
     z-index: 3;
     flex: 1 1 auto;
@@ -432,7 +560,8 @@
     gap: var(--prisma-nav-gap);
     padding: var(--prisma-nav-aire-arriba) var(--prisma-nav-derecha) var(--prisma-nav-aire-abajo) calc(var(--prisma-nav-curva) + 12px);
 }
-#page-body > .prisma-client-strip .prisma-client-search {
+
+#page-body>.prisma-client-strip .prisma-client-search {
     flex: 1 1 var(--prisma-nav-ancho-buscador);
     max-width: var(--prisma-nav-ancho-buscador);
     min-width: 0;
@@ -443,25 +572,32 @@
     --Dash-Stroke-Strong: var(--solar-action);
     --Dash-Text-Weak: var(--solar-muted);
 }
-#page-body > .prisma-client-strip .prisma-client-search:focus-within {
+
+#page-body>.prisma-client-strip .prisma-client-search:focus-within {
     box-shadow: 0 0 0 2px var(--solar-action);
 }
-#page-body > .client-directory .prisma-client-filters {
+
+#page-body>.client-directory .prisma-client-filters {
     display: grid;
-    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(96px,.62fr) auto;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(96px, .62fr) auto;
     gap: .65rem;
     align-items: end;
     margin-bottom: .75rem;
 }
-#page-body > .client-directory .prisma-client-filters > div { min-width: 0; }
-#page-body > .client-directory .prisma-client-filters label {
+
+#page-body>.client-directory .prisma-client-filters>div {
+    min-width: 0;
+}
+
+#page-body>.client-directory .prisma-client-filters label {
     display: block;
     font-size: var(--prisma-font-body, 1rem);
     color: var(--solar-muted);
     font-weight: 600;
     margin-bottom: 4px;
 }
-#page-body > .client-directory .prisma-client-register {
+
+#page-body>.client-directory .prisma-client-register {
     justify-self: end;
     align-self: end;
     width: auto;
@@ -475,40 +611,125 @@
     font: 500 var(--prisma-font-secondary, .875rem)/1.5 var(--solar-font);
     white-space: normal;
 }
-#page-body > .client-directory .prisma-client-register:hover,
-#page-body > .client-directory .prisma-client-register:focus-visible {
+
+#page-body>.client-directory .prisma-client-register:hover,
+#page-body>.client-directory .prisma-client-register:focus-visible {
     border-color: var(--solar-action) !important;
     background: var(--solar-soft) !important;
 }
+
 /* La misma superficie y escala que Recomendaciones. No forzar la altura
    ni el padding interno de DCC: usa el mismo Dropdown nativo que rec-size,
    rec-type y rec-order. El borde del buscador es su único énfasis adicional. */
-#page-body > .client-directory { padding: 17px; font-size: var(--prisma-font-body, 1rem); }
-#page-body > .prisma-client-strip .prisma-client-search,
-#page-body > .panel:has(> #map-content) { font-size: var(--prisma-font-body, 1rem); }
-#page-body > .prisma-client-strip #client-search { --Dash-Stroke-Strong: var(--solar-action); }
-#page-body > .panel:has(> #map-content) :is(#map-town,#map-level) {
+#page-body>.client-directory {
+    padding: 17px;
+    font-size: var(--prisma-font-body, 1rem);
+}
+
+#page-body>.prisma-client-strip .prisma-client-search,
+#page-body>.panel:has(> #map-content) {
+    font-size: var(--prisma-font-body, 1rem);
+}
+
+#page-body>.prisma-client-strip #client-search {
+    --Dash-Stroke-Strong: var(--solar-action);
+}
+
+#page-body>.panel:has(> #map-content) :is(#map-town, #map-level) {
     border-radius: 5px;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-action) 30%, var(--solar-line));
 }
-#page-body > .panel:has(> #map-content) :is(#map-town,#map-level):focus-within { box-shadow: 0 0 0 2px var(--solar-action); }
-#page-body > .panel > #map-results .table { font-size: var(--prisma-font-secondary, .875rem); }
-#page-body > .panel > #map-results .table thead th { font-size: .8rem; }
-#page-body > .panel > #map-results .table td,
-#page-body > .panel > #map-results .table th { padding: 10px 8px; vertical-align: middle; }
+
+#page-body>.panel:has(> #map-content) :is(#map-town, #map-level):focus-within {
+    box-shadow: 0 0 0 2px var(--solar-action);
+}
+
+#page-body>.panel>#map-results .table {
+    font-size: var(--prisma-font-secondary, .875rem);
+}
+
+#page-body>.panel>#map-results .table thead th {
+    font-size: .8rem;
+}
+
+#page-body>.panel>#map-results .table td,
+#page-body>.panel>#map-results .table th {
+    padding: 10px 8px;
+    vertical-align: middle;
+}
+
 /* Listado del mapa: escala y paginación de Recomendaciones. */
-#page-body > .panel > #map-results { margin-top: .85rem; padding-top: .8rem; border-top: 1px solid var(--solar-line); min-width: 0; }
-#map-results .prisma-map-list-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1rem; margin-bottom: .65rem; }
-#map-results .prisma-map-list-title { font-size: var(--prisma-font-card, 1.0625rem); font-weight: 700; margin: 0 0 .25rem; }
-#map-results .prisma-map-count { font-size: var(--prisma-font-secondary, .875rem); line-height: 1.5; }
-#map-results .prisma-map-size { display: grid; grid-template-columns: auto minmax(95px, 120px); align-items: center; gap: .6rem; font-size: var(--prisma-font-body, 1rem); }
-#map-results .prisma-map-size label { color: var(--solar-muted); font-weight: 600; margin: 0; }
-#map-results .prisma-map-priority { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--solar-muted); font-weight: 500; }
-#map-results .prisma-map-priority-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; }
-#map-results .prisma-map-priority.high { color: var(--solar-feedback-error, #9a3034); }
-#map-results .prisma-map-priority.medium { color: var(--solar-feedback-warning, #795013); }
-#map-results .prisma-map-priority.low { color: var(--solar-feedback-success, #146b4b); }
-#map-table-page, #map-table-page .pagination {
+#page-body>.panel>#map-results {
+    margin-top: .85rem;
+    padding-top: .8rem;
+    border-top: 1px solid var(--solar-line);
+    min-width: 0;
+}
+
+#map-results .prisma-map-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem 1rem;
+    margin-bottom: .65rem;
+}
+
+#map-results .prisma-map-list-title {
+    font-size: var(--prisma-font-card, 1.0625rem);
+    font-weight: 700;
+    margin: 0 0 .25rem;
+}
+
+#map-results .prisma-map-count {
+    font-size: var(--prisma-font-secondary, .875rem);
+    line-height: 1.5;
+}
+
+#map-results .prisma-map-size {
+    display: grid;
+    grid-template-columns: auto minmax(95px, 120px);
+    align-items: center;
+    gap: .6rem;
+    font-size: var(--prisma-font-body, 1rem);
+}
+
+#map-results .prisma-map-size label {
+    color: var(--solar-muted);
+    font-weight: 600;
+    margin: 0;
+}
+
+#map-results .prisma-map-priority {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    color: var(--solar-muted);
+    font-weight: 500;
+}
+
+#map-results .prisma-map-priority-dot {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+    border-radius: 50%;
+}
+
+#map-results .prisma-map-priority.high {
+    color: var(--solar-feedback-error, #9a3034);
+}
+
+#map-results .prisma-map-priority.medium {
+    color: var(--solar-feedback-warning, #795013);
+}
+
+#map-results .prisma-map-priority.low {
+    color: var(--solar-feedback-success, #146b4b);
+}
+
+#map-table-page,
+#map-table-page .pagination {
     --bs-pagination-color: var(--solar-action);
     --bs-pagination-bg: var(--solar-surface);
     --bs-pagination-border-color: var(--solar-line);
@@ -525,12 +746,24 @@
     --bs-pagination-disabled-bg: var(--solar-soft);
     --bs-pagination-disabled-border-color: var(--solar-line);
 }
-#map-results .pagination { justify-content: flex-start; flex-wrap: wrap; }
-#map-table-page .page-link:focus-visible { outline: 2px solid var(--solar-action); outline-offset: 2px; }
-#page-body > .panel > #map-content > small { font-size: var(--prisma-font-secondary, .875rem); }
+
+#map-results .pagination {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+#map-table-page .page-link:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+
+#page-body>.panel>#map-content>small {
+    font-size: var(--prisma-font-secondary, .875rem);
+}
+
 /* Consola cartográfica. No se cambia el mapa base ni sus marcadores,
    alturas declaradas, atribución, iframe, ni los botones de navegación. */
-#page-body > .panel > #map-content > .solar-map-frame {
+#page-body>.panel>#map-content>.solar-map-frame {
     position: relative;
     padding: var(--prisma-nav-marco-mapa);
     background: var(--solar-soft);
@@ -539,43 +772,71 @@
     box-shadow: inset 0 0 0 1px var(--solar-surface);
     margin-bottom: 6px;
 }
-#page-body > .panel > #map-content > .solar-map-frame > iframe {
+
+#page-body>.panel>#map-content>.solar-map-frame>iframe {
     display: block;
     border-radius: 6px !important;
 }
+
 /* Al reducir el ancho, el buscador sigue arriba: pasa a una línea
    propia dentro de la franja, nunca se pierde ni se corta. */
 @container prisma-navegacion (max-width: 780px) {
-    #page-body > .prisma-client-strip { flex-wrap: wrap; }
-    #page-body > .prisma-client-strip > h3 {
+    #page-body>.prisma-client-strip {
+        flex-wrap: wrap;
+    }
+
+    #page-body>.prisma-client-strip>h3 {
         flex: 1 0 100% !important;
         min-height: var(--prisma-nav-alto-boton);
         padding: 6px 14px !important;
         border-radius: 9px 9px 0 0 !important;
     }
-    #page-body > .prisma-client-strip::after { display: none; }
-    #page-body > .prisma-client-strip > .prisma-client-strip-controls {
+
+    #page-body>.prisma-client-strip::after {
+        display: none;
+    }
+
+    #page-body>.prisma-client-strip>.prisma-client-strip-controls {
         flex: 1 0 100%;
         padding: 8px 10px;
         justify-content: flex-start;
     }
 }
+
 @container prisma-navegacion (max-width: 1000px) {
-    #page-body > .client-directory .prisma-client-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    #page-body > .client-directory .prisma-client-register { justify-self: start; }
+    #page-body>.client-directory .prisma-client-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #page-body>.client-directory .prisma-client-register {
+        justify-self: start;
+    }
 }
+
 @container prisma-navegacion (max-width: 460px) {
-    #page-body > .prisma-client-strip > .prisma-client-strip-controls { flex-wrap: wrap; }
-    #page-body > .prisma-client-strip .prisma-client-search { flex-basis: 100%; max-width: 100%; }
-    #page-body > .client-directory .prisma-client-filters { grid-template-columns: minmax(0,1fr); }
-    #page-body > .client-directory .prisma-client-register { justify-self: start; }
+    #page-body>.prisma-client-strip>.prisma-client-strip-controls {
+        flex-wrap: wrap;
+    }
+
+    #page-body>.prisma-client-strip .prisma-client-search {
+        flex-basis: 100%;
+        max-width: 100%;
+    }
+
+    #page-body>.client-directory .prisma-client-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #page-body>.client-directory .prisma-client-register {
+        justify-self: start;
+    }
 }
 
 /* ===== INICIO: Resumen operativo, exclusivamente las tres tarjetas KPI =====
    La cabecera corporativa y la segunda fila de paneles quedan independientes.
    Se unen el encabezado real y la fila KPI por sus bordes, sin tocar Python,
    contenido, estilos internos de tarjetas, colores semánticos ni callbacks. */
-#page-body > .home-page > .home-heading {
+#page-body>.home-page>.home-heading {
     position: relative;
     isolation: isolate;
     display: flex;
@@ -589,7 +850,8 @@
     margin: 0;
     padding: 0;
 }
-#page-body > .home-page > .home-heading > h3 {
+
+#page-body>.home-page>.home-heading>h3 {
     position: relative;
     z-index: 1;
     display: flex;
@@ -604,7 +866,8 @@
     font: 700 var(--prisma-nav-titulo-font)/1.15 var(--solar-font);
     letter-spacing: -.02em;
 }
-#page-body > .home-page > .home-heading::after {
+
+#page-body>.home-page>.home-heading::after {
     content: "";
     position: absolute;
     top: -1px;
@@ -616,7 +879,8 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 87 50' preserveAspectRatio='none'%3E%3Cpath d='M0 0 C24 0 25 8 37 25 S52 50 87 50 H0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     pointer-events: none;
 }
-#page-body > .home-page > .home-heading + .row:has(.home-kpi) {
+
+#page-body>.home-page>.home-heading+.row:has(.home-kpi) {
     background: var(--solar-surface);
     border: 1px solid var(--solar-line);
     border-top: 0;
@@ -625,15 +889,39 @@
     padding: 0 8px 12px;
     --bs-gutter-y: .75rem;
 }
+
 @container prisma-navegacion (max-width: 420px) {
-    #page-body > .home-page > .home-heading > h3 {
+    #page-body>.home-page>.home-heading>h3 {
         font-size: 1.35rem;
         flex-basis: min(var(--prisma-nav-titulo-inicio), calc(100% - 34px));
         padding: 0 10px;
     }
-    #page-body > .home-page > .home-heading::after {
+
+    #page-body>.home-page>.home-heading::after {
         left: calc(min(var(--prisma-nav-titulo-inicio), 100% - 34px) - 2px);
         width: 34px;
     }
-    #page-body > .home-page > .home-heading + .row:has(.home-kpi) { padding-inline: 4px; }
+
+    #page-body>.home-page>.home-heading+.row:has(.home-kpi) {
+        padding-inline: 4px;
+    }
+}
+
+/* Cinco estados en Recomendaciones: salto de línea sin reducir tipografía. */
+@container prisma-navegacion (max-width: 1150px) {
+    #page-body>#rec-status {
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        padding: calc(var(--prisma-nav-alto) + 6px) 10px 8px !important;
+    }
+    #page-body>#rec-status::before {
+        bottom: auto;
+        height: var(--prisma-nav-alto);
+        width: min(var(--prisma-nav-titulo), calc(100% - var(--prisma-nav-curva)));
+    }
+    #page-body>#rec-status::after {
+        bottom: auto;
+        height: var(--prisma-nav-alto);
+        left: calc(min(var(--prisma-nav-titulo), 100% - var(--prisma-nav-curva)) - 2px);
+    }
 }

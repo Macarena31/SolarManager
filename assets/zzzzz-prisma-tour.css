@@ -1,0 +1,105 @@
+/* Capa aislada Prisma Solar. No modifica estilos de vistas operativas. */
+#prisma-help-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 12px;border:0;background:transparent;color:var(--solar-text);border-radius:6px;text-align:left;font:inherit;cursor:pointer}
+#prisma-help-toggle:hover,#prisma-help-toggle:focus-visible{background:var(--solar-soft);outline:1px solid var(--solar-sun);outline-offset:-2px}
+#prisma-help-toggle .prisma-help-icon{display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;border:1.7px solid currentColor;border-radius:50%;font-size:14px;font-weight:700;color:var(--solar-action);line-height:1}
+:root[data-orbita-collapsed="true"] #prisma-help-toggle{justify-content:center;padding:10px 0}
+#prisma-help-toggle.prisma-help-pulse{animation:prisma-help-pulse 1.1s ease-out 1}
+@keyframes prisma-help-pulse{0%,100%{box-shadow:none}35%{box-shadow:inset 0 0 0 2px #e9bc65,0 0 12px #e9bc65aa}}
+
+#prisma-tour-layer{
+  --pt-gold:#efbd57;
+  --pt-ink:#f7fbff;
+  --pt-muted:#dde6f3;
+  --pt-line:#6f84a7;
+  --pt-action:#efbd57;
+  --pt-track:#788caf;
+  --pt-progress-gold:#efbd57;
+  --pt-surface:linear-gradient(135deg,#425a88,#4b648f 75%);
+  --pt-button-ink:#22354d;
+  --pt-panel-shadow:0 16px 45px #1320384a;
+  --pt-panel-strong-shadow:0 16px 54px #13203866,0 0 18px #efbd5726;
+  --pt-shade-fill:#101923;
+  --pt-shade-opacity:.34;
+  --pt-soft-hover:#ffffff14;
+  --pt-help-bg:#ffffff12;
+  --pt-help-hover:#ffffff1d;
+  --pt-toast-bg:linear-gradient(135deg,#425a88,#4b648f 75%);
+  position:fixed;inset:0;z-index:2147483000;font-family:var(--solar-font,"Segoe UI",Arial,sans-serif);color:var(--pt-ink);isolation:isolate;pointer-events:auto
+}
+:root[data-solar-mode=dark] #prisma-tour-layer{
+  --pt-gold:#e7b247;
+  --pt-ink:#223556;
+  --pt-muted:#526885;
+  --pt-line:#b3bfd2;
+  --pt-action:#334f82;
+  --pt-track:#c8d0de;
+  --pt-progress-gold:#e7b247;
+  --pt-surface:linear-gradient(135deg,#eef2f8,#e7ecf4 78%);
+  --pt-button-ink:#ffffff;
+  --pt-panel-shadow:0 16px 45px #09152138;
+  --pt-panel-strong-shadow:0 16px 54px #09152145,0 0 14px #e7b2471e;
+  --pt-shade-fill:#050b13;
+  --pt-shade-opacity:.42;
+  --pt-soft-hover:#23365510;
+  --pt-help-bg:#2336550a;
+  --pt-help-hover:#23365512;
+  --pt-toast-bg:linear-gradient(135deg,#eef2f8,#e7ecf4 78%);
+}
+#prisma-tour-layer[hidden]{display:none!important}
+#prisma-tour-layer *{box-sizing:border-box}
+#prisma-tour-layer .pt-shade,#prisma-tour-layer .pt-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#prisma-tour-layer .pt-shade{opacity:1;animation:pt-fade .25s ease both}
+#prisma-tour-layer .pt-shade > rect{fill:var(--pt-shade-fill);fill-opacity:var(--pt-shade-opacity)}
+#prisma-tour-layer .pt-lines .pt-outline{fill:none;stroke:var(--pt-gold);stroke-width:2;filter:drop-shadow(0 0 5px #efc56b99)}
+#prisma-tour-layer .pt-lines .pt-primary{stroke-width:3;filter:drop-shadow(0 0 7px #efc56bcc)}
+#prisma-tour-layer .pt-wire{fill:none;stroke:var(--pt-gold);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#prisma-tour-layer .pt-node{fill:var(--pt-gold)}
+#prisma-tour-layer .pt-marker{fill:var(--pt-gold)}
+#prisma-tour-layer .pt-marker-text{fill:var(--pt-button-ink);font-size:11px;font-weight:700;text-anchor:middle;dominant-baseline:middle}
+#prisma-tour-layer .pt-panel{position:absolute;width:min(510px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:22px 24px;border:1px solid var(--pt-line);background:var(--pt-surface);border-radius:14px;box-shadow:var(--pt-panel-shadow);color:var(--pt-ink);animation:pt-enter .26s ease both;overscroll-behavior:contain}
+#prisma-tour-layer .pt-panel:focus{outline:none}
+#prisma-tour-layer .pt-panel.pt-welcome{width:min(760px,calc(100% - 32px));padding:32px;border-color:var(--pt-line);box-shadow:var(--pt-panel-strong-shadow);left:50%;top:50%;transform:translate(-50%,-50%);animation:pt-fade .3s ease both}
+#prisma-tour-layer .pt-panel.pt-help{width:min(440px,100%);max-height:100%;height:100%;top:0;right:0;border-radius:0;border-width:0 0 0 1px;padding:28px;animation:pt-slide .25s ease both}
+#prisma-tour-layer .pt-panel.pt-loading{left:50%;top:50%;transform:translate(-50%,-50%);animation:pt-fade .2s ease both}
+#prisma-tour-layer .pt-eyebrow{font-size:11px;letter-spacing:1.5px;font-weight:700;color:var(--pt-gold);margin:0 38px 10px 0;text-transform:uppercase}
+#prisma-tour-layer .pt-section-label{font-size:13px;line-height:1.35;letter-spacing:.65px;font-weight:700;text-transform:uppercase;color:var(--pt-ink);margin:0 25px 6px 0}
+#prisma-tour-layer h2{font-size:clamp(20px,2vw,27px);font-weight:650;letter-spacing:-.4px;line-height:1.2;margin:0 25px 10px 0;color:var(--pt-ink)}
+#prisma-tour-layer .pt-welcome h2{font-size:clamp(25px,3vw,38px);margin-top:14px}
+#prisma-tour-layer p{font-size:15px;line-height:1.55;color:var(--pt-muted);margin:0 0 14px}
+#prisma-tour-layer button{font:inherit;cursor:pointer;border:1px solid transparent;line-height:1.3;color:var(--pt-ink);background:transparent;border-radius:10px;padding:9px 12px;min-height:38px}
+#prisma-tour-layer button:focus-visible{outline:2px solid var(--pt-gold);outline-offset:3px}
+#prisma-tour-layer button:hover{background:var(--pt-soft-hover)}
+#prisma-tour-layer .pt-close{position:absolute;top:10px;right:10px;min-height:34px;width:35px;padding:0;font-size:24px;font-weight:300}
+#prisma-tour-layer .pt-primary-button{background:var(--pt-action);color:var(--pt-button-ink);font-weight:700;border-color:var(--pt-action)}
+#prisma-tour-layer .pt-primary-button:hover{filter:brightness(1.05);background:var(--pt-action);color:var(--pt-button-ink)}
+#prisma-tour-layer .pt-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:13px}
+#prisma-tour-layer .pt-actions.pt-welcome-actions{justify-content:flex-start}
+#prisma-tour-layer .pt-progress{display:flex;gap:5px;margin:15px 0 7px}
+#prisma-tour-layer .pt-progress span{height:5px;border-radius:4px;background:var(--pt-track);flex:1;transition:background .25s ease}
+#prisma-tour-layer .pt-progress span.pt-active{background:var(--pt-progress-gold);box-shadow:none}
+#prisma-tour-layer .pt-stage{font-size:11px;color:var(--pt-muted);letter-spacing:.6px}
+#prisma-tour-layer .pt-mode-title{font-size:11px;letter-spacing:1px;color:var(--pt-muted);font-weight:700;margin-bottom:7px}
+#prisma-tour-layer .pt-modes{display:flex;gap:6px;flex-wrap:wrap}
+#prisma-tour-layer .pt-modes button{border-color:var(--pt-line);font-size:12px;min-height:32px;padding:7px 9px}
+#prisma-tour-layer .pt-modes button[aria-pressed=true]{border-color:var(--pt-action);color:var(--pt-button-ink);background:var(--pt-action)}
+#prisma-tour-layer .pt-rule{height:1px;background:var(--pt-line);margin:19px 0 14px}
+#prisma-tour-layer .pt-hero{float:right;width:37%;max-width:220px;height:auto;aspect-ratio:1;object-fit:contain;margin:0 0 8px 15px;animation:pt-brand-reveal .85s ease-out both}
+@keyframes pt-brand-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+#prisma-tour-layer .pt-help-link{display:flex;align-items:center;gap:12px;text-align:left;width:100%;background:var(--pt-help-bg);border-color:var(--pt-line);margin:8px 0;padding:13px 12px;font-weight:600}
+#prisma-tour-layer .pt-help-link:hover{background:var(--pt-help-hover);border-color:var(--pt-gold)}
+#prisma-tour-layer .pt-help-link svg{width:21px;height:21px;color:var(--pt-gold);flex:none}
+#prisma-tour-layer .pt-help-link span:last-child{margin-left:auto;color:var(--pt-gold)}
+#prisma-tour-layer .pt-topic{border-top:1px solid var(--pt-line);padding:12px 0}
+#prisma-tour-layer .pt-topic h3{font-size:15px;color:var(--pt-ink);margin:0 0 5px;font-weight:650}
+#prisma-tour-layer .pt-topic p{font-size:14px;margin:0}
+#prisma-tour-layer .pt-note{font-size:12px;color:var(--pt-muted);margin:8px 0 0}
+#prisma-tour-toast{position:fixed;bottom:18px;left:calc(var(--orbita-width,65px) + 12px);z-index:2147482999;background:var(--pt-toast-bg);color:var(--pt-ink);padding:11px 15px;border:1px solid var(--pt-gold);border-radius:8px;font:13px var(--solar-font,"Segoe UI",Arial,sans-serif);box-shadow:0 6px 22px #0003;max-width:calc(100vw - 24px);pointer-events:none;animation:pt-fade .3s ease both}
+@keyframes pt-enter{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes pt-fade{from{opacity:0}to{opacity:1}}
+@keyframes pt-slide{from{opacity:0;translate:25px 0}to{opacity:1;translate:0 0}}
+@media(max-width:650px){#prisma-tour-layer .pt-panel,#prisma-tour-layer .pt-panel.pt-welcome{padding:18px;width:calc(100% - 20px);max-height:calc(100% - 20px)}#prisma-tour-layer .pt-panel.pt-help{width:100%;max-height:100%;padding:20px}#prisma-tour-layer .pt-hero{width:30%;margin-left:8px}#prisma-tour-toast{left:10px}}
+@media(prefers-reduced-motion:reduce){#prisma-tour-layer *,#prisma-tour-layer *::before,#prisma-help-toggle,#prisma-tour-toast{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+#prisma-tour-layer .pt-wire.pt-trace{stroke-dasharray:1;stroke-dashoffset:1;animation:pt-trace .48s ease-out forwards}
+@keyframes pt-trace{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){#prisma-tour-layer .pt-wire.pt-trace{stroke-dashoffset:0}}

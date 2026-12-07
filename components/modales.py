@@ -507,6 +507,9 @@ import sqlite3
 from services.agenda import visit_change
 
 def render_modal_content(context):
+    if context and context.get('kind') == 'home-resultados':
+        from components.inicio import resultados_pendientes
+        return resultados_pendientes()
     if context and context.get('kind') == 'caso-integrado':
         from components.recomendaciones import vista_caso_integrado
         return vista_caso_integrado(context['key'])

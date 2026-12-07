@@ -270,7 +270,7 @@ def calendar_content(mode, anchor):
     from components.calendario import vista_calendario
     return vista_calendario(mode, anchor)
 
-def page_calendar(fecha_inicial=None, clave_navegacion=None):
+def page_calendar(fecha_inicial=None, clave_navegacion=None, modo_inicial="Día"):
     persistencia = clave_navegacion or True
     return [
         title(
@@ -285,7 +285,7 @@ def page_calendar(fecha_inicial=None, clave_navegacion=None):
                             dcc.RadioItems(
                                 id="calendar-mode",
                                 options=options(["Mes", "Semana", "Día"]),
-                                value="Día",
+                                value=modo_inicial,
                                 persistence=persistencia,
                                 persistence_type="session",
                                 inline=True,

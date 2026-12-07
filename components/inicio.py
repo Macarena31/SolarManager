@@ -1,10 +1,10 @@
 """Vista de inicio."""
 
-from services.gestion_recomendaciones import casos
+from services.prioridad_operativa import alertas_activas_clasificadas, contexto_operativo, ESTADOS_ACTIVOS
 from database import connection
 import dash_bootstrap_components as dbc
 from components.comunes import empty
-from components.comunes import home_link
+from components.comunes import home_link, opener
 from services.fechas import hoy, fecha_visible
 from dash import html
 from components.comunes import link_cliente, link_direccion
@@ -70,20 +70,19 @@ def visit_table(visits, context):
 
 
 def page_home():
-    a = casos(gestion="abiertas")
+    contexto = contexto_operativo()
+    a = alertas_activas_clasificadas(contexto=contexto)
     op = a[a.origen.eq("Monitoreo energético")]
     prev = a[a.origen.eq("Mantenimiento preventivo")]
     future = confirmed_visits()
-    from services.prioridad_operativa import contexto_operativo
-
-    visitas_abiertas = contexto_operativo()[0]
+    visitas_abiertas = contexto[0]
     por_registrar = int(
         visitas_abiertas.estado_temporal.eq("Pendiente de registrar resultado").sum()
     )
     interrupciones = int(op.tipo_alerta.eq("Interrupción de generación").sum())
     counts = [
         (
-            "Problemas técnicos abiertos",
+            "Problemas técnicos activos",
             len(op),
             f"{interrupciones} {'interrupción' if interrupciones == 1 else 'interrupciones'} · {int(op.tipo_alerta.eq('Sin comunicación').sum())} sin comunicación",
             "tecnico",
@@ -105,16 +104,23 @@ def page_home():
         ),
     ]
     rows = []
-    for tipo, label in [
-        ("Interrupción de generación", "Revisión técnica"),
-        ("Sin comunicación", "Verificar conectividad"),
-        ("Bajo rendimiento", "Analizar evidencia"),
-        ("Mantención vencida", "Coordinar mantención"),
-        ("Mantención próxima", "Preparar mantención"),
-    ]:
-        n = int(a.tipo_alerta.eq(tipo).sum())
-        nivel = "danger" if tipo == "Interrupción de generación" else "technical" if tipo in ("Sin comunicación", "Bajo rendimiento") else "warning"
-        rows.append([home_link(tipo, tipo), html.Span(str(n), className="home-case-count " + ("home-case-zero" if n == 0 else "home-case-" + nivel)), label])
+    for tipo in ("Interrupción de generación", "Sin comunicación", "Bajo rendimiento",
+                 "Mantención vencida", "Mantención próxima"):
+        grupo = a[a.tipo_alerta.eq(tipo)]
+        celdas = [html.Span(tipo, className="home-situation-name")]
+        for estado, color in zip(("cola-activos", *ESTADOS_ACTIVOS),
+                                 ("total", "warning", "technical", "followup")):
+            n = len(grupo) if estado == "cola-activos" else int(grupo.cola_operativa.eq(estado).sum())
+            if n:
+                enlace = home_link(f"rec|{tipo}|{estado}", str(n))
+                enlace.className += " home-state-count home-case-" + color
+                enlace.title = f"Consultar {n} casos: {tipo} · " + {
+                    "cola-activos": "Total", "cola-pendientes": "Pendientes",
+                    "cola-agendados": "Agendados", "cola-seguimiento": "En seguimiento"}[estado]
+                celdas.append(enlace)
+            else:
+                celdas.append(html.Span("0", className="home-case-count home-case-zero"))
+        rows.append(celdas)
     return [
         html.Div(
             [
@@ -128,9 +134,9 @@ def page_home():
                                     html.Div(
                                         str(n), className="kpi", style={"color": color}
                                     ),
-                                    html.Div(sub, className="muted small home-kpi-description"),
+                                    html.Div(opener("home-resultados", "pendientes", sub, color="link", className="home-result-link") if key == "visitas" and por_registrar else sub, className="muted small home-kpi-description"),
                                     home_link(
-                                        key,
+                                        key if key == "visitas" else f"rec|{key}|cola-activos",
                                         "Ver agenda →"
                                         if key == "visitas"
                                         else "Revisar casos →",
@@ -150,13 +156,13 @@ def page_home():
                         dbc.Col(
                             panel(
                                 [
-                                    html.H5("Situaciones que requieren atención", className="home-section-title"),
-                                    html.Small(
-                                        "Casos abiertos; una instalación puede tener más de un caso.",
-                                        className="muted home-section-description",
-                                    ),
+                                    html.H5("Situaciones detectadas", className="home-section-title"),
                                     table(
-                                        ["Situación", "Casos", "Acción sugerida"], rows
+                                        ["Situación", "Total", "Pendientes", "Agendados", "Seguimiento"], rows
+                                    ),
+                                    html.Small(
+                                        "Selecciona una cifra subrayada para consultar sus casos.",
+                                        className="muted home-section-description",
                                     ),
                                 ], "home-operational-panel home-cases-panel"
                             ),
@@ -176,9 +182,29 @@ def page_home():
                             lg=5,
                         ),
                     ],
-                    className="g-3",
+                    className="g-3 home-detail-row",
                 ),
             ],
             className="home-page",
         )
     ]
+
+
+
+def resultados_pendientes():
+    """Mismo conjunto que el indicador de Inicio, sin modificar visitas."""
+    from services.capacidad_jornadas import etiqueta_visita
+    ag = contexto_operativo()[0]
+    ag = ag[ag.estado_temporal.eq("Pendiente de registrar resultado")].sort_values(["fecha", "hora"])
+    if ag.empty:
+        return "Resultados por registrar", empty("No hay visitas pendientes de registrar resultado.")
+    ag = ag.merge(read("clientes")[["id_cliente", "nombre_completo"]], on="id_cliente", how="left")
+    filas = []
+    with connection() as con:
+        for r in ag.itertuples():
+            filas.append([link_cliente(r.id_cliente, txt(r.nombre_completo), f"home-result-{r.id_visita}"),
+                fecha_visible(r.fecha), etiqueta_visita(r.id_visita, r.hora, r.fecha, con=con),
+                html.Div([opener("visita-detalle", f"{r.id_visita}|home-resultados", "Ver visita", "success", outline=True),
+                          opener("maintenance", f"{r.id_cliente}|{r.id_visita}", "Registrar intervención", "success")], className="d-flex flex-wrap gap-2")])
+    return "Resultados por registrar", [html.P(f"{len(ag)} visitas pendientes de registrar resultado.", className="muted"),
+        html.Div(table(["Cliente", "Fecha", "Jornada", "Acciones"], filas), className="home-results-scroll")]

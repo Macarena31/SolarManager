@@ -163,7 +163,7 @@
 /* Filtros en una sola fila, con adaptación a ventanas estrechas. */
 .prisma-rec-filtros {
     display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .62fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .62fr);
     gap: .65rem;
     align-items: end;
     margin-bottom: .75rem;

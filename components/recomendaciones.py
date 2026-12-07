@@ -1,5 +1,5 @@
 from services.capacidad_jornadas import etiqueta_visita
-from services.prioridad_operativa import clase_atencion, casos_operativos, ordenar_grupos, contexto_operativo, situacion, estado_historico
+from services.prioridad_operativa import clase_atencion, casos_operativos, ordenar_grupos, contexto_operativo, situacion, estado_historico, alertas_activas_clasificadas, categoria_operativa, ESTADOS_ACTIVOS
 """Recomendaciones orientadas a acciones, con revisión individual de alertas."""
 
 from dash import dcc, html
@@ -71,7 +71,7 @@ def accion_integrada(tipos):
     return "mantencion", "Coordinar la mantención preventiva."
 
 
-def page_recommendations(category="todas"):
+def page_recommendations(category="todas", status="cola-pendientes", active_only=False):
     categories = [{"label": label, "value": value} for label, value in CATEGORIAS if value in ("todas", "tecnico", "preventivo")]
     # Conservar los accesos filtrados desde Inicio.
     legacy = {
@@ -81,8 +81,9 @@ def page_recommendations(category="todas"):
         "Mantención vencida": "Mantención vencida",
         "Mantención próxima": "Mantención próxima",
     }
+    categories.extend({"label": v, "value": v} for v in legacy)
     if category in legacy:
-        categories.append({"label": legacy[category], "value": category})
+        pass
     elif category in dict((v, l) for l, v in CATEGORIAS) and category not in [x["value"] for x in categories]:
         categories.append({"label": dict((v, l) for l, v in CATEGORIAS)[category], "value": category})
     elif category not in [x["value"] for x in categories]:
@@ -91,21 +92,20 @@ def page_recommendations(category="todas"):
         dbc.RadioItems(
             id="rec-status",
             options=[
+                {"label": "Todos activos", "value": "cola-activos"},
                 {"label": "Pendientes", "value": "cola-pendientes"},
                 {"label": "Agendados", "value": "cola-agendados"},
                 {"label": "En seguimiento", "value": "cola-seguimiento"},
                 {"label": "Historial", "value": "cola-historial"},
             ],
-            value="cola-pendientes",
+            value=status if status in (*ESTADOS_ACTIVOS, "cola-activos", "cola-historial") else "cola-pendientes",
             inline=True,
         ),
         panel(
             [
+                dcc.Store(id="rec-active-only", data=bool(active_only)),
+                html.Div(id="rec-status-help", className="muted small mb-3"),
                 html.Div([
-                    html.Div([
-                        dbc.Label("Buscar cliente", html_for="rec-search"),
-                        dbc.Input(id="rec-search", type="search", placeholder="Nombre, apellido o comuna", debounce=True, persistence=True, persistence_type="memory"),
-                    ]),
                     html.Div([
                         dbc.Label("Tipo de atención", html_for="rec-type"),
                         dcc.Dropdown(id="rec-type", options=categories, value=category, searchable=False, clearable=False),
@@ -171,31 +171,37 @@ def _criterios_atencion(criterion):
     ], className='prisma-rec-criterios')
 
 
-def recommendations_content(criterion, status, category="todas", page=1, size=5, search=None):
+def recommendations_content(criterion, status, category="todas", page=1, size=5, search=None, active_only=False):
     contexto = contexto_operativo()
-    a = casos_operativos(criterion, status, contexto=contexto)
-    if a.empty:
-        return [html.Div([_criterios_atencion(criterion)], className="prisma-rec-resultados"), empty("No hay recomendaciones en esta vista.")], 1, 1
-    if search and str(search).strip():
-        import unicodedata
-        def normal(x):
-            return ''.join(c for c in unicodedata.normalize('NFD',str(x).casefold()) if not unicodedata.combining(c))
-        query=normal(search).split()
-        a=a[a.apply(lambda r: all(q in normal(f"{r.nombre_completo} {r.comuna}") for q in query),axis=1)]
+    if status == 'cola-activos' or (active_only and status in ESTADOS_ACTIVOS):
+        a = alertas_activas_clasificadas(criterion, contexto)
+        if status != 'cola-activos':
+            a = a[a.cola_operativa.eq(status)]
+    else:
+        a = casos_operativos(criterion, status, contexto=contexto).copy()
+        a['cola_operativa'] = status
+    # Los accesos de Inicio filtran casos exactos; la cola normal conserva
+    # los problemas asociados para coordinar una atención conjunta.
+    exacto = active_only or status == 'cola-activos'
+    if exacto and category == 'tecnico':
+        a = a[a.origen.eq('Monitoreo energético')]
+    elif exacto and category == 'preventivo':
+        a = a[a.tipo_alerta.isin(PREVENTIVAS)]
+    elif exacto and category not in dict((v,l) for l,v in CATEGORIAS):
+        a = a[a.tipo_alerta.eq(category)]
     groups = []
-    for iid, g in a.groupby("id_instalacion", sort=False):
-        tipos = set(g.tipo_alerta)
-        action_type, advice = accion_integrada(tipos)
-        if category == "tecnico":
-            match = g.origen.eq("Monitoreo energético").any()
-        elif category == "preventivo":
-            match = bool(tipos & PREVENTIVAS)
-        elif category in dict((v,l) for l,v in CATEGORIAS):
-            match = category == "todas" or category == action_type
-        else:
-            match = category in tipos
-        if match:
-            groups.append((iid,g,action_type,advice))
+    for (iid, cola), g in a.groupby(['id_instalacion', 'cola_operativa'], sort=False):
+        action_type, advice = accion_integrada(set(g.tipo_alerta))
+        if category in ('urgente', 'remota', 'evaluar', 'mantencion', 'conjunta') and category != action_type:
+            continue
+        if not exacto:
+            if category == 'tecnico' and not g.origen.eq('Monitoreo energético').any():
+                continue
+            if category == 'preventivo' and not g.tipo_alerta.isin(PREVENTIVAS).any():
+                continue
+            if category not in dict((v,l) for l,v in CATEGORIAS) and category not in set(g.tipo_alerta):
+                continue
+        groups.append((iid,g,action_type,advice))
     if not groups:
         return [html.Div([_criterios_atencion(criterion)], className="prisma-rec-resultados"), empty("No hay recomendaciones para esta vista.")], 1, 1
     groups = ordenar_grupos(groups, criterion)
@@ -203,6 +209,7 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
     pages = max(1, (len(groups)+size-1)//size)
     page = max(1,min(int(page or 1),pages))
     rows = []
+    retorno = f"{category}~{status}~{'activos' if active_only else 'general'}"
     for iid,g,_,advice in groups[(page-1)*size:page*size]:
         r=g.iloc[0]
         _,tipo,razon=clase_atencion(g.tipo_alerta)
@@ -210,15 +217,15 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
         seguimiento=op['estado']=='En seguimiento energético'
         if seguimiento: razon=op['antecedente'] or 'Verificar recuperación mediante telemetría; no implica resolución comprobada.'
         rows.append([
-            html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+iid),html.Small(r.comuna,className='d-block muted')]),
+            html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+str(iid)+'-'+str(r.cola_operativa)),html.Small(r.comuna,className='d-block muted')]),
             html.Div([html.Strong(tipo, className='prisma-tipo-atencion prisma-tipo-' + {'Interrupción':'urgente','Pérdida comprobada':'perdida','Verificación remota':'remota'}.get(tipo,'preventiva')),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
             html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
             html.Div([html.Strong(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if status=='cola-historial' else op['estado']),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='cola-historial' and not seguimiento else html.Small('Consulta histórica' if status=='cola-historial' else razon,className='d-block muted')]),
-            opener('resultado-solicitud',op['seguimiento_solicitud']['id'],'Ver gestión',color='success',outline=True) if seguimiento and op['seguimiento_solicitud'] else opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
+            opener('caso-integrado',f"{r.id_cliente}|{retorno}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
         ])
     return [
         html.Div([
-            html.P(f"{len(groups)} instalaciones · {sum(len(g) for _,g,_,_ in groups)} casos (incluye asociados) · página {page} de {pages}" + (f" · {sum(int(g.origen.eq('Monitoreo energético').sum()) for _,g,_,_ in groups)} problemas técnicos" if category=="tecnico" else f" · {sum(int(g.tipo_alerta.isin(PREVENTIVAS).sum()) for _,g,_,_ in groups)} preventivos" if category=="preventivo" else ""),className='muted mb-0 prisma-rec-conteo'),
+            html.P(f"{len(set(iid for iid,_,_,_ in groups))} instalaciones · {sum(len(g) for _,g,_,_ in groups)} casos · página {page} de {pages}" + (" · incluye asociados" if not exacto and category != "todas" else ""),className='muted mb-0 prisma-rec-conteo'),
             _criterios_atencion(criterion),
         ], className="prisma-rec-resultados"),
         table(['Cliente','Tipo de atención / problemas','Déficit · 7 días','Gestión y criterio','Acción'],rows),
@@ -268,7 +275,8 @@ def vista_caso_integrado(key):
         html.Div([html.H6('Acción recomendada'),html.P('Consulta histórica; no requiere una nueva gestión desde este caso.' if historico else 'Verificar la evolución energética antes de decidir otra intervención.' if op['estado']=='En seguimiento energético' else advice)],className='solar-op-advice'),
         html.Div([html.H6('Situación operativa'),html.P(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _,x in g.iterrows())) if historico else op['estado'])],className='solar-op-status'),
         html.P(op['antecedente'],className='muted') if op['antecedente'] else html.Div(),
-        opener('resultado-solicitud',op['ultima']['id'],'Ver gestión anterior',outline=True) if op['ultima'] else html.Div(),*visits,
+        opener('resultado-solicitud',op['ultima']['id'],'Ver gestión anterior',outline=True) if op['ultima'] else html.Div(),
+        opener('resultado-solicitud',op['seguimiento_solicitud']['id'],'Ver gestión de seguimiento',outline=True) if op['seguimiento_solicitud'] and op['estado']=='En seguimiento energético' else html.Div(),*visits,
         html.Div(actions,className='d-flex flex-wrap gap-2 mt-3'),
     ]
 
@@ -569,12 +577,23 @@ def registrar_callbacks_pagina(app):
         Input("rec-type", "value"),
         Input("rec-page", "active_page"),
         Input("rec-size", "value"),
-        Input("rec-search", "value"),
+        Input("rec-active-only", "data"),
     )
-    def filter_recommendations(criterion, status, category, page, size, search):
+    def filter_recommendations(criterion, status, category, page, size, active_only):
         if ctx.triggered_id != "rec-page":
             page = 1
-        return recommendations_content(criterion, status, category, page, size, search)
+        return recommendations_content(criterion, status, category, page, size, active_only=active_only)
+
+    @app.callback(Output("rec-status-help", "children"), Input("rec-status", "value"), Input("rec-active-only", "data"))
+    def descripcion_estado(status, active_only):
+        texto = {
+            'cola-activos': 'Todos los problemas activos, tengan o no una visita confirmada.',
+            'cola-pendientes': 'Casos por gestionar o coordinar, incluidas propuestas aún sin confirmar.',
+            'cola-agendados': 'Casos con visita vinculada, incluso si falta registrar su resultado.',
+            'cola-seguimiento': 'Casos cuya recuperación o conectividad se está verificando.',
+            'cola-historial': 'Casos no vigentes, descartados, atendidos o de fichas archivadas.',
+        }.get(status, '')
+        return texto + (' · Solo alertas activas (acceso desde Inicio).' if active_only and status in ESTADOS_ACTIVOS else '')
 
     @app.callback(
         Output("expl-content", "children"),

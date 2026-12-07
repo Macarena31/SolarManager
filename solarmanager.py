@@ -153,7 +153,7 @@ app.layout = html.Div(
                                 labelClassName="nav-label",
                             ),
                             html.Div(
-                                [html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Escenario sintético · UV", className="solar-scenario")], className="sidebar-foot"
+                                [html.Button([html.Span("?", className="prisma-help-icon", **{"aria-hidden": "true"}), html.Span("Centro de ayuda", className="orbita-nav-text")], id="prisma-help-toggle", type="button", title="Centro de ayuda", **{"aria-label": "Centro de ayuda", "aria-haspopup": "dialog"}), html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Escenario sintético · UV", className="solar-scenario")], className="sidebar-foot"
                             ),
                         ],
                         className="sidebar",
@@ -373,7 +373,7 @@ def render_page(
         )
         return page_clients(seleccion)
     if page == "Recomendaciones":
-        return page_recommendations(destination.get("filter", "todas"))
+        return page_recommendations(destination.get("filter", "todas"), destination.get("rec_status", "cola-pendientes"), destination.get("rec_active_only", False))
     if page == "Análisis energético":
         # Una revisión de datos no debe devolver el selector al primer cliente.
         # La navegación explícita (Inicio, avisos, caso) conserva su prioridad.
@@ -403,6 +403,7 @@ def render_page(
             "confirmed" if destination.get("filter") == "visitas" else "cal",
             fecha_inicial=destination.get("agenda_fecha"),
             clave_navegacion=destination.get("agenda_clave"),
+            modo_inicial=destination.get("agenda_modo", "Día"),
         )
     return PAGES.get(page, page_home)()
 
@@ -432,7 +433,8 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
     if not any(x.get("id") == trigger and x.get("value", 0) for x in group):
         return no_update, no_update
     if trigger.get("kind") == "regresar-caso":
-        return "Recomendaciones", {"filter": trigger["key"].split("|", 2)[1]}
+        from services.prioridad_operativa import destino_recomendaciones
+        return "Recomendaciones", destino_recomendaciones(trigger["key"].split("|", 2)[1])
     if trigger.get("kind") == "analisis-caso":
         cid, category, ids = trigger["key"].split("|", 2)
         if category == "vivo-ficha":
@@ -454,7 +456,15 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
         if key.startswith("vivo-notif|"):
             return "Análisis energético", {"cid": key.split("|", 2)[1], "vivo": True}
         if key.startswith("volver-rec|"):
-            return "Recomendaciones", {"filter": key.split("|", 1)[1]}
+            from services.prioridad_operativa import destino_recomendaciones
+            return "Recomendaciones", destino_recomendaciones(key.split("|", 1)[1])
+        if key.startswith("rec|"):
+            _, categoria, estado = key.split("|", 2)
+            return "Recomendaciones", {"filter": categoria, "rec_status": estado, "rec_active_only": True}
+        if key == "visitas":
+            from uuid import uuid4
+            from services.fechas import hoy
+            return "Agenda", {"agenda_fecha": str(hoy()), "agenda_clave": str(uuid4()), "agenda_modo": "Mes"}
         return ("Agenda" if key == "visitas" else "Recomendaciones"), {"filter": key}
     return "Mapa", None
 

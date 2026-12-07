@@ -1263,9 +1263,9 @@ def registrar_callbacks_pagina(app):
         return [contenido for _ in listados]
 
 
-def page_agenda(section="cal", fecha_inicial=None, clave_navegacion=None):
+def page_agenda(section="cal", fecha_inicial=None, clave_navegacion=None, modo_inicial="Día"):
     return [title("Agenda", "Coordina ventanas de atención y capacidad de trabajo."), dcc.Tabs(value="cal" if section == "confirmed" else section, children=[
-        dcc.Tab(label="Calendario", value="cal", children=page_calendar(fecha_inicial, clave_navegacion)),
+        dcc.Tab(label="Calendario", value="cal", children=page_calendar(fecha_inicial, clave_navegacion, modo_inicial)),
         dcc.Tab(label="Solicitudes", value="contacts", children=html.Div(
             solicitudes(), id={"type": "agenda-solicitudes-listado", "key": "principal"}
         )),

@@ -42,6 +42,28 @@ def casos_operativos(orden='tecnico', estado='abiertas', contexto=None):
     return casos(orden, estado)
 
 
+
+ESTADOS_ACTIVOS = ('cola-pendientes', 'cola-agendados', 'cola-seguimiento')
+
+
+def alertas_activas_clasificadas(orden='tecnico', contexto=None):
+    """Una fila por alerta abierta; misma fuente para Inicio y sus destinos."""
+    contexto = contexto if contexto is not None else contexto_operativo()
+    a = casos(orden, 'abiertas').drop_duplicates('id_alerta').copy()
+    a['cola_operativa'] = [categoria_operativa(r, contexto) for _, r in a.iterrows()]
+    return a[a.cola_operativa.isin(ESTADOS_ACTIVOS)]
+
+
+def destino_recomendaciones(key):
+    """Clave de retorno sin alterar el identificador de caso (separado por |)."""
+    partes = str(key or 'todas').split('~')
+    categoria = partes[0]
+    estado = partes[1] if len(partes) > 1 else 'cola-pendientes'
+    if estado not in (*ESTADOS_ACTIVOS, 'cola-activos', 'cola-historial'):
+        estado = 'cola-pendientes'
+    return {'filter': categoria, 'rec_status': estado,
+            'rec_active_only': len(partes) > 2 and partes[2] == 'activos'}
+
 def ordenar_grupos(grupos, criterio):
     if criterio != 'tecnico':
         return grupos  # casos() ya ordena por déficit o vencimiento.
