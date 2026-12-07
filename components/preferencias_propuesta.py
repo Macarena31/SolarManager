@@ -1,4 +1,6 @@
 """Vista y callbacks exclusivos del formulario de nueva propuesta."""
+from services.nomenclatura_jornadas import preferencia_visible, jornada_visible
+from services.capacidad_jornadas import ventana, opciones_fecha
 
 from dash import html, dcc, callback, Input, Output, State, no_update, ctx
 from database import connection, get_client
@@ -8,7 +10,7 @@ from services.capacidad_jornadas import evaluar_jornada, sugerir_jornada
 
 
 def fid(name):
-    return {"type": "field", "name": name}
+    return {"type": "date-field" if name == "jp-fecha" else "field", "name": name}
 
 
 DIAS_SEMANA = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
@@ -31,7 +33,7 @@ def contenido_preferencias(con, cid, fecha, jornada, duracion, anterior=None):
         html.Div(
             [
                 html.Strong("Disponibilidad habitual: "),
-                c.get("disponibilidad_cliente") or "A coordinar",
+                preferencia_visible(c.get("disponibilidad_cliente") or "A coordinar"),
             ]
         ),
         html.Div(
@@ -51,7 +53,8 @@ def contenido_preferencias(con, cid, fecha, jornada, duracion, anterior=None):
 
             d, j = alternativa
             dia = to_date(d)
-            texto = f"Sugerencia: {DIAS_SEMANA[dia.weekday()]} {dia:%d/%m/%Y} · {j}"
+            _, inicio, fin, _ = ventana(con, dia, j)
+            texto = f"Sugerencia: {DIAS_SEMANA[dia.weekday()]} {dia:%d/%m/%Y} · {jornada_visible(j,inicio=inicio,fin=fin)}"
             return items, texto, {"display": "flex"}
         items.append(
             html.Small(
@@ -108,13 +111,13 @@ def bloque_preferencias(
 
 
 @callback(
-    Output(fid("jp-fecha"), "value"),
+    Output(fid("jp-fecha"), "date"),
     Output(fid("jp-jornada"), "value"),
     Output(fid("jp-duracion"), "value"),
     Output("propuesta-preferencias-contexto", "data"),
     Input(fid("jp-cliente"), "value"),
     Input("propuesta-aplicar-sugerencia", "n_clicks"),
-    State(fid("jp-fecha"), "value"),
+    State(fid("jp-fecha"), "date"),
     State(fid("jp-jornada"), "value"),
     State(fid("jp-duracion"), "value"),
     State("propuesta-preferencias-contexto", "data"),
@@ -162,7 +165,7 @@ def cambiar_cliente_propuesta(cid, clicks, fecha, jornada, duracion_actual, cont
     Output("propuesta-sugerencia-texto", "children"),
     Output("propuesta-sugerencia-fila", "style"),
     Input(fid("jp-cliente"), "value"),
-    Input(fid("jp-fecha"), "value"),
+    Input(fid("jp-fecha"), "date"),
     Input(fid("jp-jornada"), "value"),
     Input(fid("jp-duracion"), "value"),
     State("propuesta-preferencias-contexto", "data"),
@@ -171,3 +174,9 @@ def actualizar_preferencias_propuesta(cid, fecha, jornada, duracion, contexto):
     with connection() as con:
         anterior = (contexto or {}).get("anterior")
         return contenido_preferencias(con, cid, fecha, jornada, duracion, anterior)
+
+
+@callback(Output(fid("jp-jornada"), "options"), Input(fid("jp-fecha"), "date"))
+def opciones_jornada_propuesta(fecha):
+    with connection() as con:
+        return opciones_fecha(con, fecha)

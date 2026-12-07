@@ -1,0 +1,181 @@
+[
+  {
+    "codigo": "C01",
+    "nombre": "Propuesta de visita técnica",
+    "asunto_propuesto": "Propuesta de visita técnica · {{fecha_visita}}",
+    "preencabezado": "Le proponemos una jornada de atención para revisar su instalación fotovoltaica.",
+    "situacion": "Iniciado por el técnico. Propuesta pendiente; no reserva capacidad.",
+    "acciones": [
+      {
+        "etiqueta": "Aceptar propuesta",
+        "variable": "url_aceptar"
+      },
+      {
+        "etiqueta": "No tengo disponibilidad",
+        "variable": "url_rechazar"
+      }
+    ],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_visita",
+      "horario",
+      "jornada",
+      "logo_src",
+      "motivo_breve",
+      "motivo_cliente",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto",
+      "url_aceptar",
+      "url_rechazar"
+    ],
+    "html": "plantillas_html/C01_propuesta_visita.html",
+    "texto": "texto_plano/C01_propuesta_visita.txt"
+  },
+  {
+    "codigo": "C02",
+    "nombre": "Confirmación de visita técnica",
+    "asunto_propuesto": "Visita técnica confirmada · {{fecha_visita}}",
+    "preencabezado": "Su visita técnica ha quedado agendada.",
+    "situacion": "Automático únicamente al quedar confirmada la visita, tanto por aceptación por correo como por confirmación manual.",
+    "acciones": [],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_visita",
+      "horario",
+      "jornada",
+      "logo_src",
+      "motivo_breve",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto"
+    ],
+    "html": "plantillas_html/C02_confirmacion_visita.html",
+    "texto": "texto_plano/C02_confirmacion_visita.txt"
+  },
+  {
+    "codigo": "C03",
+    "nombre": "Recordatorio de visita técnica",
+    "asunto_propuesto": "Recordatorio: su visita técnica es mañana · {{fecha_visita}}",
+    "preencabezado": "Le recordamos su visita técnica programada para mañana.",
+    "situacion": "Automático a las 11:00 (America/Santiago) del día calendario anterior, solo para visitas confirmadas y vigentes.",
+    "acciones": [],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_visita",
+      "horario",
+      "jornada",
+      "logo_src",
+      "motivo_breve",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto"
+    ],
+    "html": "plantillas_html/C03_recordatorio_visita.html",
+    "texto": "texto_plano/C03_recordatorio_visita.txt"
+  },
+  {
+    "codigo": "C04",
+    "nombre": "Cancelación de visita técnica",
+    "asunto_propuesto": "Visita técnica cancelada · {{fecha_visita}}",
+    "preencabezado": "La visita técnica que tenía programada ha sido cancelada.",
+    "situacion": "Automático al cancelar una visita confirmada; no debe confundirse con el cierre de una propuesta pendiente.",
+    "acciones": [],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_visita",
+      "horario",
+      "jornada",
+      "logo_src",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto"
+    ],
+    "html": "plantillas_html/C04_cancelacion_visita.html",
+    "texto": "texto_plano/C04_cancelacion_visita.txt"
+  },
+  {
+    "codigo": "C05",
+    "nombre": "Propuesta de reprogramación",
+    "asunto_propuesto": "Propuesta de reprogramación de visita técnica · {{fecha_visita}}",
+    "preencabezado": "Le proponemos una nueva fecha para su visita técnica.",
+    "situacion": "Iniciado por el técnico. No dar por hecho que se liberó o mantuvo la jornada anterior: depende del flujo existente.",
+    "acciones": [
+      {
+        "etiqueta": "Aceptar nueva propuesta",
+        "variable": "url_aceptar"
+      },
+      {
+        "etiqueta": "No tengo disponibilidad",
+        "variable": "url_rechazar"
+      }
+    ],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_anterior",
+      "fecha_visita",
+      "horario",
+      "horario_anterior",
+      "jornada",
+      "jornada_anterior",
+      "logo_src",
+      "motivo_breve",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto",
+      "url_aceptar",
+      "url_rechazar"
+    ],
+    "html": "plantillas_html/C05_propuesta_reprogramacion.html",
+    "texto": "texto_plano/C05_propuesta_reprogramacion.txt"
+  },
+  {
+    "codigo": "C06",
+    "nombre": "Confirmación de reprogramación",
+    "asunto_propuesto": "Reprogramación confirmada · {{fecha_visita}}",
+    "preencabezado": "Su visita técnica ha quedado agendada en la nueva jornada.",
+    "situacion": "Automático una vez confirmado efectivamente el cambio de fecha, también si se registra manualmente.",
+    "acciones": [],
+    "variables": [
+      "direccion_instalacion",
+      "fecha_anterior",
+      "fecha_visita",
+      "horario",
+      "horario_anterior",
+      "jornada",
+      "jornada_anterior",
+      "logo_src",
+      "motivo_breve",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto"
+    ],
+    "html": "plantillas_html/C06_confirmacion_reprogramacion.html",
+    "texto": "texto_plano/C06_confirmacion_reprogramacion.txt"
+  },
+  {
+    "codigo": "C07",
+    "nombre": "Solicitud de verificación remota",
+    "asunto_propuesto": "Solicitud de verificación remota de su instalación",
+    "preencabezado": "Solicitamos su colaboración para verificar el estado de su instalación fotovoltaica.",
+    "situacion": "Iniciado por el técnico cuando requiere una observación segura del cliente. El botón es un marcador y su mecanismo de respuesta debe validarse con el sistema existente.",
+    "acciones": [
+      {
+        "etiqueta": "Responder por correo",
+        "variable": "url_responder"
+      }
+    ],
+    "variables": [
+      "direccion_instalacion",
+      "logo_src",
+      "motivo_cliente",
+      "nombre_cliente",
+      "refraccion_src",
+      "telefono_contacto",
+      "url_responder",
+      "verificacion_cliente"
+    ],
+    "html": "plantillas_html/C07_verificacion_remota.html",
+    "texto": "texto_plano/C07_verificacion_remota.txt"
+  }
+]

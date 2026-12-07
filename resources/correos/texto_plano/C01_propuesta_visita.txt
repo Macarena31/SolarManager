@@ -1,0 +1,28 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Propuesta de visita técnica
+
+Estimado/a {{nombre_cliente}}:
+
+{{motivo_cliente}}
+
+Le proponemos la siguiente jornada de atención:
+
+FECHA PROPUESTA
+{{fecha_visita}}
+{{jornada}} · {{horario}}
+
+Instalación: {{direccion_instalacion}}
+Motivo: {{motivo_breve}}
+
+Por favor, indíquenos si tiene disponibilidad para recibir a nuestro equipo. Su aceptación quedará sujeta a una nueva validación de agenda. Le enviaremos una confirmación cuando la visita quede agendada.
+
+Aceptar propuesta: {{url_aceptar}}
+
+No tengo disponibilidad: {{url_rechazar}}
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

@@ -1,4 +1,5 @@
 """Solar Manager: components/modales.py (refactorizacion sin cambios de reglas)."""
+from services.nomenclatura_jornadas import preferencia_visible, opciones_preferencias, evento_visible, valor_personal_visible
 
 from datetime import timedelta
 from dash import dcc, html
@@ -9,7 +10,7 @@ from services.alertas import alert_view
 from services.gestion_recomendaciones import recomendacion, GESTIONES
 from services.clientes import cartera
 from services.agenda import day_agenda, minutes
-from services.fechas import hoy, to_date
+from services.fechas import hoy, to_date, fecha_visible
 from services.formatos import fmt, txt
 from components.comunes import (
     action,
@@ -35,7 +36,7 @@ def perfil_fields(c=None, campos=None):
     c = c or {}
     return dbc.Row(
         [dbc.Col(field("perfil-" + k, ETIQUETAS[k], c.get(k),
-                       options=options(OPCIONES[k]) if k in OPCIONES else None,
+                       options=(opciones_preferencias(OPCIONES[k]) if k == "disponibilidad_cliente" else options(OPCIONES[k])) if k in OPCIONES else None,
                        **({"searchable": False} if k in OPCIONES else {})), md=6)
          for k in (EDITABLES if campos is None else campos)], className="g-2",
     )
@@ -258,7 +259,7 @@ def client_tab(cid, tab, r=None):
 
         if tab == "propiedad":
             perfil = {
-                k: (ETIQUETAS[k], "Archivado" if k == "estado_cliente" and r.get(k) == "Inactivo" else txt(r.get(k)))
+                k: (ETIQUETAS[k], "Archivado" if k == "estado_cliente" and r.get(k) == "Inactivo" else txt(preferencia_visible(r.get(k)) if k == "disponibilidad_cliente" else r.get(k)))
                 for k in ETIQUETAS if k not in ("calle", "numero_sintetico")
             }
             contacto = ["canal_preferido", "disponibilidad_cliente", "estado_cliente"]
@@ -351,8 +352,11 @@ def client_tab(cid, tab, r=None):
             "fecha", ascending=False
         )
         from services.registro_intervenciones import migrar_registro
+        from database import notas_manuales
+        from components.comunes import commits_manuales
         with connection() as con:
             migrar_registro(con)
+            notas=notas_manuales(con,cid=cid)
             detallados={r[0] for r in con.execute("SELECT mid FROM detalle_intervenciones WHERE cid=?",(cid,))}
         return client_history("Historial de mantenciones", (
             table(
@@ -361,7 +365,7 @@ def client_tab(cid, tab, r=None):
                     [
                         x.fecha,
                         x.tipo_mantenimiento,
-                        txt(x.diagnostico),
+                        commits_manuales([n for n in notas if n["mantenimiento"]==x.id_mantenimiento and n["campo"]=="Observación de intervención"]) or txt(x.diagnostico),
                         txt(x.trabajos_realizados),
                         opener("detalle-intervencion",x.id_mantenimiento,"Ver registro",outline=True) if x.id_mantenimiento in detallados else "—",
                     ]
@@ -372,21 +376,30 @@ def client_tab(cid, tab, r=None):
             else empty()
         ))
     if tab == "contactos":
-        co = read_filtered("contactos", client=cid).sort_values(
-            "fecha", ascending=False
-        )
-        return client_history("Historial de comunicaciones", (
-            table(
-                ["Fecha", "Canal", "Motivo", "Respuesta"],
-                [
-                    [x.fecha, x.canal, txt(x.motivo), client_status(x.respuesta, "contact")]
-                    for x in co.itertuples()
-                ],
-            )
-            if len(co)
-            else empty()
-        ))
+        from services.fechas import fecha_evento
+        from database import notas_manuales
+        from components.comunes import commits_manuales
+        with connection() as con:
+            notas = notas_manuales(con,cid=cid)
+        co = read_filtered("contactos", client=cid)
+        eventos = read_filtered("bitacora", client=cid)
+        gmail = eventos[(eventos.categoria=="Comunicación") & eventos.titulo.isin(["Correo enviado por Gmail","Respuesta Gmail","Correo de confirmación enviado","Correo de cancelación enviado","Recordatorio enviado","Correo de recordatorio enviado"])]
+        filas=[]
+        for x in co.itertuples():
+            filas.append((str(x.fecha),str(getattr(x,"registrada",None) or ""),[fecha_evento(x.fecha,getattr(x,"registrada",None)),x.canal,txt(x.motivo),client_status(x.respuesta,"contact"),commits_manuales([n for n in notas if n["contacto"]==x.id_contacto]) or txt(x.nota)]))
+        for x in gmail.itertuples():
+            filas.append((str(x.fecha),str(getattr(x,"registrada",None) or ""),[fecha_evento(x.fecha,getattr(x,"registrada",None)),"Correo",x.titulo,"—",txt(evento_visible(x.categoria,x.titulo,x.detalle))]))
+        filas.sort(key=lambda x:(x[0],x[1]),reverse=True)
+        return client_history("Historial de comunicaciones",table(["Fecha", "Canal", "Motivo", "Respuesta", "Observación"],[x[2] for x in filas]) if filas else empty())
     if tab == "bitacora":
+        from services.fechas import fecha_evento
+        from database import notas_manuales
+        from components.comunes import commits_manuales
+        with connection() as con:
+            notas = notas_manuales(con,cid=cid)
+        with connection() as con:
+            existe=con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='jornada_visitas'").fetchone()
+            jornadas_historicas={str(v['id_visita']):(str(v['fecha'])[:10],v['jornada']) for v in con.execute("SELECT a.id_visita,a.fecha,j.jornada FROM agenda a JOIN jornada_visitas j ON j.vid=a.id_visita WHERE a.id_cliente=?",(cid,))} if existe else {}
         b = read_filtered("bitacora", client=cid).sort_values(
             ["fecha", "id_evento"], ascending=False
         )
@@ -395,9 +408,18 @@ def client_tab(cid, tab, r=None):
         def detalle_evento(x):
             cambios = leer_cambios_personales(x.detalle) if x.categoria == "Cliente" and x.titulo == TITULO_CAMBIOS_PERSONALES else {}
             if not cambios:
-                return html.P(txt(x.detalle, ""), className="mb-1")
+                detalle=x.detalle
+                if x.categoria=='Agenda' and x.titulo=='Visita cancelada' and isinstance(detalle,str):
+                    import re
+                    m=re.fullmatch(r'(\d{4}-\d{2}-\d{2}) a las \d{2}:\d{2}\. Bloque liberado\.',detalle)
+                    v=jornadas_historicas.get(str(x.id_origen))
+                    if m and v and v[0]==m[1]:
+                        from services.nomenclatura_jornadas import jornada_visible
+                        detalle=f'{m[1]} · {jornada_visible(v[1])}. Capacidad de la jornada liberada.'
+                valor=txt(evento_visible(x.categoria,x.titulo,detalle), "")
+                return html.P(valor, className="mb-1") if valor else None
             return html.Div([
-                table(["Campo", "Anterior", "Actualizado"], [[CAMPOS_PERSONALES[k][1], v["antes"] or "—", v["despues"] or "—"] for k, v in cambios.items()]),
+                table(["Campo", "Anterior", "Actualizado"], [[CAMPOS_PERSONALES[k][1], valor_personal_visible(k,v["antes"]) or "—", valor_personal_visible(k,v["despues"]) or "—"] for k, v in cambios.items()]),
                 opener("edit-recover", f"{cid}|{x.id_evento}", "Recuperar información anterior", color="link", className="solar-restore-link") if activo else None,
             ])
         history = (
@@ -406,12 +428,13 @@ def client_tab(cid, tab, r=None):
                     html.Div(
                         [
                             html.Div([
-                                html.Small(txt(x.fecha), className="muted"),
+                                html.Small(fecha_evento(x.fecha,getattr(x,"registrada",None)), className="muted"),
                                 html.Span(x.categoria, className="client-event-category"),
                                 html.Small(f"Referencia: {x.id_origen}", className="muted client-event-reference") if txt(x.id_origen, "") else None,
                             ], className="client-event-meta"),
                             html.H6(x.titulo, className="mt-1 mb-1"),
                             detalle_evento(x),
+                            commits_manuales([n for n in notas if n["evento"]==x.id_evento]),
                         ],
                         className="timeline-event client-event",
                         **{"data-event-category": str(x.categoria).casefold()},
@@ -431,7 +454,7 @@ def client_tab(cid, tab, r=None):
         visits = (
             table(
                 ["Fecha", "Ventana / hora anterior", "Estado", "Motivo"],
-                [[x.fecha, etiqueta_visita(x.id_visita, x.hora), client_status(x.estado, "visit"), x.motivo] for x in ag.itertuples()],
+                [[x.fecha, etiqueta_visita(x.id_visita, x.hora, x.fecha), client_status(x.estado, "visit"), x.motivo] for x in ag.itertuples()],
             )
             if len(ag)
             else empty()
@@ -546,13 +569,13 @@ def render_modal_content(context):
             return "Confirmar cambios", [
                 html.P(f"{first} · {base['name']}"),
                 table(["Campo", "Información actual", "Nueva información"],
-                      [[CAMPOS_PERSONALES[k][1], v["antes"] or "—", v["despues"] or "—"] for k, v in cambios.items()]),
+                      [[CAMPOS_PERSONALES[k][1], valor_personal_visible(k,v["antes"]) or "—", valor_personal_visible(k,v["despues"]) or "—"] for k, v in cambios.items()]),
                 html.P("Solo se modificarán los campos indicados. Los valores anteriores quedarán en la bitácora.", className="muted"),
                 action("edit-confirm", first, "Confirmar cambios", "success", disabled=not cambios),
             ]
         campos = []
         for k, (col, label) in CAMPOS_PERSONALES.items():
-            extra = {"options": options(OPCIONES[col]), "searchable": False} if col in OPCIONES else {}
+            extra = {"options": opciones_preferencias(OPCIONES[col]) if col == "disponibilidad_cliente" else options(OPCIONES[col]), "searchable": False} if col in OPCIONES else {}
             campos.append(html.Div([
                 field(k, label, datos[k] or None, **extra),
                 action("edit-restaurar", f"{first}|{k}", "Restaurar", "link", className="solar-restore-link", style={} if k in cambios else {"display":"none"}),
@@ -858,7 +881,7 @@ def render_modal_content(context):
                         get_client(r.id_cliente)["nombre_completo"],
                         "modal-visit",
                     ),
-                    f" · {d} · {r.hora} · {r.duracion_min} min",
+                    f" · {d} · {etiqueta_visita(first,r.hora,d)} · {r.duracion_min} min",
                 ]
             )
         ]
@@ -869,7 +892,8 @@ def render_modal_content(context):
             ]
         else:
             common += [
-                aviso_operativo("La visita quedará en el historial como cancelada. El horario quedará libre.")
+                aviso_operativo("La visita quedará en el historial como cancelada. Se liberará su capacidad."),
+                field("cancel-nota", "Motivo de cancelación (obligatorio)", typ="textarea", rows=2)
             ]
         common += [
             html.Div(
@@ -1053,7 +1077,7 @@ def registrar_callbacks_pagina(app):
                 html.H5(f"{minutos} minutos", className="text-success mt-1"),
                 html.Small("Tiempo estimado de intervención según cantidad de paneles y dificultad de acceso. No incluye traslados ni margen de jornada.", className="muted")]
 
-    @app.callback(Output("alta-fecha-visible", "children"), Input({"type":"field", "name":"install-date"}, "value"))
+    @app.callback(Output("alta-fecha-visible", "children"), Input({"type":"date-field", "name":"install-date"}, "date"))
     def fecha_alta(valor):
         from services.fechas import fecha_visible
         return fecha_visible(valor)
@@ -1061,7 +1085,7 @@ def registrar_callbacks_pagina(app):
 
     @app.callback(
         Output("draft-text", "children"),
-        Input({"type": "field", "name": "contact-date"}, "value"),
+        Input({"type": "date-field", "name": "contact-date"}, "date"),
         Input({"type": "field", "name": "contact-time"}, "value"),
         State("modal-context", "data"),
     )
@@ -1106,6 +1130,17 @@ def registrar_callbacks_pagina(app):
             for r in restores]
 
     @app.callback(
+        Output({"type":"action","kind":"cancel","key":ALL},"disabled"),
+        Input({"type":"field","name":ALL},"value"),
+        State({"type":"field","name":ALL},"id"),
+        State({"type":"action","kind":"cancel","key":ALL},"id"),
+        prevent_initial_call=True,
+    )
+    def habilitar_cancelacion(valores, ids, botones):
+        nota=next((v for k,v in zip(ids,valores) if k["name"]=="cancel-nota"),None)
+        return [not bool(str(nota or '').strip()) for _ in botones]
+
+    @app.callback(
         Output("detail-modal", "is_open"),
         Output("modal-title", "children"),
         Output("modal-body", "children"),
@@ -1141,6 +1176,8 @@ def registrar_callbacks_pagina(app):
         Input("close-modal-all", "n_clicks"),
         State({"type": "field", "name": ALL}, "id"),
         State({"type": "field", "name": ALL}, "value"),
+        State({"type": "date-field", "name": ALL}, "id"),
+        State({"type": "date-field", "name": ALL}, "date"),
         State("modal-context", "data"),
         State("revision", "data"),
         prevent_initial_call=True,
@@ -1153,6 +1190,8 @@ def registrar_callbacks_pagina(app):
         close_all_clicks,
         field_ids,
         field_values,
+        date_ids,
+        date_values,
         context,
         rev,
     ):
@@ -1199,6 +1238,16 @@ def registrar_callbacks_pagina(app):
                     return {"kind":"edit", "key":first, "parent":context, "edit_base":base, "edit_values":datos}, no_update, ""
                 except (ValueError, IndexError) as exc:
                     return no_update, no_update, aviso_operativo(str(exc), "error")
+            if kind == "schedule" and first != "day":
+                from services.capacidad_jornadas import esquema, visitas_vigentes
+                with connection() as con:
+                    esquema(con)
+                    pending=con.execute("SELECT id FROM jornada_solicitudes WHERE cid=? AND estado='Pendiente' ORDER BY id DESC LIMIT 1",(first,)).fetchone()
+                    visitas=visitas_vigentes(con,first)
+                if pending:
+                    kind,key="respuesta-jornada",str(pending[0])
+                elif len(visitas)==1:
+                    kind,key="visita-detalle",str(visitas[0]['id_visita'])
             ancestor = context
             while ancestor:
                 if ancestor.get('kind') == kind and ancestor.get('key') == key:
@@ -1206,6 +1255,7 @@ def registrar_callbacks_pagina(app):
                 ancestor = ancestor.get('parent')
             return {"kind": kind, "key": key, "parent": context}, no_update, ""
         f = {x["name"]: v for x, v in zip(field_ids, field_values)}
+        f.update({x["name"]: v for x, v in zip(date_ids, date_values)})
 
         def next_context(k, v):
             return {"kind": k, "key": str(v)}
@@ -1238,10 +1288,27 @@ def registrar_callbacks_pagina(app):
                 from services.clientes import ficha_para_alta
                 ficha_para_alta(cid)
                 return {"kind":"add", "key":cid, "parent":context}, no_update, ""
+            if kind == 'cambiar-canal':
+                sid, canal = key.split('|',1)
+                if not context or context.get('kind')!='respuesta-jornada' or str(context.get('key')).split('|')[0]!=sid or canal not in ('Correo','Teléfono','WhatsApp'):
+                    raise ValueError('Canal inválido para esta gestión.')
+                return {**context,'canal_visual':canal}, no_update, ""
             if kind=='enviar-gmail':
                 from services.gmail_operativo import enviar
                 enviar(int(key),f.get('com-destino'))
                 return context,(rev or 0)+1,dbc.Alert('Correo enviado por Gmail. La solicitud queda pendiente de respuesta.',color='success')
+            if kind=='enviar-confirmacion-visita':
+                from services.gmail_operativo import conectado
+                from services.confirmacion_visitas import encolar_confirmacion_manual
+                if not conectado(): raise ValueError('Gmail no conectado.')
+                vid,sid,esperado=key.split('|',2)
+                if not context or context.get('kind')!='confirmacion-visita' or context.get('key')!=vid:
+                    raise ValueError('Vuelve a abrir el formulario de confirmación.')
+                with connection() as con:
+                    con.execute('BEGIN IMMEDIATE')
+                    if not encolar_confirmacion_manual(con,vid,sid,f.get('confirmacion-destino'),esperado):
+                        raise ValueError('No se pudo preparar la confirmación.')
+                return context.get('parent') or {'kind':'visita-detalle','key':vid}, (rev or 0)+1, dbc.Alert('Confirmación en cola de Gmail. Consulta su estado en Detalle de visita.',color='success')
             with connection() as con:
                 # Serializa escrituras y validación de horarios.
                 con.execute("BEGIN IMMEDIATE")
@@ -1282,7 +1349,7 @@ def registrar_callbacks_pagina(app):
                         hoy(),
                         "Nota técnica",
                         str(f.get("note-title") or "Observación técnica"),
-                        note,
+                        "", manuales=[("Nota técnica",f.get("note")),("Título de nota", f.get("note-title") if f.get("note-title") != "Observación técnica" else None)],
                     )
                     newcontext = next_context("client", first)
                     message = "Nota agregada a la bitácora."
@@ -1292,7 +1359,10 @@ def registrar_callbacks_pagina(app):
                     newcontext=next_context('detalle-intervencion',mid)
                     message=f"Intervención {mid} registrada. El historial y los estados se actualizaron; la recuperación energética requiere evidencia."
                 elif kind == "alert":
-                    cid = guardar_decision(con, first, f.get("alert-status"), f.get("note"))
+                    anterior=con.execute("SELECT nota FROM gestion_alertas WHERE id_alerta=?",(first,)).fetchone()
+                    nueva=f.get("note")
+                    manual=bool(nueva and (not anterior or str(nueva).strip()!=str(anterior[0] or "").strip()))
+                    cid = guardar_decision(con, first, f.get("alert-status"), nueva, manual=manual, conservar_nota=not manual)
                     message = "Decisión registrada; se conserva el estado de detección y no se crea una visita automáticamente."
                     newcontext = next_context("client", cid)
                 elif kind == "contact":
@@ -1321,6 +1391,7 @@ def registrar_callbacks_pagina(app):
                         f.get("schedule-duration"),
                         f.get("schedule-motive") or "Visita técnica",
                         note=f.get("note") or "Confirmación registrada por el técnico.",
+                        manuales=[("Nota de visita",f.get("note")),("Motivo de visita",f.get("schedule-motive") if f.get("schedule-motive") != "Visita técnica" else None)],
                     )
                     message = f"Visita {vid} confirmada."
                     newcontext = next_context("day", f.get("schedule-date"))
@@ -1331,7 +1402,7 @@ def registrar_callbacks_pagina(app):
                     if not r:
                         raise ValueError("Visita no encontrada.")
                     visit_change(
-                        con, first, kind, f.get("schedule-date"), f.get("schedule-time")
+                        con, first, kind, f.get("schedule-date"), f.get("schedule-time"), nota=f.get("cancel-nota")
                     )
                     newcontext = next_context(
                         "day",
@@ -1342,7 +1413,7 @@ def registrar_callbacks_pagina(app):
                     message = (
                         "Visita reprogramada."
                         if kind == "reschedule"
-                        else "Visita cancelada. Bloque liberado."
+                        else "Visita cancelada. Capacidad de la jornada liberada."
                     )
                 else:
                     raise ValueError("Acción desconocida.")

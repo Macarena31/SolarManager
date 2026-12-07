@@ -177,8 +177,11 @@ def situacion(g, contexto):
     if ultima and not pendientes and not aids <= cubiertos:
         canal = 'Respuesta por Gmail' if ultima.get('respuesta_gmail') == ultima['estado'] else 'Canal de propuesta: ' + ultima['canal']
         antecedente = canal + ' · pendiente de acordar nueva fecha.'
+    seguimiento_solicitud = max((s for s in ultimas.values() if s['estado'] in ('Conectividad restablecida','Persiste el problema')),key=lambda s:s['id'],default=None)
+    if estado == 'En seguimiento energético' and seguimiento_solicitud:
+        antecedente = ('Cliente informa conectividad restablecida. ' if seguimiento_solicitud['estado']=='Conectividad restablecida' else 'El cliente informa que el problema persiste. ') + 'Comprobar telemetría y evaluar si requiere atención adicional.'
     return dict(pendientes=pendientes, visitas=detalles, cubiertos=cubiertos, todos=aids,
-                estado=estado, antecedente=antecedente, reintentos=reintentos, ultima=ultima)
+                estado=estado, antecedente=antecedente, reintentos=reintentos, ultima=ultima, seguimiento_solicitud=seguimiento_solicitud)
 
 
 def categoria_operativa(r, contexto):

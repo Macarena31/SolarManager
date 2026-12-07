@@ -1,4 +1,5 @@
 """Widget global; las operaciones de lectura no cambian la revisión de la página."""
+from services.nomenclatura_jornadas import respuesta_visible
 from datetime import datetime
 import logging
 import json
@@ -58,7 +59,7 @@ def _fila(r):
     return html.Div([
         html.Div([html.Span(categorias.get(r['categoria'],r['categoria'])),html.Span(fecha)],className='notif-meta'),
         html.Strong(r['titulo']),html.Div(r['nombre_completo'] or r['cid'],className='notif-cliente'),
-        html.Small(r['detalle'],className='d-block'),
+        html.Small(respuesta_visible(r['detalle']) if r['categoria']=='cliente' else r['detalle'],className='d-block'),
         html.Small(estado,className='muted d-block mt-1'),
         html.Div(botones,className='d-flex flex-wrap align-items-center gap-2 mt-2')],className='notif-fila '+('notif-'+r['severidad'] if activa else 'notif-archivada')+(' notif-no-leida' if r['leida_utc'] is None and activa else ''),**{'data-notif-clave':r['clave']})
 
@@ -83,6 +84,7 @@ def registrar_centro_notificaciones(app):
         except sqlite3.Error:
             LOG.exception('No se pudo consultar la bandeja de notificaciones')
             return no_update,no_update,'No se pudo actualizar la bandeja. Se reintentará.',None,no_update
+        eventos=[{**r,"detalle":respuesta_visible(r["detalle"])} if r["categoria"]=="cliente" else r for r in eventos]
         actual={'total':total,'rows':rows,'aviso':aviso,'filtro':filtro,'eventos':eventos}
         if actual==firma:
             return (no_update,)*5

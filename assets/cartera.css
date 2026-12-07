@@ -1,7 +1,12 @@
-/* Cartera y tablas de clientes */
+/* Cartera y tablas de clientes. Escala de Recomendaciones.
+   Los tokens tipográficos se declaran en zz-prisma-operativo.css. */
+.client-directory .table { font-size: var(--prisma-font-secondary, .875rem); }
+.client-directory .table thead th { font-size: .8rem; }
+.client-directory #client-list > .small { font-size: var(--prisma-font-secondary, .875rem); line-height: 1.5; }
+
 
 .client-directory .table td,.client-directory .table th {
-    padding: 7px 10px !important;
+    padding: 10px 8px !important;
     vertical-align: middle;
 }
 
@@ -12,7 +17,7 @@
 }
 
 .client-address {
-    font-size: .85em;
+    font-size: .875em;
     margin-top: 2px;
 }
 
@@ -20,7 +25,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: .9em;
+    font-size: inherit;
     line-height: 1.4;
 }
 
@@ -33,36 +38,45 @@
 }
 
 .client-state.critical {
-    color: #b63838;
+    color: var(--solar-feedback-error, #b63838);
 }
 
 .client-state.warning {
-    color: #936515;
+    color: var(--solar-feedback-warning, #936515);
 }
 
 .client-state.normal {
-    color: #176c58;
+    color: var(--solar-feedback-success, #176c58);
 }
 
 .client-state.unknown {
-    color: #64748b;
+    color: var(--solar-muted);
 }
 
 .client-note {
     display: block;
     margin-top: 12px;
+    font-size: var(--prisma-font-secondary, .875rem);
 }
 
-.client-directory .pagination {
-    justify-content: flex-end;
+/* Igual que rec-page: Bootstrap sin size=sm y con tokens del tema. */
+.client-directory #client-pagination,
+.client-directory #client-pagination .pagination {
+    --bs-pagination-color: var(--solar-action);
+    --bs-pagination-bg: var(--solar-surface);
+    --bs-pagination-border-color: var(--solar-line);
+    --bs-pagination-hover-color: var(--solar-brand);
+    --bs-pagination-hover-bg: var(--solar-soft);
+    --bs-pagination-hover-border-color: var(--solar-action);
+    --bs-pagination-focus-color: var(--solar-action);
+    --bs-pagination-focus-bg: var(--solar-soft);
+    --bs-pagination-focus-box-shadow: none;
+    --bs-pagination-active-color: var(--solar-on-action);
+    --bs-pagination-active-bg: var(--solar-action);
+    --bs-pagination-active-border-color: var(--solar-action);
+    --bs-pagination-disabled-color: var(--solar-muted);
+    --bs-pagination-disabled-bg: var(--solar-soft);
+    --bs-pagination-disabled-border-color: var(--solar-line);
 }
-
-.client-directory .page-link {
-    color: #176c58;
-}
-
-.client-directory .page-item.active .page-link {
-    background: #176c58;
-    border-color: #176c58;
-    color: white;
-}
+.client-directory .pagination { justify-content: flex-start; flex-wrap: wrap; }
+.client-directory #client-pagination .page-link:focus-visible { outline: 2px solid var(--solar-action); outline-offset: 2px; }

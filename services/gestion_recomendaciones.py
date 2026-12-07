@@ -130,7 +130,7 @@ def detectar(m, perdida=15, dias=3):
     )
 
 
-def guardar_decision(con, aid, status, note=""):
+def guardar_decision(con, aid, status, note="", *, manual=False, conservar_nota=False):
     from database import event
     from services.fechas import hoy
 
@@ -140,6 +140,7 @@ def guardar_decision(con, aid, status, note=""):
     from database import get_client
     if get_client(a["id_cliente"], con).get("estado_cliente") == "Inactivo":
         raise ValueError("La ficha está archivada.")
+    note_original = note
     note = str(note or "").strip()
     if status == "Descartada" and not note:
         raise ValueError("Justifica por qué descartas la recomendación.")
@@ -154,8 +155,8 @@ def guardar_decision(con, aid, status, note=""):
         hoy(),
         "Gestión de alerta",
         a["tipo_alerta"],
-        f"{status}. {note}",
-        aid,
+        status if manual or conservar_nota else f"{status}. {note}",
+        aid, manuales=[("Nota de seguimiento",note_original)] if manual else (), alerta=aid,
     )
     return a["id_cliente"]
 

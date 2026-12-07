@@ -1,4 +1,5 @@
 """Agenda operativa: jornadas, visitas y acceso a la orden de trabajo."""
+from services.nomenclatura_jornadas import jornada_visible
 from datetime import timedelta
 from urllib.parse import urlencode
 import calendar
@@ -6,7 +7,7 @@ import calendar
 from dash import html
 import dash_bootstrap_components as dbc
 from database import connection, get_client
-from services.fechas import hoy, to_date, modo_reloj
+from services.fechas import hoy, to_date, modo_reloj, fecha_visible, evidencia_fecha_visible
 from services.tiempo_agenda import ahora, estado_visita, permite_registrar
 from services.capacidad_jornadas import esquema, capacidad, ventana, VENTANAS, jornada_hora
 from services.perfiles import direccion
@@ -18,7 +19,7 @@ from dash import Output
 from dash import ctx
 from dash import dcc
 from dash import no_update
-from components.comunes import options
+from components.comunes import options, selector_fecha
 from components.comunes import panel
 from components.comunes import title
 
@@ -42,7 +43,7 @@ def texto_ventana(con, v):
     if not v['ventana_registrada']:
         return f"{v['hora']} · horario anterior"
     _, inicio, fin, _ = ventana(con, to_date(v['fecha']), v['ventana_registrada'])
-    return f"{v['ventana_registrada']} · {inicio}–{fin}"
+    return jornada_visible(v['ventana_registrada'],inicio=inicio,fin=fin)
 
 
 def enlace_pdf(v):
@@ -76,31 +77,64 @@ def detalle_jornada(fecha, scope='modal'):
             active = [v for v in rows if grupo_visita(v)==j and v['estado']!='Cancelada']
             used = x['total']-x['libre']
             percent = min(100, max(0, 100*used/x['total'])) if x['total']>0 else 0
-            puede = x['factible'] and x['n'] < x['max_visitas'] and x['libre']>0
+            from services.tiempo_agenda import estado_jornada
+            puede = estado_jornada(d,x['inicio'],x['fin'],True,momento=t)=='Próxima' and x['n'] < x['max_visitas'] and x['libre']>0
             temporal=x['temporal']
             pendientes=sum(estado_visita(con,v,momento=t)=='Pendiente de registrar resultado' for v in active)
-            if temporal != 'Próxima':
-                available = 'No admite nuevas visitas · '+('consulta y registro de resultados' if temporal=='Finalizada' else 'jornada no disponible para nuevas reservas')
-            else:
-                available = f"{max(0,x['libre'])} min de capacidad estimada restante"
+            # Presentación únicamente: conservar la validación y el cálculo del servicio.
             exceso=max(0,-x['libre'])
+            llena=x['n'] >= x['max_visitas'] or x['libre'] <= 0
+            ajustada=not llena and (x['libre'] <= 30 or percent >= 85)
+            nivel='full' if llena else 'tight' if ajustada else 'normal'
+            if temporal=='Bloqueada' and puede:
+                aviso='Solo propuesta manual justificada.'
+            elif temporal != 'Próxima':
+                aviso='Consulta y registro de resultados.' if temporal=='Finalizada' else 'No admite nuevas reservas.'
+            else:
+                aviso=None
+            etiqueta_capacidad=('Sobrecarga estimada' if exceso else
+                'Límite de visitas alcanzado' if x['n'] >= x['max_visitas'] else
+                'Sin capacidad disponible' if llena else 'Capacidad ajustada' if ajustada else None)
             cards.append(html.Div([
-                html.H5(f"{j} · {x['inicio']}–{x['fin']}", className='mb-1'),
-                html.Span(temporal,className='agenda-temporal '+{'Próxima':'agenda-next','En curso':'agenda-running','Finalizada':'agenda-finished','Bloqueada':'agenda-blocked'}[temporal]),
-                html.Div(f"{x['n']} de {x['max_visitas']} visitas · {used}/{x['total']} min comprometidos", className='small'),
-                dbc.Progress(value=percent,color='danger' if x['libre']<0 else 'success',className='my-2'),
-                html.Div(x['motivo_bloqueo'],className='small muted') if x['motivo_bloqueo'] else None,
-                html.Div(available,className='fw-semibold solar-shift-capacity'),
-                html.Div(f'{pendientes} visita(s) pendiente(s) de registrar resultado',className='text-warning fw-semibold') if pendientes else None,
-                html.Div(f'Sobrecarga estimada: {exceso} min. Revisar compromisos; no se cancelan automáticamente.',className='text-danger small') if exceso else None,
-                html.Small(f"Intervención: {x['trabajo']} min · Traslado: {x['traslado']} min · Margen: {x['margen']} min",className='muted d-block mb-2'),
-                opener('schedule',f'day|{d}|{j}|90|{scope}','Proponer visita',outline=True,disabled=not puede),
-                html.H6('Visitas de la jornada',className='mt-3 mb-2'),
-                *([fila_visita(con,v,scope) for v in active] or [empty('Sin visitas registradas.')]),
-            ], className='agenda-shift'+(' agenda-shift-finished' if temporal=='Finalizada' else '')))
+                html.Div([
+                    html.H5(jornada_visible(j,inicio=x['inicio'],fin=x['fin']),className='prisma-shift-title'),
+                    html.Span(temporal,className='agenda-temporal '+{'Próxima':'agenda-next','En curso':'agenda-running','Finalizada':'agenda-finished','Bloqueada':'agenda-blocked'}[temporal]),
+                ],className='prisma-shift-header'),
+                html.Div([
+                    html.Div([
+                        html.Div([
+                            html.Span(f"{x['n']}/{x['max_visitas']} visitas",className='prisma-shift-count'),
+                            html.Span(f"{max(0,x['libre'])} min libres estimados",className='prisma-shift-free'),
+                        ],className='prisma-shift-metrics'),
+                        html.Div([
+                            html.Div(style={'width':f'{percent:.3f}%'}),
+                        ],className='prisma-shift-track',role='progressbar',**{'aria-label':'Minutos comprometidos','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':round(percent),'aria-valuetext':f"{used} de {x['total']} minutos comprometidos"}),
+                        html.Div(f"Comprometidos: {used}/{x['total']} min",className='prisma-shift-used'),
+                        html.Div(f"Intervención {x['trabajo']} · Traslado {x['traslado']} · Margen {x['margen']} min",className='prisma-shift-breakdown'),
+                        html.Div(etiqueta_capacidad,className='prisma-shift-warning') if etiqueta_capacidad else None,
+                        html.Div(x['motivo_bloqueo'],className='prisma-shift-note') if x['motivo_bloqueo'] else None,
+                        html.Div(aviso,className='prisma-shift-note') if aviso else None,
+                        html.Div(f'{pendientes} visita(s) pendiente(s) de registrar resultado',className='prisma-shift-pending') if pendientes else None,
+                        html.Div(f'Sobrecarga estimada: {exceso} min. Revisar compromisos; no se cancelan automáticamente.',className='prisma-shift-warning') if exceso else None,
+                    ],className='prisma-shift-summary',**{'data-capacity-level':nivel}),
+                    html.Div([
+                        html.H6('Visitas de la jornada',className='prisma-shift-list-title'),
+                        *([fila_visita(con,v,scope) for v in active] or [html.Div('Sin visitas registradas.',className='prisma-shift-empty')]),
+                    ],className='prisma-shift-list'),
+                    html.Div(opener('schedule',f'day|{d}|{j}|90|{scope}','Proponer visita',outline=True,disabled=not puede),className='prisma-shift-action'),
+                ],className='prisma-shift-body'),
+            ], className='agenda-shift prisma-day-shift'+(' agenda-shift-finished' if temporal=='Finalizada' else '')))
         cancelled=[v for v in rows if v['estado']=='Cancelada']
-        history = [html.H6('Visitas canceladas',className='mt-3'), *[fila_visita(con,v,scope) for v in cancelled]] if cancelled else []
-    return [html.Small(f'Hora de Chile: {t:%d/%m/%Y %H:%M}' if modo_reloj()=='real' else f'Fecha de demostración: {hoy():%d/%m/%Y} (sin reloj intradiario real)',className='muted d-block mb-2'),html.Div(cards,className='agenda-shifts'), html.Small('La capacidad es una estimación que incluye traslados y margen. Se valida cada propuesta según su duración y comuna.',className='muted d-block mt-2'), *history]
+        history = [html.Details([
+            html.Summary([html.Span('Visitas canceladas'),html.Span(f'{len(cancelled)} registro(s)',className='prisma-history-count')]),
+            html.Div([fila_visita(con,v,scope) for v in cancelled],className='prisma-history-body'),
+        ],className='prisma-day-history')] if cancelled else []
+    return [html.Div([
+        html.Small(f'Hora de Chile: {fecha_visible(t)} · {t:%H:%M}' if modo_reloj()=='real' else f'Fecha de demostración: {fecha_visible(hoy())} (sin reloj intradiario real)',className='prisma-day-clock'),
+        html.Div(cards,className='agenda-shifts'),
+        *history,
+        html.Small('La capacidad es estimada e incluye intervención, traslados y margen. Se valida cada propuesta según su duración y comuna.',className='prisma-day-footnote'),
+    ],className='prisma-day-detail')]
 
 
 def day_rows(d):
@@ -118,6 +152,11 @@ def detalle_visita(vid):
         horario=texto_ventana(con,v)
         estado=estado_visita(con,v)
         registrar=permite_registrar(con,v)
+        from database import notas_manuales
+        notas=notas_manuales(con,vid=vid)
+        from services.confirmacion_visitas import confirmacion_vigente, estado_confirmacion
+        confirmacion=confirmacion_vigente(con,vid) if v['estado']=='Confirmada' else None
+        estado_correo=estado_confirmacion(con,confirmacion['r']['id']) if confirmacion else None
     from services.generacion_pautas import pauta
     p=pauta(v['id_cliente'],'visita',vid)
     estado_clase = {
@@ -140,14 +179,14 @@ def detalle_visita(vid):
             html.Span(estado, className=f'visit-state visit-state-{estado_clase}'),
         ], className='visit-heading'),
         html.Div([
-            dato('Fecha de visita', f"{to_date(v['fecha']):%d/%m/%Y}"),
+            dato('Fecha de visita', fecha_visible(v['fecha'])),
             dato('Horario / jornada', horario),
             dato('Duración estimada', f"{v['duracion_min']} min"),
         ], className='visit-summary'),
         html.Section([html.H6('Motivo original de la intervención'), html.P(v['motivo'])], className='visit-section'),
         html.Section([
             html.H6('Evidencia que motivó la visita'),
-            html.Div(html.Ul([html.Li(f"{a['tipo_alerta']} · {a['descripcion']}") for a in p['alertas']])
+            html.Div(html.Ul([html.Li(f"{a['tipo_alerta']} · {evidencia_fecha_visible(a['descripcion'])}") for a in p['alertas']])
                      if p['alertas'] else html.P('Sin alertas vinculadas. Verifica el alcance antes de intervenir.', className='muted'),
                      className='visit-evidence'),
         ], className='visit-section'),
@@ -158,6 +197,9 @@ def detalle_visita(vid):
         ], className='visit-section visit-preparation-section'),
         bloque_documentos,
     ]
+    if notas:
+        from components.comunes import commits_manuales
+        body.insert(-1,html.Section([html.H6("Observaciones registradas"),commits_manuales(notas)],className="visit-section"))
     if v['estado'] in ABIERTAS:
         actions=[]
         if registrar:
@@ -172,6 +214,11 @@ def detalle_visita(vid):
             migrar_registro(con)
             existe=con.execute('SELECT 1 FROM detalle_intervenciones WHERE mid=?',(v['id_mantenimiento'],)).fetchone()
         if existe: acciones_documentos.append(opener('detalle-intervencion',v['id_mantenimiento'],'Ver intervención registrada','success',outline=True))
+    if confirmacion:
+        conf=confirmacion['conf']
+        if not conf or conf['estado'] in ('Enviado','Omitido'):
+            acciones_documentos.append(opener('confirmacion-visita',vid,'Reenviar confirmación' if conf and conf['estado']=='Enviado' else 'Enviar confirmación',outline=True,className='visit-primary-outline'))
+        body.insert(body.index(bloque_documentos)+1,html.Small(estado_correo,className='muted d-block mb-2'))
     bloque_documentos.children = acciones_documentos
     return 'Detalle de visita', [html.Div(body, className='visit-executive')]
 
@@ -183,7 +230,7 @@ def clase_evento(estado):
 def vista_calendario(mode, anchor):
     d=to_date(anchor) or hoy()
     if mode=='Día':
-        return [html.H5(f'{d:%d/%m/%Y}'),*detalle_jornada(d,'pagina')]
+        return [html.H5(fecha_visible(d)),*detalle_jornada(d,'pagina')]
     first=d-timedelta(days=d.weekday())
     weeks=[[first+timedelta(days=i) for i in range(7)]] if mode=='Semana' else calendar.Calendar().monthdatescalendar(d.year,d.month)
     grid=[html.Div([html.Div(x,className='weekday') for x in ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']],className='calendar-grid')]
@@ -200,21 +247,21 @@ def vista_calendario(mode, anchor):
                 if feriado:
                     entries.append(html.Div('Feriado: '+feriado, className='day-blocked', title=feriado))
                 if blocked:
-                    text='Día bloqueado' if blocked==set(VENTANAS) else 'Bloqueado: '+' / '.join(j for j in VENTANAS if j in blocked)
+                    text='Día bloqueado' if blocked==set(VENTANAS) else 'Bloqueado: '+' / '.join(jornada_visible(j,compacto=True) for j in VENTANAS if j in blocked)
                     entries.append(html.Div(text,className='day-blocked'))
                 # Las visitas no son enlaces de cliente: abren el detalle operativo.
                 ordered=sorted(rows,key=lambda v:(v['estado']=='Cancelada',v['hora']))
                 for v in ordered[:3]:
-                    prefix=v['ventana_registrada'] or f"{v['hora']} (anterior)"
+                    prefix=jornada_visible(v['ventana_registrada'],compacto=True) if v['ventana_registrada'] else f"{v['hora']} (anterior)"
                     entries.append(html.Button([html.Span(prefix,className='agenda-event-window'),html.Span(v['nombre_completo'],className='agenda-event-name')],
                         id={'type':'open-modal','kind':'visita-detalle','key':f"{v['id_visita']}|calendario"},n_clicks=0,type='button',
-                        className='day-event agenda-event-button'+clase_evento(estado_visita(con,v)),title=f"{prefix} · {v['nombre_completo']} · {estado_visita(con,v)}"))
+                        className='day-event agenda-event-button'+clase_evento(estado_visita(con,v)),title=f"{texto_ventana(con,v)} · {v['nombre_completo']} · {estado_visita(con,v)}"))
                 if len(rows)>3:
                     entries.append(html.Small(f'+{len(rows)-3} visitas',className='agenda-more'))
-                cells.append(html.Div([html.Button(str(day.day),id={'type':'open-modal','kind':'day','key':str(day)},n_clicks=0,type='button',className='calendar-day-link agenda-day-target',title=f'Abrir jornada {day:%d/%m/%Y}'),*entries],
+                cells.append(html.Div([html.Button(str(day.day),id={'type':'open-modal','kind':'day','key':str(day)},n_clicks=0,type='button',className='calendar-day-link agenda-day-target',title=f'Abrir jornada {fecha_visible(day)}'),*entries],
                     className='day-cell agenda-day-cell'+(' other-month' if mode=='Mes' and day.month!=d.month else '')+(' current-day' if day==hoy() else '')+(' fully-blocked' if (blocked | feriado_bloqueos)==set(VENTANAS) else '')+(' agenda-past-day' if day<hoy() else '')))
             grid.append(html.Div(cells,className='calendar-grid'))
-    return [html.H5(f'{MESES[d.month]} {d.year}' if mode=='Mes' else f'Semana {weeks[0][0]:%d/%m} – {weeks[0][-1]:%d/%m}'),*grid]
+    return [html.H5(f'{MESES[d.month]} {d.year}' if mode=='Mes' else f'Semana del {fecha_visible(weeks[0][0])} al {fecha_visible(weeks[0][-1])}'),*grid]
 
 
 # ---------- Vista y callbacks de página ----------
@@ -223,7 +270,8 @@ def calendar_content(mode, anchor):
     from components.calendario import vista_calendario
     return vista_calendario(mode, anchor)
 
-def page_calendar():
+def page_calendar(fecha_inicial=None, clave_navegacion=None):
+    persistencia = clave_navegacion or True
     return [
         title(
             "Calendario",
@@ -238,7 +286,7 @@ def page_calendar():
                                 id="calendar-mode",
                                 options=options(["Mes", "Semana", "Día"]),
                                 value="Día",
-                                persistence=True,
+                                persistence=persistencia,
                                 persistence_type="session",
                                 inline=True,
                                 inputStyle={"marginRight": "5px"},
@@ -247,12 +295,11 @@ def page_calendar():
                             md=5,
                         ),
                         dbc.Col(
-                            dcc.DatePickerSingle(
+                            selector_fecha(
                                 id="calendar-anchor",
-                                date=hoy(),
-                                persistence=True,
+                                date=to_date(fecha_inicial) or hoy(),
+                                persistence=persistencia,
                                 persistence_type="session",
-                                display_format="DD/MM/YYYY",
                             ),
                             md=4,
                         ),

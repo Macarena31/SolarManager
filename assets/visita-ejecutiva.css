@@ -13,7 +13,21 @@
 .visit-preparation-section { border-top:1px solid var(--solar-line); padding-top:12px; }
 .visit-preparation { display:grid; grid-template-columns:1fr 2fr; gap:12px; }
 .visit-actions { display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--solar-line); padding-top:12px; }
-.visit-executive .visit-primary { --bs-btn-color:var(--solar-on-action); --bs-btn-bg:var(--solar-action); --bs-btn-border-color:var(--solar-action); --bs-btn-hover-color:#fff; --bs-btn-hover-bg:var(--solar-hover); --bs-btn-hover-border-color:var(--solar-hover); }
+/* Acción principal de la ficha: prevalece sobre el estilo secundario global. */
+:root .visit-executive .btn.visit-primary {
+    --bs-btn-color:var(--solar-on-action);
+    --bs-btn-bg:var(--solar-action);
+    --bs-btn-border-color:var(--solar-action);
+    --bs-btn-hover-color:var(--solar-on-action);
+    --bs-btn-hover-bg:var(--solar-hover);
+    --bs-btn-hover-border-color:var(--solar-hover);
+    --bs-btn-active-color:var(--solar-on-action);
+    --bs-btn-active-bg:var(--solar-hover);
+    --bs-btn-active-border-color:var(--solar-hover);
+    --bs-btn-disabled-color:var(--solar-on-action);
+    --bs-btn-disabled-bg:var(--solar-action);
+    --bs-btn-disabled-border-color:var(--solar-action);
+}
 .visit-executive .btn-outline-success { --bs-btn-color:var(--solar-action); --bs-btn-border-color:var(--solar-action); --bs-btn-hover-bg:var(--solar-action); --bs-btn-hover-border-color:var(--solar-action); }
 .visit-state { border-radius:20px; padding:6px 12px; font-size:.82rem; font-weight:650; background:var(--solar-soft); color:var(--solar-brand); }
 .visit-state-done { color:var(--solar-done); background:var(--solar-done-bg); }

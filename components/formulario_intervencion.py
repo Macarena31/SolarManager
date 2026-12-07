@@ -48,8 +48,11 @@ def detalle_registrado(mid):
         row=con.execute('SELECT * FROM detalle_intervenciones WHERE mid=?',(mid,)).fetchone()
         if not row: raise ValueError('No existe un registro complementario para esta intervención.')
         r=dict(row); c=get_client(r['cid'],con)
+        from database import notas_manuales
+        notas=notas_manuales(con,mantenimiento=mid)
         from services.recuperacion_simulada import ultimos_efectos
         efectos=[e for e in ultimos_efectos(c['id_instalacion'],con) if e['mid']==mid]
+    from components.comunes import commits_manuales
     checklist=json.loads(r['inspeccion']); m=json.loads(r['mediciones']); acts=json.loads(r['actividades'])
     def medida(x,k):
         if not x or x.get(k) is None:return 'Sin dato'
@@ -65,9 +68,9 @@ def detalle_registrado(mid):
         ], className='visit-summary'),
         html.Div([
             html.Section([html.H6('Actividades'), html.Ul([html.Li(x) for x in acts])], className='visit-section'),
-            html.Section([html.H6('Observaciones'), html.P(r['observacion'] or 'Sin observaciones adicionales.')], className='visit-section'),
+            html.Section([html.H6('Observaciones'), commits_manuales([n for n in notas if n['campo']=='Observación de intervención']) or html.P(r['observacion'] or 'Sin observaciones adicionales.')], className='visit-section'),
         ], className='record-grid'),
-        html.Section([html.H6('Detalle de inspección'), table(['Comprobación','Resultado','Observación'],[[i['texto'],i['resultado'],i['nota'] or '—'] for i in checklist]) if checklist else html.P('No se registró detalle opcional.',className='muted')], className='visit-section record-section'),
+        html.Section([html.H6('Detalle de inspección'), table(['Comprobación','Resultado','Observación'],[[i['texto'],i['resultado'],commits_manuales([n for n in notas if n['campo']==i['texto']]) or i['nota'] or '—'] for i in checklist]) if checklist else html.P('No se registró detalle opcional.',className='muted')], className='visit-section record-section'),
         html.Section([html.H6('Mediciones recuperadas'), table(['Variable','Antes','Después'],[['Instante de muestra',hora(a),hora(b)],*[[label,medida(a,k),medida(b,k)] for label,k in [('Potencia observada (kW)','potencia_observada_kw'),('Potencia esperada (kW)','potencia_esperada_kw'),('Irradiancia (W/m²)','irradiancia_w_m2'),('Rendimiento relativo (%)','rendimiento_pct'),('Comunicación','estado_comunicacion')]]]) if m else html.P('No se indicaron horas reales para recuperar muestras.',className='muted')], className='visit-section record-section'),
         dbc.Alert([html.Strong('Cambios del escenario sintético'),html.Ul([html.Li(f"{e['tipo']} · desde {datetime.fromtimestamp(e['efecto_utc'],ZONA):%d/%m/%Y %H:%M:%S}") for e in efectos]),html.Small('Las nuevas muestras reflejarán estos cambios; el historial permanece intacto.')],color='info') if efectos else None,
         html.Div(html.Small('Las mediciones instantáneas no prueban recuperación sostenida.',className='muted'), className='visit-evidence'),

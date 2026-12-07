@@ -1,131 +1,19 @@
 /* Estado de Gmail sobre la superficie cromática de Prisma Solar. */
-.gmail-estado-grupo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-    white-space: nowrap;
-    min-inline-size: 194px;
-    flex-shrink: 0;
-    align-self: flex-end;
-    margin-bottom: -0.5px;
-}
-
-.gmail-estado {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: 400;
-    padding: 6px 0 5px;
-    border: 0;
-    border-bottom: 1px solid var(--gmail-dot);
-    border-radius: 0;
-    white-space: nowrap;
-    background: transparent;
-    color: #edf5fa;
-    --gmail-dot: #c4d5e2;
-}
-
-.gmail-marca {
-    color: #edf5fa;
-}
-
-.gmail-texto-estado {
-    color: var(--gmail-dot);
-    font-weight: 500;
-}
-
-.gmail-estado::before {
-    content: '';
-    height: 7px;
-    width: 7px;
-    border-radius: 50%;
-    background: var(--gmail-dot);
-    flex: none;
-    margin-right: 2px;
-}
-
-.gmail-conectado {
-    --gmail-dot: #91e1b5;
-}
-
-.gmail-conectando {
-    --gmail-dot: #f4cb73;
-}
-
-.gmail-conectando::before {
-    animation: gmail-pulso 1.5s ease-in-out infinite;
-}
-
-@keyframes gmail-pulso {
-
-    0%,
-    100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: .45;
-    }
-}
-
-@media (prefers-reduced-motion:reduce) {
-    .gmail-conectando::before {
-        animation: none;
-    }
-}
-
-.gmail-sin-configurar {
-    --gmail-dot: #c4d5e2;
-}
-
-.gmail-error {
-    --gmail-dot: #ff9c92;
-}
-
-.gmail-reconectar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: #ff9c92;
-    font: 600 21px/1 system-ui, sans-serif;
-    cursor: pointer;
-    flex: none;
-}
-
-.gmail-reconectar[style*="display: none"],
-.gmail-reconectar[style*="display:none"] {
-    display: inline-flex !important;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-.gmail-reconectar:hover {
-    background: #ffffff20;
-}
-
-.gmail-reconectar:focus-visible {
-    outline: 2px solid var(--solar-sun);
-    outline-offset: 2px;
-}
-
-@media(max-width:900px) {
-    .gmail-estado-grupo {
-        min-inline-size: 0;
-        margin-bottom: 4px;
-    }
-}
-
-@media(max-width:767px) {
-    .gmail-estado {
-        font-size: 11px;
-        padding: 5px 0;
-    }
-}
+.gmail-estado-grupo { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; white-space:nowrap; min-inline-size:194px; flex-shrink:0; align-self:flex-end; margin-bottom:8px; }
+.gmail-estado { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:400; padding:6px 0 5px; border:0; border-bottom:1px solid var(--gmail-dot); border-radius:0; white-space:nowrap; background:transparent; color:#edf5fa; --gmail-dot:#c4d5e2; }
+.gmail-marca { color:#edf5fa; }
+.gmail-texto-estado { color:var(--gmail-dot); font-weight:500; }
+.gmail-estado::before { content:''; height:7px; width:7px; border-radius:50%; background:var(--gmail-dot); flex:none; margin-right:2px; }
+.gmail-conectado { --gmail-dot:#91e1b5; }
+.gmail-conectando { --gmail-dot:#f4cb73; }
+.gmail-conectando::before { animation:gmail-pulso 1.5s ease-in-out infinite; }
+@keyframes gmail-pulso { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+@media (prefers-reduced-motion:reduce) { .gmail-conectando::before { animation:none; } }
+.gmail-sin-configurar { --gmail-dot:#c4d5e2; }
+.gmail-error { --gmail-dot:#ff9c92; }
+.gmail-reconectar { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:0; border-radius:50%; background:transparent; color:#ff9c92; font:600 21px/1 system-ui,sans-serif; cursor:pointer; flex:none; }
+.gmail-reconectar[style*="display: none"], .gmail-reconectar[style*="display:none"] { display:inline-flex !important; visibility:hidden; pointer-events:none; }
+.gmail-reconectar:hover { background:#ffffff20; }
+.gmail-reconectar:focus-visible { outline:2px solid var(--solar-sun); outline-offset:2px; }
+@media(max-width:900px) { .gmail-estado-grupo { min-inline-size:0; margin-bottom:4px; } }
+@media(max-width:767px) { .gmail-estado { font-size:11px; padding:5px 0; } }

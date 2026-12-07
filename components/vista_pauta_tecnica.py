@@ -3,6 +3,7 @@ from urllib.parse import urlencode, quote
 from dash import html
 import dash_bootstrap_components as dbc
 from services.generacion_pautas import pauta
+from services.fechas import fecha_visible, evidencia_fecha_visible
 from services.conocimiento_tecnico import FUENTES
 from config import ROOT
 
@@ -25,8 +26,8 @@ def vista_pauta(key):
         html.Section([html.H6('Preparación'), html.Div([dato('Dificultad de acceso', c.get('dificultad_acceso') or 'Sin dato'), dato('Observaciones de acceso', c.get('observaciones_acceso') or 'Sin observaciones')], className='visit-preparation')], className='visit-section'),
     ]
     if v:
-        body.append(html.Section([html.H6('Visita vinculada'), html.P(f"Visita {v['id_visita']} · {v['fecha']} · {v['ventana']} · {v['motivo']}")], className='visit-section'))
-    body += [html.Section([html.H6('Evidencia original de la visita' if v else 'Evidencia registrada'), html.Div(html.Ul([html.Li(f"{a['tipo_alerta']} · {a['fecha_deteccion']} · {a['descripcion']}") for a in p['alertas']]) if p['alertas'] else html.P('Sin alertas vinculadas. Revisar antecedentes.'), className='visit-evidence')], className='visit-section'), html.Div('Orden propuesto por Solar Manager. No sustituye el manual específico ni los procedimientos de seguridad. Las posibles causas deben verificarse.', className='pauta-safety')]
+        body.append(html.Section([html.H6('Visita vinculada'), html.P(f"Visita {v['id_visita']} · {fecha_visible(v['fecha'])} · {v['ventana']} · {v['motivo']}")], className='visit-section'))
+    body += [html.Section([html.H6('Evidencia original de la visita' if v else 'Evidencia registrada'), html.Div(html.Ul([html.Li(f"{a['tipo_alerta']} · {fecha_visible(a['fecha_deteccion'])} · {evidencia_fecha_visible(a['descripcion'])}") for a in p['alertas']]) if p['alertas'] else html.P('Sin alertas vinculadas. Revisar antecedentes.'), className='visit-evidence')], className='visit-section'), html.Div('Orden propuesto por Solar Manager. No sustituye el manual específico ni los procedimientos de seguridad. Las posibles causas deben verificarse.', className='pauta-safety')]
     grupo=None
     for item in p['items']:
         if grupo!=item['grupo']: grupo=item['grupo']; body.append(html.H6(grupo,className='pauta-group'))

@@ -1,7 +1,16 @@
 """Correos HTML de Solar Manager, sin imágenes externas ni formularios en el correo."""
+from services.nomenclatura_jornadas import jornada_visible
 from html import escape
 from urllib.parse import urlencode, quote
 import unicodedata
+import os
+import re
+import json
+import base64
+from pathlib import Path
+from services.fechas import fecha_visible
+from email.utils import formataddr
+from email.message import EmailMessage
 
 REMITENTE = 'solar.manager.contacto@gmail.com'
 
@@ -29,34 +38,86 @@ def contenido(motivo, remota=False):
     return titulo, problemas
 
 
-def plantilla(*, nombre, motivo, fecha='', jornada='', inicio='', fin='', remota=False, ampliacion=False, token=None, demo=True):
-    titulo, problemas = contenido(motivo, remota)
+# Recursos independientes aprobados; no se requieren servicios externos de imágenes.
+RAIZ = Path(__file__).resolve().parents[1] / 'resources' / 'correos'
+IMAGENES = {'logo': 'logo.png', 'refraccion': 'refraccion.png'}
+
+
+def direccion_publica(c):
+    calle = ' '.join(str(c.get(k) or '').strip() for k in ('calle','numero_sintetico')).strip()
+    return ', '.join(str(x) for x in (calle,c.get('comuna')) if x) or 'Instalación registrada en ficha'
+
+
+def _reemplazar(texto, datos, html=False):
+    def sub(m):
+        k=m.group(1)
+        if k not in datos: raise ValueError(f'Variable de correo sin resolver: {k}')
+        v=str(datos[k])
+        return escape(v,quote=True) if html else v
+    return re.sub(r'\{\{([a-z_]+)\}\}',sub,texto)
+
+
+def _enlace(token, comando=None):
+    if not token: return '#'
+    asunto = f'SM-RESP {token} {comando}' if comando else f'Re: Solar Manager [SM-{token}]'
+    body = comando or ''
+    return 'mailto:'+quote(REMITENTE,safe='@')+'?'+urlencode({'subject':asunto,'body':body},quote_via=quote)
+
+
+def datos_ventana(fecha,jornada,inicio,fin):
+    return dict(fecha_visita=fecha_visible(fecha), jornada=jornada_visible(jornada), horario=f'{inicio}–{fin}')
+
+
+def renderizar(codigo, *, nombre, motivo='', fecha='', jornada='', inicio='', fin='', direccion='', anterior=None, token=None, preview=False, ampliacion=False):
+    catalogo=json.loads((RAIZ/'catalogo.json').read_text(encoding='utf-8'))
+    item=next(x for x in catalogo if x['codigo']==codigo)
+    titulo, problemas=contenido(motivo,codigo=='C07')
+    # Solo textos públicos conocidos: nunca incluir notas internas o motivos libres literalmente.
+    datos=dict(nombre_cliente=nombre, direccion_instalacion=direccion or 'Instalación registrada en ficha', motivo_breve=titulo, motivo_cliente=' '.join(x[1] for x in problemas),
+        verificacion_cliente='Compruebe únicamente si su conexión habitual a Internet funciona. Indíquenos si se restableció la comunicación de la instalación, si el problema persiste o si necesita que le contactemos.',
+        telefono_contacto=os.environ.get('SOLAR_TELEFONO_SERVICIO','').strip() or REMITENTE,
+        url_aceptar=_enlace(token,'SI'),url_rechazar=_enlace(token,'NO'),url_responder=_enlace(token))
+    if codigo!='C07': datos.update(datos_ventana(fecha,jornada,inicio,fin))
+    if anterior:
+        a=datos_ventana(**anterior)
+        datos.update(fecha_anterior=a['fecha_visita'],jornada_anterior=a['jornada'],horario_anterior=a['horario'])
+    for key,fn in IMAGENES.items():
+        datos[key+'_src']='data:image/png;base64,'+base64.b64encode((RAIZ/'recursos'/fn).read_bytes()).decode('ascii') if preview else 'cid:solar-'+key
+    asunto='Solar Manager | '+_reemplazar(item['asunto_propuesto'],datos)+(f' [SM-{token}]' if token else '')
+    texto=(RAIZ/item['texto']).read_text(encoding='utf-8')
+    html=(RAIZ/item['html']).read_text(encoding='utf-8')
+    # El teléfono del diseño es provisional. Usar contacto real configurado o el correo de servicio.
+    if datos['telefono_contacto']==REMITENTE:
+        for old,new in [('al siguiente número:', 'por correo electrónico:'),('al {{telefono_contacto}}','por correo a {{telefono_contacto}}')]:
+            texto=texto.replace(old,new); html=html.replace(old,new)
     if ampliacion:
-        titulo = 'Actualización de su visita técnica'
-    subject = 'Solar Manager | ' + titulo + (f' [SM-{token}]' if token else '')
-    pregunta = ('¿Ha recuperado la comunicación de su inversor?' if remota else
-                '¿Acepta incorporar estas actividades a la visita ya acordada?' if ampliacion else
-                '¿Confirma su disponibilidad para esta jornada?')
-    opciones = [('SI','Sí, volvió la conexión' if remota else 'Sí, confirmo','#176F53'),('NO','No, sigue sin conexión' if remota else 'No estoy disponible','#52616B'),('CONTACTARME','Prefiero que me contacten','#315B79')]
-    intro = 'Le contactamos desde Solar Manager, el servicio de seguimiento y mantención de su instalación fotovoltaica.'
-    if remota:
-        bloque = 'Por favor, compruebe únicamente si su conexión habitual a Internet funciona. No manipule el inversor ni las conexiones eléctricas. Si necesita ayuda, solicite que le contactemos.'
-    else:
-        bloque = f'Fecha propuesta: {fecha}\nJornada: {jornada}, entre {inicio} y {fin}\nLa hora exacta dependerá de los trabajos y traslados de la jornada.'
-        if ampliacion:
-            bloque += '\nSu visita original se mantiene mientras coordinamos esta actualización.'
-    plain = '\n\n'.join([f'Estimado/a {nombre}:',intro,*[a+'\n'+b for a,b in problemas],bloque,pregunta,'Responda a este correo escribiendo SI, NO o CONTACTARME en la primera línea.','Equipo Solar Manager · Gestión fotovoltaica', 'Demostración académica · datos sintéticos.' if demo else ''])
-    def boton(code,label,color):
-        if token:
-            # Abre el cliente de correo configurado, sin confirmar hasta que el cliente envíe.
-            href = 'mailto:' + quote(REMITENTE, safe='@') + '?' + urlencode(
-                {'subject': f'SM-RESP {token} {code}', 'body': code},
-                quote_via=quote,
-            )
-            return f'<a href="{escape(href,quote=True)}" style="display:block;text-decoration:none;background:{color};color:#fff;padding:13px 16px;border-radius:6px;font-weight:bold;text-align:center;font-size:15px">{escape(label)}</a>'
-        return f'<span style="display:block;background:{color};color:#fff;padding:13px 16px;border-radius:6px;font-weight:bold;text-align:center;font-size:15px">{escape(label)}</span>'
-    items = ''.join(f'<tr><td style="padding:12px 15px;border-left:3px solid #D5A13E;background:#F5F7F5"><strong style="color:#214D42">{escape(a)}</strong><br><span style="font-size:15px">{escape(b)}</span></td></tr><tr><td height="8"></td></tr>' for a,b in problemas)
-    buttons = ''.join(f'<tr><td style="padding:4px 0">{boton(*o)}</td></tr>' for o in opciones)
-    texto_fecha = escape(bloque).replace('\n','<br>')
-    html = f'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#EFF3F1;color:#273A35;font-family:Arial,sans-serif;font-size:16px;line-height:1.55"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#EFF3F1"><tr><td align="center" style="padding:18px 8px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#fff;border:1px solid #D8E2DD;border-radius:12px;overflow:hidden"><tr><td style="background:#164D3D;color:#fff;padding:23px 26px"><div style="font-size:23px;font-weight:bold"><span style="color:#F1C45A">&#9728;</span> Solar Manager</div><div style="font-size:13px;color:#D7E9DF">GESTIÓN FOTOVOLTAICA</div></td></tr><tr><td style="padding:24px 26px 28px"><div style="font-size:12px;letter-spacing:1px;color:#667E73;text-transform:uppercase">Servicio técnico</div><h1 style="font-size:23px;line-height:1.3;margin:8px 0 20px;color:#164D3D">{escape(titulo)}</h1><p>Estimado/a {escape(nombre)}:</p><p>{escape(intro)}</p><h2 style="font-size:17px;color:#164D3D;margin:24px 0 10px">¿Qué hemos detectado?</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0">{items}</table><h2 style="font-size:17px;color:#164D3D;margin:22px 0 10px">{'¿Qué necesitamos verificar?' if remota else 'Propuesta de atención'}</h2><div style="padding:14px 16px;background:#E7F0EB;border:1px solid #D5E3DB;border-radius:7px">{texto_fecha}</div><h2 style="font-size:18px;color:#164D3D;margin:24px 0 10px">{escape(pregunta)}</h2><table role="presentation" width="100%" cellspacing="0" cellpadding="0">{buttons}</table><p style="color:#60716A;font-size:13px;margin-top:12px">Al seleccionar una opción se abrirá su aplicación de correo, si está configurada. Envíe el mensaje preparado desde la misma cuenta que recibió esta solicitud. Si no se abre, pulse Responder en este correo y escriba SI, NO o CONTACTARME en la primera línea, sin cambiar el asunto.</p><p>Gracias por su colaboración.<br><strong>Equipo Solar Manager</strong></p></td></tr><tr><td style="border-top:1px solid #D8E2DD;background:#F7F9F7;padding:16px 26px;color:#60716A;font-size:12px">Solar Manager · Gestión fotovoltaica<br>{escape(REMITENTE)}{'<br>Demostración académica · datos sintéticos.' if demo else ''}</td></tr></table></td></tr></table></body></html>'''
-    return subject, plain, html
+        if codigo=='C01':
+            texto=texto.replace('Propuesta de visita técnica','Propuesta de ampliación de visita técnica').replace('Le proponemos la siguiente jornada de atención:','Su visita original se mantiene mientras coordinamos la ampliación de actividades en la siguiente jornada:')
+            html=html.replace('Propuesta de visita técnica','Propuesta de ampliación de visita técnica').replace('Le proponemos la siguiente jornada de atención:','Su visita original se mantiene mientras coordinamos la ampliación de actividades en la siguiente jornada:')
+            asunto='Solar Manager | Propuesta de ampliación de visita técnica'+(f' [SM-{token}]' if token else '')
+        elif codigo=='C02':
+            texto=texto.replace('su visita técnica ha quedado confirmada','la ampliación de su visita técnica ha quedado confirmada')
+            html=html.replace('su visita técnica ha quedado confirmada','la ampliación de su visita técnica ha quedado confirmada')
+            asunto='Solar Manager | Ampliación de visita confirmada'
+    if codigo in ('C01','C05','C07'):
+        ayuda=('Si el botón no abre su correo, responda a este mensaje sin cambiar el asunto. Escriba SI (conectividad restablecida), NO (persiste el problema) o CONTACTARME en la primera línea.' if codigo=='C07' else 'Al pulsar un botón se abre un mensaje de correo que debe enviar. También puede responder a este correo sin cambiar el asunto, escribiendo SI, NO o CONTACTARME en la primera línea.')
+        texto=texto.replace('Atentamente,',ayuda+'\n\nAtentamente,')
+        # Inserción al lado de la firma, sin cambiar la estructura aprobada.
+        html=html.replace('Atentamente,',escape(ayuda)+'<br><br>Atentamente,',1)
+    return asunto,_reemplazar(texto,datos),_reemplazar(html,datos,True)
+
+
+def plantilla(*, nombre, motivo, fecha='', jornada='', inicio='', fin='', remota=False, ampliacion=False, token=None, demo=True, direccion='', anterior=None, preview=False):
+    codigo='C07' if remota else 'C05' if anterior and not ampliacion else 'C01'
+    return renderizar(codigo,nombre=nombre,motivo=motivo,fecha=fecha,jornada=jornada,inicio=inicio,fin=fin,direccion=direccion,anterior=anterior,token=token,preview=preview,ampliacion=ampliacion)
+
+
+def mensaje_mime(destino, asunto, texto, html, mid):
+    msg=EmailMessage()
+    msg['From']=formataddr(('Solar Manager',REMITENTE)); msg['To']=destino; msg['Subject']=asunto; msg['Message-ID']=mid; msg['Reply-To']=REMITENTE
+    msg.set_content(texto); msg.add_alternative(html,subtype='html')
+    parte=msg.get_payload()[-1]
+    for key,fn in IMAGENES.items():
+        if 'cid:solar-'+key in html:
+            parte.add_related((RAIZ/'recursos'/fn).read_bytes(),maintype='image',subtype='png',cid='<solar-'+key+'>',filename=fn,disposition='inline')
+    return msg

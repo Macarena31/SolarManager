@@ -1,4 +1,5 @@
 """Gmail SMTP/IMAP de una cuenta dedicada; credencial recuperada del almacén de Windows al iniciar."""
+from services.nomenclatura_jornadas import jornada_visible
 from datetime import datetime, timezone, timedelta
 from email import policy
 from email.message import EmailMessage
@@ -20,7 +21,7 @@ from services.fechas import hoy, to_date
 from services.capacidad_jornadas import ventana, validar
 from services.gestion_comunicaciones import preparar_esquema, solicitud_pendiente, es_remota, resolver
 from services.centro_notificaciones import publicar
-from services.plantillas_correo_solar import REMITENTE, plantilla
+from services.plantillas_correo_solar import REMITENTE, plantilla, direccion_publica, mensaje_mime
 
 LOG=logging.getLogger(__name__)
 _AUTH=None
@@ -117,15 +118,23 @@ def _datos(con,r):
     remota=es_remota(con,r['id'])
     if remota: ini=fin=''
     else: _,ini,fin,_=ventana(con,to_date(r['fecha']),r['jornada'])
-    data=dict(nombre=c['nombre_completo'],motivo=r['motivo'],fecha=to_date(r['fecha']).strftime('%d/%m/%Y'),jornada=r['jornada'],inicio=ini,fin=fin,remota=remota,ampliacion=bool(r['anterior']))
+    data=dict(nombre=c['nombre_completo'],motivo=r['motivo'],fecha=r['fecha'],jornada=r['jornada'],inicio=ini,fin=fin,remota=remota,direccion=direccion_publica(c))
+    if r['anterior'] and not remota:
+        from services.confirmacion_visitas import datos_visita_anterior
+        anterior=datos_visita_anterior(con,r['anterior'])
+        if anterior:
+            data['anterior']=anterior
+            data['ampliacion']=(to_date(anterior['fecha'])==to_date(r['fecha']) and anterior['jornada']==r['jornada'] and anterior['inicio']==ini)
     aids=[x[0] for x in con.execute('SELECT aid FROM solicitud_casos WHERE sid=? ORDER BY aid',(r['id'],))]
-    firma=hashlib.sha256(json.dumps([r['cid'],r['fecha'],r['jornada'],r['duracion'],r['motivo'],r['canal'],r['anterior'],ini,fin,aids],ensure_ascii=False).encode()).hexdigest()
+    # Todos los tokens Gmail anteriores se firmaban con canal Correo. El canal de
+    # seguimiento no forma parte de las condiciones que acepta el cliente.
+    firma=hashlib.sha256(json.dumps([r['cid'],r['fecha'],r['jornada'],r['duracion'],r['motivo'],'Correo',r['anterior'],ini,fin,aids],ensure_ascii=False).encode()).hexdigest()
     return data,firma
 
 
 def vista_previa(con,r):
     data,_=_datos(con,r)
-    return plantilla(**data)
+    return plantilla(**data,preview=True)
 
 
 def estado_envios(con,sid):
@@ -149,15 +158,18 @@ def enviar(sid,destino):
     with connection() as con:
         con.execute('BEGIN IMMEDIATE'); preparar_esquema(con); esquema_gmail(con)
         r=solicitud_pendiente(con,sid)
-        if r['canal']!='Correo': raise ValueError('La solicitud no utiliza correo.')
-        if not es_remota(con,sid): validar(con,r['fecha'],r['jornada'],r['cid'],r['duracion'],r['anterior'])
+        if not es_remota(con,sid):
+            from services.capacidad_jornadas import excepciones_solicitud, validar_visita_vigente
+            validar_visita_vigente(con,r['cid'],r['anterior'])
+            validar(con,r['fecha'],r['jornada'],r['cid'],r['duracion'],r['anterior'],excepciones=excepciones_solicitud(r))
+            if r['anterior'] and not con.execute("SELECT 1 FROM agenda WHERE id_visita=? AND estado='Confirmada' AND id_cliente=?",(r['anterior'],r['cid'])).fetchone():
+                raise ValueError('La visita original ya no está confirmada.')
         data,firma=_datos(con,r)
         if con.execute("SELECT 1 FROM gmail_envios WHERE sid=? AND estado IN ('Enviado','Preparado','Incierto')",(sid,)).fetchone():
-            raise ValueError('Ya hay un envío de esta solicitud. Revisa su estado antes de volver a contactar; editar la solicitud invalida el correo anterior.')
+            raise ValueError('Ya hay un envío de esta solicitud. Revisa su estado antes de volver a contactar; modificar las condiciones de la propuesta invalida el correo anterior.')
         subject,plain,html=plantilla(**data,token=token)
         con.execute('INSERT INTO gmail_envios VALUES (?,?,?,?,?,?,?,?,?)',(token,sid,destino,firma,subject,mid,'Preparado',_ahora(),''))
-    msg=EmailMessage(); msg['From']=formataddr(('Solar Manager',REMITENTE)); msg['To']=destino; msg['Subject']=subject; msg['Message-ID']=mid; msg['Reply-To']=REMITENTE
-    msg.set_content(plain); msg.add_alternative(html,subtype='html')
+    msg=mensaje_mime(destino,subject,plain,html,mid)
     # No mantener una transacción SQLite abierta durante la conexión externa.
     enviado=False
     try:
@@ -211,9 +223,13 @@ def aplicar_respuesta(con,info):
     if con.execute('SELECT 1 FROM gmail_respuestas WHERE clave=? OR (token=? AND comando=?)',(key,token,cmd)).fetchone():return False
     r=con.execute('SELECT * FROM jornada_solicitudes WHERE id=?',(e['sid'],)).fetchone()
     if not r:return False
-    _,firma=_datos(con,r)
     titulo='Respuesta de cliente'; severidad='warning'; detalle=''; resultado='Requiere revisión'
-    if e['estado'] not in ('Enviado','Incierto','Preparado') or r['estado']!='Pendiente' or firma!=e['firma']:
+    vigente=e['estado'] in ('Enviado','Incierto','Preparado') and r['estado']=='Pendiente'
+    if vigente:
+        _,firma=_datos(con,r)
+        vigente=firma==e['firma']
+    if not vigente:
+        titulo='Respuesta a propuesta anterior'; resultado='Obsoleta'
         detalle='Llegó una respuesta a una propuesta anterior o ya gestionada. No se modificó la agenda.'
     elif cmd=='CONTACTARME':
         titulo='Cliente solicita contacto'; detalle='El cliente pidió que le contactemos. La solicitud permanece pendiente.'; resultado='Solicita contacto'
@@ -224,7 +240,7 @@ def aplicar_respuesta(con,info):
         answer=('Conectividad restablecida' if cmd=='SI' else 'Persiste el problema') if remote else ('Aceptada' if cmd=='SI' else 'Rechazada')
         con.execute('SAVEPOINT gmail_resolver')
         try:
-            vid=resolver(con,r['id'],answer,'Respuesta recibida por Gmail.',destino_confirmacion=origin)
+            vid=resolver(con,r['id'],answer,'Respuesta recibida por Gmail.',destino_confirmacion=origin,canal_contacto="Correo",manual=False)
         except (ValueError,TypeError) as exc:
             con.execute('ROLLBACK TO gmail_resolver'); con.execute('RELEASE gmail_resolver')
             titulo='Respuesta recibida · revisar jornada'; detalle=f'El cliente respondió {cmd}. No se pudo aplicar automáticamente: {exc}'
@@ -234,7 +250,7 @@ def aplicar_respuesta(con,info):
             if remote:
                 titulo='Respuesta sobre conectividad'; detalle=f'{answer}, según el cliente. Verificar telemetría; no se cierra automáticamente la anomalía.'
             elif vid:
-                titulo='Visita aceptada'; detalle=f"Visita {vid} confirmada para {to_date(r['fecha']):%d/%m/%Y}, jornada de {r['jornada'].lower()}."
+                titulo='Visita aceptada'; detalle=f"Visita {vid} confirmada para {to_date(r['fecha']):%d/%m/%Y}, {jornada_visible(r['jornada'])}."
             else:
                 titulo='Visita no aceptada'; detalle='El cliente no puede recibir la visita en la jornada propuesta. Coordinar otra alternativa.'
     con.execute('INSERT INTO gmail_respuestas VALUES (?,?,?,?,?,?)',(key,token,cmd,_ahora(),resultado,detalle))
@@ -294,6 +310,8 @@ def iniciar_receptor(password=None):
                 consultar()
                 from services.confirmacion_visitas import procesar_confirmaciones
                 procesar_confirmaciones(password, _smtp)
+                from services.confirmacion_visitas import procesar_avisos
+                procesar_avisos(password, _smtp)
                 _estado = 'conectado'
                 _status = 'Gmail conectado · recepción automática activa.'
             except Exception as exc:

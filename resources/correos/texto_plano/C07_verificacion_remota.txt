@@ -1,0 +1,23 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Solicitud de verificación remota
+
+Estimado/a {{nombre_cliente}}:
+
+{{motivo_cliente}}
+
+Para orientar la revisión técnica, necesitamos solicitarle la siguiente información:
+
+{{verificacion_cliente}}
+
+Instalación: {{direccion_instalacion}}
+
+No es necesario manipular equipos, conexiones eléctricas ni acceder a lugares de difícil acceso. Si no puede realizar la comprobación de forma segura, indíquenoslo en su respuesta.
+
+Responder por correo: {{url_responder}}
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

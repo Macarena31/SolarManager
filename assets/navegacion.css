@@ -1,1 +1,95 @@
-.context-link{border:0;background:transparent;color:var(--solar-action);text-align:left;padding:0;font:inherit;font-weight:600;cursor:pointer;max-width:100%;white-space:normal}.context-link:hover{text-decoration:underline;color:var(--solar-hover)}.context-link:focus-visible,.calendar-day-link:focus-visible{outline:2px solid var(--solar-action);outline-offset:2px}.address-link{font-weight:400}.calendar-day-link{border:0;background:transparent;color:inherit;font-weight:700;text-align:left;padding:0 4px;cursor:pointer}.day-cell{cursor:default}.day-event .context-link{font-size:inherit;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;max-width:100%;vertical-align:middle}.day-event{white-space:normal}
+.context-link {
+    border: 0;
+    background: transparent;
+    color: var(--solar-action);
+    text-align: left;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 100%;
+    white-space: normal
+}
+
+.context-link:hover {
+    text-decoration: underline;
+    color: var(--solar-hover)
+}
+
+.context-link:focus-visible,
+.calendar-day-link:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px
+}
+
+/* =============================================================
+   PRISMA SOLAR | COLOR DE DIRECCIONES (editar solo aquí)
+   Dorado solar de texto: versión oscura del acento #EFC574.
+   Alternativas claro / oscuro:
+     Cobalto técnico: #285AA6 / #90B8F5
+     Cobre envejecido: #92634F / #DBAA94
+     Dorado mineral: #806329 / #E5C17D
+   El popup Leaflet conserva superficie blanca: usa la versión clara.
+   ============================================================= */
+:root {
+    --solar-address-light: #65458C;
+    --solar-address-hover-light: #493168;
+    --solar-address-dark: #BDA5E3;
+    --solar-address-hover-dark: #D6C4F4;
+    --solar-address: var(--solar-address-light);
+    --solar-address-hover: var(--solar-address-hover-light);
+}
+
+:root[data-solar-mode="dark"] {
+    --solar-address: var(--solar-address-dark);
+    --solar-address-hover: var(--solar-address-hover-dark);
+}
+
+.context-link.address-link {
+    font-weight: 400;
+    color: var(--solar-address);
+}
+
+.context-link.address-link:hover {
+    color: var(--solar-address-hover);
+}
+
+.context-link.address-link:focus-visible {
+    outline-color: var(--solar-address);
+}
+
+/* modales-ux.css fuerza el color de los context-link con !important. */
+.modal .context-link.address-link {
+    color: var(--solar-address) !important;
+}
+
+.modal .context-link.address-link:hover {
+    color: var(--solar-address-hover) !important;
+}
+
+.calendar-day-link {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    text-align: left;
+    padding: 0 4px;
+    cursor: pointer
+}
+
+.day-cell {
+    cursor: default
+}
+
+.day-event .context-link {
+    font-size: inherit;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    max-width: 100%;
+    vertical-align: middle
+}
+
+.day-event {
+    white-space: normal
+}

@@ -66,6 +66,7 @@ def init_db():
                     "La base integrada existe pero no tiene el esquema esperado. Renómbrala para conservarla y vuelve a ejecutar."
                 )
             migrar(c)
+            esquema_notas(c)
         return
     missing = [
         str(DATA / (t + ".csv")) for t in FILES if not (DATA / (t + ".csv")).is_file()
@@ -102,6 +103,7 @@ def init_db():
             c.execute("CREATE TABLE sm_metadata (version INTEGER)")
             c.execute("INSERT INTO sm_metadata VALUES (1)")
             migrar(c)
+            esquema_notas(c)
         temp.replace(DB)
     except Exception:
         if temp.exists():
@@ -126,7 +128,59 @@ def insert(con, table, values):
     con.execute(sql, tuple(values.values()))
 
 
-def event(con, cid, iid, fecha, category, title, detail, source=None):
+def esquema_notas(con):
+    columnas_evento = {r[1] for r in con.execute("PRAGMA table_info(bitacora)")}
+    if columnas_evento and "registrada" not in columnas_evento:
+        con.execute("ALTER TABLE bitacora ADD COLUMN registrada TEXT")
+    columnas = {r[1] for r in con.execute('PRAGMA table_info(contactos)')}
+    if columnas:
+        for k,t in [('sid','INTEGER'),('vid','TEXT'),('registrada','TEXT'),('origen_registro','TEXT')]:
+            if k not in columnas:
+                con.execute(f'ALTER TABLE contactos ADD COLUMN {k} {t}')
+        con.execute('CREATE INDEX IF NOT EXISTS ix_contactos_sid ON contactos(sid)')
+    con.execute("""CREATE TABLE IF NOT EXISTS bitacora_notas (
+        id INTEGER PRIMARY KEY, evento TEXT NOT NULL, registrada TEXT NOT NULL,
+        campo TEXT NOT NULL, texto TEXT NOT NULL, sid INTEGER, vid TEXT,
+        contacto TEXT, mantenimiento TEXT, alerta TEXT,
+        FOREIGN KEY(evento) REFERENCES bitacora(id_evento))""")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_notas_evento ON bitacora_notas(evento)")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_notas_sid ON bitacora_notas(sid)")
+    con.execute("CREATE INDEX IF NOT EXISTS ix_notas_vid ON bitacora_notas(vid)")
+
+
+def notas_manuales(con, *, evento=None, cid=None, sid=None, vid=None, contacto=None, mantenimiento=None, alerta=None):
+    # Do not migrate on reads; a pre-existing database remains readable.
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bitacora_notas'").fetchone():
+        return []
+    clauses, params = [], []
+    for col, value in [('n.evento', evento), ('b.id_cliente', cid), ('n.sid', sid),
+                       ('n.vid', vid), ('n.contacto', contacto), ('n.mantenimiento', mantenimiento), ('n.alerta', alerta)]:
+        if value is not None:
+            if col == 'n.vid' and con.execute("SELECT 1 FROM sqlite_master WHERE name='jornada_solicitudes'").fetchone():
+                clauses.append("(n.vid=? OR n.sid IN (SELECT id FROM jornada_solicitudes WHERE visita=? AND estado='Aceptada'))")
+                params.extend([value, value])
+            else:
+                clauses.append(col+'=?'); params.append(value)
+    if not clauses:
+        raise ValueError('Indica el contexto de las notas.')
+    return [dict(r) for r in con.execute("SELECT n.*,b.titulo,b.categoria,b.id_origen FROM bitacora_notas n JOIN bitacora b ON b.id_evento=n.evento WHERE "+' AND '.join(clauses)+" ORDER BY n.registrada DESC,n.id DESC", params)]
+
+
+def instante_registro():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/Santiago")).isoformat(timespec="seconds")
+
+
+def contactos_solicitud(con, sid):
+    if 'sid' not in {r[1] for r in con.execute('PRAGMA table_info(contactos)')}:
+        return []
+    return [dict(r) for r in con.execute('SELECT * FROM contactos WHERE sid=? ORDER BY registrada DESC,id_contacto DESC',(sid,))]
+
+
+def event(con, cid, iid, fecha, category, title, detail, source=None, *, manuales=(), sid=None, vid=None, contacto=None, mantenimiento=None, alerta=None):
+    esquema_notas(con)
+    registrada = instante_registro()
     eid = new_id(con, "bitacora", "id_evento", "EVT", 5)
     insert(
         con,
@@ -140,8 +194,13 @@ def event(con, cid, iid, fecha, category, title, detail, source=None):
             titulo=title,
             detalle=detail,
             id_origen=source or eid,
+            registrada=registrada,
         ),
     )
+    notas = [(str(campo), str(texto)) for campo, texto in manuales if texto is not None and str(texto).strip()]
+    if notas:
+        con.executemany("INSERT INTO bitacora_notas(evento,registrada,campo,texto,sid,vid,contacto,mantenimiento,alerta) VALUES (?,?,?,?,?,?,?,?,?)",
+            [(eid,registrada,campo,texto,sid,vid,contacto,mantenimiento,alerta) for campo,texto in notas])
     return eid
 
 

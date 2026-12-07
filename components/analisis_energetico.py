@@ -3,7 +3,7 @@
 from config import INICIO
 from dash import Input
 from dash import Output
-from components.comunes import client_options
+from components.comunes import client_options, selector_rango_fechas
 import dash_bootstrap_components as dbc
 from dash import dcc
 from services.perfiles import direccion
@@ -37,15 +37,11 @@ def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False, tab_actual
     tab_inicial = tab_actual if tab_actual in ("vivo", "individual", "criterios") else ("vivo" if abrir_vivo or not cid else "individual")
     return [
         html.Div([home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones"), opener("regresar-caso", caso, "Volver al caso", outline=True)] if caso else [home_link("volver-rec|" + str(retorno), "← Volver a recomendaciones")], className="d-flex gap-3 mb-2") if retorno is not None else html.Div(),
-        title(
-            "Análisis energético",
-            "Consulta el rendimiento de una instalación y la evidencia de sus problemas.",
-        ),
         html.Div(
-            [html.Label("Instalación · monitoreo y análisis", className="small muted"),
+            [html.Label("Instalación", className="prisma-monitor-label", htmlFor="monitor-client"),
              dcc.Dropdown(id="monitor-client", options=o, value=elegido,
                           clearable=False, searchable=True, className="solar-busqueda-cliente")],
-            id="monitor-selector-comun", className="mb-3",
+            id="monitor-selector-comun", className="prisma-monitor-selector",
         ),
         dbc.Tabs(
             [
@@ -53,37 +49,24 @@ def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False, tab_actual
                 dbc.Tab(
                     panel(
                         [
-                            dbc.Row(
-                                [
-                                    dbc.Col(
-                                        [
-                                            html.Label(
-                                                "Período de análisis",
-                                                className="small muted",
-                                            ),
-                                            dcc.DatePickerRange(
-                                                id="monitor-range",
-                                                start_date=INICIO,
-                                                end_date=cierre,
-                                                min_date_allowed=INICIO,
-                                                max_date_allowed=cierre,
-                                                display_format="DD/MM/YYYY",
-                                            ),
-                                        ],
-                                        md=6,
-                                    ),
-                                ],
-                                className="g-2",
+                            html.Div(
+                                [html.Label("Período de análisis", className="prisma-individual-periodo-label"),
+                                 selector_rango_fechas(
+                                     id="monitor-range", start_date=INICIO,
+                                     end_date=cierre, min_date_allowed=INICIO,
+                                     max_date_allowed=cierre,
+                                 )],
+                                className="prisma-individual-periodo",
                             ),
-                            html.Div(id="monitor-content", className="mt-3"),
-                        ]
+                            html.Div(id="monitor-content", className="prisma-individual-contenido"),
+                        ], extra="prisma-individual"
                     ),
                     label="Análisis de instalación",
                     tab_id="individual",
                 ),
                 dbc.Tab(
                     exploration_panel(),
-                    label="Configurar detección",
+                    label="Evaluación del detector",
                     tab_id="criterios",
                 ),
             ],
@@ -92,9 +75,43 @@ def page_monitor(cid=None, retorno=None, caso=None, abrir_vivo=False, tab_actual
         ),
     ]
 
+def _individual_identidad(cid, c):
+    return html.Div(
+        [link_cliente(cid, c["nombre_completo"], "monitor"),
+         html.Div(link_direccion(c["id_instalacion"], direccion(
+             c.get("calle"), c.get("numero_sintetico"), c.get("comuna")
+         ), "monitor"), className="prisma-individual-direccion")],
+        className="prisma-individual-identidad",
+    )
+
+
+def _individual_kpi(label, value, sub=""):
+    return html.Div([html.Div(label, className="prisma-individual-kpi-label"),
+                     html.Div(str(value), className="kpi"),
+                     html.Div(sub, className="prisma-individual-nota") if sub else None],
+                    className="prisma-individual-kpi")
+
+
+def _individual_figura(fig, *, altura):
+    """Formato local: no cambia datos, formas ni reglas de detección."""
+    fig.update_layout(
+        height=altura, autosize=True, separators=",.",
+        font=dict(family="Segoe UI, Arial, sans-serif", size=14),
+        margin=dict(l=55, r=20, t=15, b=65),
+        legend=dict(orientation="h", x=0, y=-.19, yanchor="top", font=dict(size=14)),
+    )
+    # Fechas numéricas inequívocas en español, también al ampliar el gráfico.
+    fig.update_xaxes(tickformat="%d/%m/%Y", hoverformat="%d/%m/%Y", automargin=True)
+    fig.update_yaxes(automargin=True)
+    for trace in fig.data:
+        trace.hovertemplate = "%{x|%d/%m/%Y}<br>%{y:.2f}<extra>%{fullData.name}</extra>"
+    return dcc.Graph(figure=fig, config={"displayModeBar": False},
+                     className="prisma-individual-plot", responsive=True, style={"height": f"{altura}px"})
+
+
 def monitor_content(cid, start, end, perdida=15, dias=3):
     if not cid:
-        return empty("Selecciona un cliente.")
+        return html.Div(empty("Selecciona un cliente."), className="prisma-individual-seccion")
     c = get_client(cid)
     iid = c["id_instalacion"]
     hist = read_filtered("monitoreo", installation=iid)
@@ -115,14 +132,15 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
         else:
             mensaje = [html.Strong("Sin historial energético diario."),
                        html.Div("No hay jornadas consolidadas para esta instalación. Revisa el estado del monitoreo.")]
-        return [link_cliente(cid, c["nombre_completo"], "monitor"),
-                dbc.Alert(mensaje, color="light", className="mt-3")]
+        return [_individual_identidad(cid, c),
+                html.Div(mensaje, className="prisma-individual-estado prisma-individual-seccion")]
     hist["fecha"] = pd.to_datetime(hist.fecha).dt.normalize()
     cierre = ultimo_dia_monitoreo()
     start, end = pd.Timestamp(start or INICIO), pd.Timestamp(end or cierre)
     m = hist[hist.fecha.between(start, end)].sort_values("fecha")
     if m.empty:
-        return empty("No hay registros en el período seleccionado.")
+        return [_individual_identidad(cid, c),
+                html.Div(empty("No hay registros en el período seleccionado."), className="prisma-individual-seccion")]
     v = m[m.energia_observada_kwh.notna() & m.energia_esperada_kwh.notna()]
     expected = v.energia_esperada_kwh.sum()
     observed = v.energia_observada_kwh.sum()
@@ -137,24 +155,17 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
         signals = "; ".join(
             f"{r.tipo_alerta}: {r.dias} días consecutivos" for r in closure.itertuples()
         )
-        status = dbc.Alert(
-            [
-                html.Strong("Requiere revisión al cierre del historial. "),
-                signals + ". ",
-                html.Span("Consulta Recomendaciones para decidir la acción."),
-            ],
-            color="warning",
-        )
+        status = [html.Strong("Requiere revisión al cierre del historial."),
+                  html.Div(signals + ". Consulta Recomendaciones para decidir la acción.")]
+        status_class = "prisma-individual-revision"
     elif last.fecha != pd.Timestamp(cierre) or pd.isna(last.energia_observada_kwh):
-        status = dbc.Alert(
-            "Información insuficiente para confirmar el estado al cierre del historial.",
-            color="secondary",
-        )
+        status = [html.Strong("Información insuficiente"),
+                  html.Div("No se puede confirmar el estado al cierre del historial.")]
+        status_class = "prisma-individual-insuficiente"
     else:
-        status = dbc.Alert(
-            "Sin episodios energéticos vigentes al cierre del historial según el criterio aplicado. Esto no garantiza ausencia de fallas.",
-            color="light",
-        )
+        status = [html.Strong("Sin episodios energéticos vigentes"),
+                  html.Div("Al cierre del historial según el criterio aplicado. Esto no garantiza ausencia de fallas.")]
+        status_class = "prisma-individual-neutro"
     selected = eps[eps.inicio.le(end) & eps.fin.ge(start) & eps.deteccion.le(end)]
     counts = selected.tipo_alerta.value_counts()
     summary = "; ".join(f"{int(n)} de {t.lower()}" for t, n in counts.items())
@@ -166,56 +177,43 @@ def monitor_content(cid, start, end, perdida=15, dias=3):
     if len(v) == 0:
         description += " No hay mediciones observadas comparables."
     return [
-        html.Div(
-            [
-                link_cliente(cid, c["nombre_completo"], "monitor"),
-                html.Div(
-                    link_direccion(
-                        iid,
-                        direccion(
-                            c.get("calle"), c.get("numero_sintetico"), c.get("comuna")
-                        ),
-                        "monitor",
-                    )
-                ),
-            ],
-            className="mb-2",
-        ),
-        status,
-        html.Small(
-            f"Estado al {cierre:%d/%m/%Y} · criterio vigente: pérdida superior al {perdida:g}% durante {dias} días consecutivos elegibles.",
-            className="muted d-block mb-2",
-        ),
-        dbc.Row(
-            [
-                kpi("Rendimiento del período", fmt(ratio, 1, " %")),
-                kpi("Déficit neto comparable", fmt(deficit, 1, " kWh")),
-                kpi("Energía observada", fmt(observed if len(v) else None, 1, " kWh")),
-                kpi(
-                    "Días sin dato observado",
-                    int(m.energia_observada_kwh.isna().sum()),
-                    f"De {len(m)} días registrados",
-                ),
-            ],
-            className="g-2 mb-3",
-        ),
-        html.H5("¿Cómo ha variado el rendimiento?"),
-        html.P(description, className="muted"),
-        dcc.Graph(config={"displayModeBar": False}, figure=rendimiento_fig(iid, m, perdida, dias)),
-        html.Small(
-            "Rojo: episodios de bajo rendimiento o interrupción. Gris: episodios sin comunicación. Azul: mantenciones. Un valor de 100% indica producción igual a la esperada.",
-            className="muted d-block mb-3",
-        ),
-        html.H5("Producción diaria: esperada y observada"),
-        html.P(
-            f"Energía esperada en días comparables: {fmt(expected if len(v) else None, 1, ' kWh')}. Los días sin dato observado no se cuentan como producción cero.",
-            className="muted",
-        ),
-        dcc.Graph(config={"displayModeBar": False}, figure=energy_fig(iid, start, end, data=m, perdida=perdida)),
-        html.Small(
-            "La banda es una tolerancia operativa, no un intervalo de confianza. Los puntos rojos indican días bajo el umbral, no necesariamente episodios confirmados.",
-            className="muted",
-        ),
+        _individual_identidad(cid, c),
+        html.Div([
+            *status,
+            html.Div(
+                f"Estado al {fecha_visible(cierre)} · criterio vigente: pérdida superior al {perdida:g}% durante {dias} días consecutivos elegibles.",
+                className="prisma-individual-nota",
+            ),
+        ], className=f"prisma-individual-estado prisma-individual-seccion {status_class}"),
+        html.Div([
+            _individual_kpi("Rendimiento del período", fmt(ratio, 1, " %")),
+            _individual_kpi("Déficit neto comparable", fmt(deficit, 1, " kWh")),
+            _individual_kpi("Energía observada", fmt(observed if len(v) else None, 1, " kWh")),
+            _individual_kpi("Días sin dato observado", int(m.energia_observada_kwh.isna().sum()),
+                            f"De {len(m)} días registrados"),
+        ], className="prisma-individual-kpis prisma-individual-seccion"),
+        html.Div([
+            html.H5("Evolución del rendimiento", className="prisma-individual-grafico-titulo"),
+            html.P(description, className="prisma-individual-descripcion"),
+            _individual_figura(rendimiento_fig(iid, m, perdida, dias), altura=335),
+            html.Div([
+                html.Span([html.Span(className="prisma-individual-muestra muestra-episodio"), "Bajo rendimiento o interrupción"]),
+                html.Span([html.Span(className="prisma-individual-muestra muestra-sin-comunicacion"), "Sin comunicación"]),
+                html.Span([html.Span(className="prisma-individual-muestra muestra-mantencion"), "Mantenciones"]),
+            ], className="prisma-individual-leyenda"),
+            html.Div("Un valor de 100% indica producción igual a la esperada.", className="prisma-individual-nota"),
+        ], className="prisma-individual-grafico prisma-individual-seccion"),
+        html.Div([
+            html.H5("Producción diaria: esperada y observada", className="prisma-individual-grafico-titulo"),
+            html.Div([
+                html.Span("Energía esperada en días comparables: "),
+                html.Strong(fmt(expected if len(v) else None, 1, " kWh")),
+            ], className="prisma-individual-descripcion"),
+            html.Div("Los días sin dato observado no se cuentan como producción cero.", className="prisma-individual-nota"),
+            _individual_figura(energy_fig(iid, start, end, data=m, perdida=perdida), altura=385),
+            html.Div("La banda es una tolerancia operativa, no un intervalo de confianza. Los puntos rojos indican días bajo el umbral, no necesariamente episodios confirmados.",
+                     className="prisma-individual-nota"),
+        ], className="prisma-individual-grafico prisma-individual-seccion"),
     ]
 
 
@@ -237,10 +235,9 @@ def registrar_callbacks_pagina(app):
         Input("monitor-client", "value"),
         Input("monitor-range", "start_date"),
         Input("monitor-range", "end_date"),
-        Input("expl-feedback", "children"),
         Input("monitor-tabs", "active_tab"),
     )
-    def filter_monitor(cid, start, end, feedback, tab):
+    def filter_monitor(cid, start, end, tab):
         from services.gestion_recomendaciones import criterio_actual
 
         perdida, dias = criterio_actual()

@@ -1,0 +1,24 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Recordatorio de visita técnica
+
+Estimado/a {{nombre_cliente}}:
+
+Le recordamos que mañana está programada la visita técnica a su instalación fotovoltaica.
+
+Su jornada de atención es:
+
+FECHA DE LA VISITA
+{{fecha_visita}}
+{{jornada}} · {{horario}}
+
+Instalación: {{direccion_instalacion}}
+Motivo: {{motivo_breve}}
+
+Le agradecemos facilitar el acceso a la instalación. Si tiene algún inconveniente, comuníquese con nuestro equipo al {{telefono_contacto}}.
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

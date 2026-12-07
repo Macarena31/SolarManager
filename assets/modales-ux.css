@@ -10,31 +10,31 @@
 .modal-footer { justify-content: flex-end; }
 .solar-aviso {
     font-size: .84rem; line-height: 1.45; margin: .35rem 0 .5rem;
-    color: #795013; padding-left: .6rem; border-left: 2px solid #b58332;
+    color: var(--solar-feedback-warning); padding-left: .6rem; border-left: 2px solid #b58332;
     overflow-wrap: anywhere;
 }
-.solar-aviso-error { color: #9a3034; border-left-color: #b8484c; }
+.solar-aviso-error { color: var(--solar-feedback-error); border-left-color: #b8484c; }
 #solar-avisos-ux {
     position: fixed; top: 75px; right: 20px; z-index: 1090;
     width: min(390px, calc(100vw - 32px)); display: grid; gap: 8px;
     pointer-events: none;
 }
 .solar-toast-ux {
-    pointer-events: auto; background: var(--solar-surface); color: #795013;
+    pointer-events: auto; background: var(--solar-surface); color: var(--solar-feedback-warning);
     border: 1px solid #ded7cb; border-left: 4px solid #b58332; border-radius: 8px;
     box-shadow: 0 4px 16px #12251c24; padding: 12px;
     display: grid; grid-template-columns: 20px minmax(0, 1fr) 24px; gap: 10px; align-items: start;
     font-size: .87rem; overflow-wrap: anywhere;
 }
-.solar-toast-error { color: #9a3034; border-left-color: #b8484c; }
+.solar-toast-error { color: var(--solar-feedback-error); border-left-color: #b8484c; }
 .solar-toast-ux strong { display: block; margin-bottom: 4px; }
 .solar-toast-close { border: 0; background: transparent; color: inherit; font-size: 1.3rem; line-height: 1; padding: 0; cursor: pointer; border-radius: 4px; }
 /* Contraste de las confirmaciones y estados, sin alterar clases de calendario. */
-.modal .alert-success { color: #154d35; background: #e4f2e8; border-color: #c3ddca; }
-.modal .text-success { color: #146b4b !important; }
+.modal .alert-success { color: var(--solar-feedback-success-ink); background: var(--solar-feedback-success-bg); border-color: var(--solar-feedback-success-line); }
+.modal .text-success { color: var(--solar-feedback-success) !important; }
 .modal .context-link { color: var(--solar-action) !important; }
-.modal .text-warning { color: #795013 !important; }
-.modal .btn-success { --bs-btn-color: #fff; --bs-btn-bg: var(--solar-action); --bs-btn-border-color: var(--solar-action); }
+.modal .text-warning { color: var(--solar-feedback-warning) !important; }
+.modal .btn-success { --bs-btn-color: var(--solar-on-action); --bs-btn-bg: var(--solar-action); --bs-btn-border-color: var(--solar-action); }
 .modal .btn-link:hover { text-decoration: underline; }
 @media (max-width: 576px) { #solar-avisos-ux { top: 60px; right: 12px; } }
 

@@ -1,13 +1,227 @@
-/* Resumen operativo, sin ilustración decorativa. */
-.home-page .home-heading { margin: 0 0 16px; }
-.home-page .home-heading h3 { font-size: clamp(23px,2vw,29px); font-weight: 600; color:var(--solar-text); }
-.home-page .home-kpi { min-height: 125px; border-top: 3px solid var(--orbita-kpi, var(--solar-action)); padding: 13px 17px; }
-.home-page .home-kpi .kpi { color: var(--orbita-kpi) !important; font-size: 34px; margin: 4px 0; font-variant-numeric: tabular-nums; }
-.orbita-kpi-tecnico { --orbita-kpi: var(--solar-kpi-danger); }
-.orbita-kpi-preventivo { --orbita-kpi: var(--solar-kpi-warning); }
-.orbita-kpi-visitas { --orbita-kpi: var(--solar-kpi-visit); }
-.home-page .panel { border-radius: 9px; box-shadow: 0 2px 7px #16252c09; }
+/* Inicio: resumen operativo y agenda compacta. Identidad desde los tokens globales. */
+.home-page .home-heading {
+    margin: 0 0 14px;
+}
 
-.home-link { display: inline-block; margin-top: 5px; text-align: left; }
-.home-page .table td, .home-page .table th { padding: 7px 6px !important; }
-.home-page h5 { margin-bottom: 10px; }
+.home-page .home-heading h3 {
+    font-size: clamp(23px, 2vw, 29px);
+    font-weight: 600;
+    color: var(--solar-text);
+}
+
+.home-page .panel {
+    border-radius: 9px;
+    box-shadow: 0 2px 7px #16252c09;
+}
+
+.home-page .home-kpi {
+    min-height: 125px;
+    height: 100%;
+    border-top: 3px solid var(--orbita-kpi, var(--solar-action));
+    padding: 12px 17px;
+    display: flex;
+    flex-direction: column;
+}
+
+.home-page .home-kpi .kpi {
+    color: var(--orbita-kpi) !important;
+    font-size: 34px;
+    margin: 4px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.orbita-kpi-tecnico {
+    --orbita-kpi: var(--solar-kpi-danger);
+}
+
+.orbita-kpi-preventivo {
+    --orbita-kpi: var(--solar-kpi-warning);
+}
+
+.orbita-kpi-visitas {
+    --orbita-kpi: var(--solar-kpi-visit);
+}
+
+.home-kpi-label {
+    color: var(--solar-muted);
+    font-size: 14px;
+}
+
+.home-kpi-description {
+    margin-bottom: 3px;
+}
+
+.home-link {
+    display: inline-block;
+    margin-top: 5px;
+    text-align: left;
+}
+
+.home-page .home-kpi .home-link {
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: 5px;
+}
+
+.home-page .home-operational-panel {
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+}
+
+.home-page .home-section-title {
+    background: var(--solar-soft);
+    color: var(--solar-text);
+    padding: 14px 16px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    border-bottom: 1px solid var(--solar-line);
+}
+
+.home-section-description {
+    display: block;
+    padding: 10px 16px 6px;
+}
+
+.home-cases-panel .table-responsive {
+    padding: 0 16px 12px;
+}
+
+.home-page .table td,
+.home-page .table th {
+    padding: 9px 6px !important;
+    vertical-align: middle;
+}
+
+.home-cases-panel .table th:nth-child(2),
+.home-cases-panel .table td:nth-child(2) {
+    text-align: center;
+}
+
+.home-cases-panel .home-link {
+    margin-top: 0;
+}
+
+.home-case-count {
+    display: inline-block;
+    min-width: 25px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-case-danger {
+    color: var(--solar-kpi-danger);
+}
+
+.home-case-technical {
+    color: var(--solar-kpi-visit);
+}
+
+.home-case-warning {
+    color: var(--solar-kpi-warning);
+}
+
+.home-case-zero {
+    color: var(--solar-muted);
+    font-weight: 400;
+}
+
+.home-visits-list {
+    list-style: none;
+    padding: 0 16px;
+    margin: 0;
+}
+
+.home-visit-row {
+    display: grid;
+    grid-template-columns: 57px minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--solar-line);
+}
+
+.home-visit-row:last-child {
+    border-bottom: 0;
+}
+
+.home-visit-date {
+    cursor: pointer;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--solar-bg);
+    border: 1px solid var(--solar-line);
+    border-radius: 6px;
+    padding: 3px;
+    line-height: 1.15;
+    color: var(--solar-text);
+}
+
+.home-visit-day,
+.home-visit-year {
+    color: var(--solar-muted);
+    font-size: 10px;
+}
+
+.home-visit-number {
+    font-size: 23px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+}
+
+.home-visit-details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.home-visit-window {
+    color: var(--solar-muted);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.home-visit-footer {
+    display: block;
+    padding: 8px 16px;
+    border-top: 1px solid var(--solar-line);
+}
+
+.home-visit-date:hover {
+    border-color: var(--solar-action);
+    background: var(--solar-soft);
+}
+
+.home-visit-date:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+
+.home-visit-address {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 38px;
+    border-left: 1px solid var(--solar-line);
+    padding-left: 12px;
+    font-size: 12px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.home-visit-town {
+    display: block;
+    font-size: 14px;
+    font-weight: 650;
+    margin: 0 0 2px;
+}
+
+.home-visit-street {
+    font-size: 11px;
+    font-weight: 400;
+}

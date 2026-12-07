@@ -1,0 +1,49 @@
+/* Prisma Solar — detalle de jornada, propuesta 2. Solo vista Día y modal día. */
+.prisma-day-detail { color:var(--solar-text); }
+.prisma-day-detail .prisma-day-clock,
+.prisma-day-detail .prisma-day-footnote { display:block; color:var(--solar-muted); font-size:var(--prisma-font-secondary, .875rem); line-height:1.4; }
+.prisma-day-detail .prisma-day-clock { margin:0 0 8px; }
+.prisma-day-detail .prisma-day-footnote { margin:8px 0 0; }
+.prisma-day-detail .agenda-shifts { gap:12px; align-items:stretch; }
+.prisma-day-detail .agenda-shift.prisma-day-shift { padding:0; overflow:hidden; display:flex; flex-direction:column; background:var(--solar-surface); border:1px solid var(--solar-line); border-radius:9px; }
+.prisma-day-detail .prisma-shift-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; background:var(--solar-soft); border-bottom:1px solid var(--solar-line); }
+.prisma-day-detail .prisma-shift-title { margin:0; color:var(--solar-brand); font-size:var(--prisma-font-card, 1.0625rem); font-weight:650; line-height:1.35; }
+.prisma-day-detail .agenda-temporal { margin:0; padding:2px 7px; font-size:var(--prisma-font-secondary, .875rem); font-weight:600; border-radius:4px; background:var(--solar-surface); color:var(--solar-muted); border:1px solid var(--solar-line); }
+.prisma-day-detail .agenda-running { color:var(--solar-confirmed); background:var(--solar-confirmed-bg); }
+.prisma-day-detail .agenda-blocked { color:var(--solar-kpi-danger); }
+.prisma-day-detail .prisma-shift-body { padding:10px 12px; flex:1; display:flex; flex-direction:column; min-width:0; }
+.prisma-day-detail .prisma-shift-summary { --day-capacity-color:var(--solar-action); font-size:var(--prisma-font-body, 1rem); line-height:1.35; color:var(--solar-muted); }
+.prisma-day-detail .prisma-shift-summary[data-capacity-level="tight"] { --day-capacity-color:var(--solar-kpi-warning); }
+.prisma-day-detail .prisma-shift-summary[data-capacity-level="full"] { --day-capacity-color:var(--solar-kpi-danger); }
+.prisma-day-detail .prisma-shift-metrics { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; }
+.prisma-day-detail .prisma-shift-count { color:var(--solar-text); font-weight:600; }
+.prisma-day-detail .prisma-shift-free { color:var(--day-capacity-color); font-weight:600; }
+.prisma-day-detail .prisma-shift-track { height:5px; margin:5px 0; background:var(--solar-soft); border-radius:5px; overflow:hidden; }
+.prisma-day-detail .prisma-shift-track > div { height:100%; background:var(--day-capacity-color); border-radius:5px; }
+.prisma-day-detail .prisma-shift-used,.prisma-day-detail .prisma-shift-breakdown { margin-top:2px; font-size:var(--prisma-font-secondary, .875rem); }
+.prisma-day-detail .prisma-shift-warning { color:var(--day-capacity-color); font-weight:600; margin-top:4px; }
+.prisma-day-detail .prisma-shift-note { margin-top:4px; color:var(--solar-muted); }
+.prisma-day-detail .prisma-shift-pending { margin-top:4px; color:var(--solar-kpi-warning); font-weight:600; }
+.prisma-day-detail .prisma-shift-list { flex:1; border-top:1px solid var(--solar-line); margin-top:10px; padding-top:9px; }
+.prisma-day-detail .prisma-shift-list-title { font-size:var(--prisma-font-body, 1rem); color:var(--solar-brand); margin:0 0 5px; font-weight:650; }
+.prisma-day-detail .agenda-visit-card { padding:8px; border:1px solid var(--solar-line); border-radius:6px; background:var(--solar-bg); margin:5px 0; font-size:var(--prisma-font-body, 1rem); line-height:1.35; }
+.prisma-day-detail .agenda-visit-card > .small,
+.prisma-day-detail .agenda-visit-card > small { font-size:var(--prisma-font-secondary, .875rem); }
+.prisma-day-detail .agenda-visit-heading { font-weight:600; gap:3px 8px; }
+.prisma-day-detail .agenda-visit-heading .agenda-estado { font-size:var(--prisma-font-secondary, .875rem); padding:2px 6px; border-radius:4px; font-weight:500; color:var(--solar-muted); }
+.prisma-day-detail .agenda-estado[data-visit-state="Confirmada"],.prisma-day-detail .agenda-estado[data-visit-state="Agendada"] { color:var(--solar-confirmed); background:var(--solar-confirmed-bg); }
+.prisma-day-detail .agenda-estado[data-visit-state="Realizada"] { color:var(--solar-done); background:var(--solar-done-bg); }
+.prisma-day-detail .agenda-estado[data-visit-state="Pendiente de registrar resultado"] { color:var(--solar-pending); background:var(--solar-pending-bg); }
+.prisma-day-detail .agenda-estado[data-visit-state="Cancelada"] { color:var(--solar-cancelled); background:var(--solar-cancelled-bg); }
+.prisma-day-detail .agenda-visit-card .agenda-motivo { margin:3px 0 0; font-weight:600; }
+.prisma-day-detail .agenda-visit-card .mt-2 { margin-top:5px!important; }
+.prisma-day-detail .agenda-visit-card .btn { font-size:var(--prisma-font-body, 1rem); padding:3px 7px; }
+.prisma-day-detail .agenda-visit-cancelled { opacity:1; }
+.prisma-day-detail .prisma-shift-empty { text-align:center; color:var(--solar-muted); padding:14px 4px; font-size:var(--prisma-font-body, 1rem); }
+.prisma-day-detail .prisma-shift-action { border-top:1px solid var(--solar-line); padding-top:8px; margin-top:8px; }
+.prisma-day-detail .prisma-shift-action > .btn { display:block; width:100%; font-size:var(--prisma-font-body, 1rem); }
+.prisma-day-detail .prisma-day-history { border:1px solid var(--solar-line); border-radius:6px; background:var(--solar-surface); margin-top:10px; color:var(--solar-muted); }
+.prisma-day-detail .prisma-day-history summary { cursor:pointer; padding:8px 10px; font-size:var(--prisma-font-body, 1rem); font-weight:600; }
+.prisma-day-detail .prisma-day-history summary:focus-visible { outline:2px solid var(--solar-action); outline-offset:2px; }
+.prisma-day-detail .prisma-history-count { float:right; font-weight:400; font-size:var(--prisma-font-secondary, .875rem); }
+.prisma-day-detail .prisma-history-body { border-top:1px solid var(--solar-line); padding:4px 8px; }

@@ -267,8 +267,22 @@ body {
 .btn-success { --bs-btn-color:var(--solar-on-action); --bs-btn-hover-color:var(--solar-on-action); }
 .btn-outline-success { --bs-btn-color:var(--solar-action); --bs-btn-border-color:var(--solar-action); --bs-btn-hover-bg:var(--solar-action); --bs-btn-hover-border-color:var(--solar-action); --bs-btn-hover-color:var(--solar-on-action); }
 :root[data-solar-mode="dark"] .form-control,:root[data-solar-mode="dark"] .form-select { background-color:var(--solar-surface); color:var(--solar-text); border-color:var(--solar-line); }
-:root[data-solar-mode="dark"] .Select-control,:root[data-solar-mode="dark"] .Select-menu-outer { background:var(--solar-surface); color:var(--solar-text); border-color:var(--solar-line); }
-:root[data-solar-mode="dark"] .Select-value-label { color:var(--solar-text) !important; }
-:root[data-solar-mode="dark"] .Select-option { background:var(--solar-surface); color:var(--solar-text); }
-:root[data-solar-mode="dark"] .Select-option.is-focused { background:var(--solar-soft); }
+/* Dash 4 usa los tokens de 00-design-tokens.css en lugar de .Select-*.
+   Los botones secundarios de Bootstrap también heredan la identidad Prisma. */
+:root[data-solar-mode="dark"] .btn-outline-secondary {
+    --bs-btn-color: var(--solar-muted);
+    --bs-btn-border-color: #718497;
+    --bs-btn-hover-color: var(--solar-text);
+    --bs-btn-hover-bg: var(--solar-soft);
+    --bs-btn-hover-border-color: var(--solar-muted);
+    --bs-btn-active-color: var(--solar-text);
+    --bs-btn-active-bg: var(--solar-soft);
+    --bs-btn-active-border-color: var(--solar-muted);
+    --bs-btn-disabled-color: var(--solar-muted);
+    --bs-btn-disabled-border-color: var(--solar-line);
+}
 :root[data-solar-mode="dark"] .timeline-event,:root[data-solar-mode="dark"] .draft { background:var(--solar-soft); }
+
+/* Texto libre de gestión: fecha técnica y contenido original, sin tarjetas. */
+.solar-commit { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .875rem; line-height: 1.45; margin: .15rem 0; color: inherit; }
+.solar-commit-time { font-family: ui-monospace, Consolas, monospace; font-size: .88em; color: inherit; white-space: nowrap; }

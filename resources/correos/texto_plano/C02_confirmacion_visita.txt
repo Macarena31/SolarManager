@@ -1,0 +1,24 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Confirmación de visita técnica
+
+Estimado/a {{nombre_cliente}}:
+
+Le informamos que su visita técnica ha quedado confirmada.
+
+Estos son los datos de su atención:
+
+FECHA CONFIRMADA
+{{fecha_visita}}
+{{jornada}} · {{horario}}
+
+Instalación: {{direccion_instalacion}}
+Motivo: {{motivo_breve}}
+
+Nuestro equipo acudirá durante la jornada indicada. El intervalo corresponde a la ventana de atención, no a una hora exacta de llegada.
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

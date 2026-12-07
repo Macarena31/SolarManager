@@ -1,7 +1,10 @@
-from dash import html, dcc
+from services.nomenclatura_jornadas import jornada_visible, preferencia_visible, opciones_jornadas, respuesta_visible
+from services.capacidad_jornadas import etiqueta_visita, opciones_fecha
+from dash import html, dcc, Input, Output, ALL
 import dash_bootstrap_components as dbc
-from database import connection, get_client
-from services.fechas import hoy, to_date
+from database import connection, get_client, notas_manuales, contactos_solicitud
+from components.comunes import commits_manuales
+from services.fechas import hoy, to_date, fecha_visible
 from services.capacidad_jornadas import (
     esquema,
     capacidad,
@@ -47,14 +50,23 @@ from components.calendario import page_calendar
 from components.comunes import title
 
 
-def jf(name="jornada", value="Mañana"):
+def campo_excepcion():
+    return html.Details([html.Summary("Autorizar excepción manual"),
+        html.Small("Solo para preferencias, fines de semana, feriados o jornadas bloqueadas. No elimina límites de capacidad ni permite jornadas iniciadas.",className="muted"),
+        field("j-excepcion", "Justificación obligatoria si la jornada es incompatible", typ="textarea", rows=2)],className="solar-contact-details")
+
+
+def jf(name="jornada", value="Mañana", fecha=None):
+    if fecha is None:
+        opts = opciones_jornadas(VENTANAS)
+    else:
+        with connection() as con:
+            opts = opciones_fecha(con, fecha)
     return field(
         name,
         "Jornada propuesta",
         value,
-        options=[
-            {"label": f"{j} · {a}–{b}", "value": j} for j, (a, b) in VENTANAS.items()
-        ],
+        options=opts,
         searchable=False,
     )
 
@@ -78,7 +90,7 @@ def datos_contacto(c, contexto):
             html.Div(
                 [
                     html.Strong("Disponibilidad habitual: "),
-                    str(c.get("disponibilidad_cliente") or "A coordinar"),
+                    preferencia_visible(c.get("disponibilidad_cliente") or "A coordinar"),
                 ]
             ),
             html.Div(
@@ -103,7 +115,7 @@ def etiquetas_bloqueos(d, bloqueos):
     texto = (
         "Día bloqueado"
         if jornadas == set(VENTANAS)
-        else "Bloqueado: " + " / ".join(j for j in VENTANAS if j in jornadas)
+        else "Bloqueado: " + " / ".join(jornada_visible(j) for j in VENTANAS if j in jornadas)
     )
     return [html.Div(texto, className="day-blocked", title=texto)]
 
@@ -133,7 +145,7 @@ def cambiar_bloqueo(con, fecha, jornada, operacion):
         if operacion == "Restablecer feriado":
             for j in jornadas:
                 if capacidad(con, d, j)["n"]:
-                    raise ValueError(f"Hay visitas comprometidas en {j}. Reagéndalas primero.")
+                    raise ValueError(f"Hay visitas comprometidas en {jornada_visible(j)}. Reagéndalas primero.")
             con.executemany(
                 "DELETE FROM jornada_feriados_habilitados WHERE fecha=? AND jornada=?",
                 [(str(d), j) for j in jornadas],
@@ -141,9 +153,9 @@ def cambiar_bloqueo(con, fecha, jornada, operacion):
         else:
             for j in jornadas:
                 if not ventana(con, d, j)[0]:
-                    raise ValueError(f"{j} está fuera de la disponibilidad semanal. Configura primero esa jornada.")
+                    raise ValueError(f"{jornada_visible(j)} está fuera de la disponibilidad semanal. Configura primero esa jornada.")
                 if con.execute("SELECT 1 FROM jornada_bloqueos WHERE fecha=? AND jornada=?", (str(d), j)).fetchone():
-                    raise ValueError(f"{j} tiene un bloqueo particular. Desbloquéalo primero.")
+                    raise ValueError(f"{jornada_visible(j)} tiene un bloqueo particular. Desbloquéalo primero.")
             con.executemany(
                 "INSERT OR IGNORE INTO jornada_feriados_habilitados VALUES (?,?)",
                 [(str(d), j) for j in jornadas],
@@ -154,7 +166,7 @@ def cambiar_bloqueo(con, fecha, jornada, operacion):
         for j in jornadas:
             if capacidad(con, d, j)["n"]:
                 raise ValueError(
-                    f"Hay visitas comprometidas en {j}. Reagéndalas primero."
+                    f"Hay visitas comprometidas en {jornada_visible(j)}. Reagéndalas primero."
                 )
         con.executemany(
             "INSERT OR IGNORE INTO jornada_bloqueos VALUES (?,?)",
@@ -169,63 +181,183 @@ def cambiar_bloqueo(con, fecha, jornada, operacion):
         raise ValueError("Acción inválida.")
 
 
-def solicitudes():
-    with connection() as con:
-        esquema(con)
-        rows = con.execute(
-            "SELECT s.*,c.nombre_completo FROM jornada_solicitudes s JOIN clientes c ON c.id_cliente=s.cid ORDER BY s.id DESC"
-        ).fetchall()
-    return panel(
+def menu_solicitud(sid, contexto=None):
+    """Mismas acciones en el listado y el modal, con IDs distintos."""
+    key = str(sid) if contexto is None else f"{sid}|{contexto}"
+    return dbc.DropdownMenu(
         [
-            html.H5("Solicitudes registradas"),
-            html.P(
-                "Las propuestas pendientes no reservan capacidad. Al aceptar se vuelve a verificar la jornada."
+            dbc.DropdownMenuItem(
+                "Editar solicitud" if contexto else "Editar",
+                id={"type": "open-modal", "kind": "editar-solicitud", "key": key},
+                n_clicks=0,
             ),
-            table(
-                ["Cliente", "Fecha / jornada", "Motivo", "Canal", "Estado", "Acción"],
-                [
-                    [
-                        link_cliente(r["cid"], r["nombre_completo"], f"sol-{r['id']}"),
-                        (
-                            "Sin visita · verificación remota"
-                            if r["jornada"] == "Remota"
-                            else f"{r['fecha']} · {r['jornada']}"
-                        ),
-                        r["motivo"],
-                        r["canal"],
-                        r["estado"],
-                        html.Div(
-                            [
-                                opener(
-                                    "respuesta-jornada", r["id"], "Gestionar contacto"
-                                ),
-                                opener(
-                                    "editar-solicitud", r["id"], "Editar", outline=True
-                                ),
-                                opener(
-                                    "cancelar-solicitud",
-                                    r["id"],
-                                    "Cancelar",
-                                    "danger",
-                                    outline=True,
-                                ),
-                            ],
-                            className="d-flex flex-wrap gap-1",
-                        )
-                        if r["estado"] == "Pendiente"
-                        else opener("resultado-solicitud", r["id"], "Ver gestión", color="link"),
-                    ]
-                    for r in rows
-                ],
-            )
-            if rows
-            else empty(
-                "No hay solicitudes nuevas. Inicia una gestión desde Recomendaciones."
+            dbc.DropdownMenuItem(
+                "Cancelar solicitud" if contexto else "Cancelar",
+                id={"type": "open-modal", "kind": "cancelar-solicitud", "key": key},
+                n_clicks=0, className="solicitud-menu-cancelar",
             ),
-            html.Hr(),
-            html.Small("El historial anterior permanece en la ficha de cada cliente."),
-        ]
+        ],
+        label=html.Span([html.Span("⋮", **{"aria-hidden": "true"}),
+                         html.Span("Más acciones", className="visually-hidden")]),
+        caret=False, color="link", size="sm", align_end=True,
+        className="solicitud-menu", toggle_class_name="solicitud-menu-toggle",
     )
+
+
+def acciones_solicitud(r):
+    if r["estado"] != "Pendiente":
+        return opener("resultado-solicitud", r["id"], "Ver gestión", color="success", outline=True)
+    return html.Div(
+        [opener("respuesta-jornada", r["id"], "Gestionar contacto", color="link"),
+         menu_solicitud(r["id"])],
+        className="solicitud-acciones-compactas",
+    )
+
+
+def _estado_solicitud_visible(estado):
+    """Resultado histórico, sin énfasis cromático."""
+    return html.Span(estado, className="prisma-estado-solicitud")
+
+
+def _visita_vinculada_visible(con, r, momento):
+    """Estado de la visita real, sin convertir una propuesta antigua en cita vigente."""
+    from services.tiempo_agenda import estado_visita
+
+    def etiqueta(texto, clase="neutro", detalle=None):
+        return html.Div([
+            html.Span(texto, className=f"prisma-visita-estado prisma-visita-{clase}"),
+            html.Div(detalle, className="prisma-visita-detalle") if detalle else None,
+        ], className="prisma-visita-vinculada")
+
+    if r["jornada"] == "Remota":
+        return etiqueta("Sin visita")
+    if not r["visita"]:
+        if r["estado"] == "Pendiente":
+            return etiqueta("Por confirmar", "pendiente",
+                            "Reprogramación propuesta" if r["anterior"] else None)
+        return etiqueta("Sin visita")
+    if not r["v_id"]:
+        return etiqueta("No disponible", detalle=r["visita"])
+
+    v = {"id_visita": r["v_id"], "estado": r["v_estado"], "fecha": r["v_fecha"],
+         "hora": r["v_hora"], "duracion_min": r["v_duracion"]}
+    actual = estado_visita(con, v, momento=momento)
+    clase = {"Confirmada": "confirmada", "Agendada": "confirmada",
+             "Realizada": "realizada", "Cancelada": "cancelada",
+             "Pendiente de registrar resultado": "pendiente"}.get(actual, "neutro")
+    jornada_actual = r["v_jornada"] or jornada_hora(v["hora"])
+    distinta = (to_date(r["fecha"]) != to_date(v["fecha"]) or r["jornada"] != jornada_actual)
+    destino = f"{fecha_visible(v['fecha'])} · {jornada_visible(jornada_actual)}"
+    if distinta:
+        if actual in ("Confirmada", "Agendada"):
+            return etiqueta("Reprogramada", "confirmada", f"{actual} · {destino}")
+        return etiqueta(actual, clase, f"Fecha reprogramada: {destino}")
+    if r["v_ultima_solicitud"] is not None and r["id"] != r["v_ultima_solicitud"]:
+        return etiqueta(actual, clase, "Solicitud anterior")
+    return etiqueta(actual, clase)
+
+
+def _motivo_solicitud_visible(motivo, jornada):
+    """Misma semántica cromática que Recomendaciones; sin inferir fallas."""
+    tipos = {parte.strip() for parte in str(motivo or "").split("/")}
+    if jornada == "Remota" or "Verificación de conectividad" in tipos:
+        clase = "remota"
+    elif "Interrupción de generación" in tipos:
+        clase = "urgente"
+    elif "Bajo rendimiento" in tipos:
+        clase = "perdida"
+    elif "Sin comunicación" in tipos:
+        clase = "remota"
+    elif tipos & {"Mantención vencida", "Mantención próxima"}:
+        clase = "preventiva"
+    else:
+        clase = "general"
+    return html.Span(motivo, className=f"prisma-motivo-solicitud prisma-tipo-{clase}")
+
+
+def solicitudes(historico=False):
+    with connection() as con:
+        preparar_esquema(con)
+        from database import esquema_notas
+        from services.gmail_operativo import esquema_gmail
+        esquema_notas(con); esquema_gmail(con)
+        rows = con.execute(
+            """SELECT s.*,c.nombre_completo,
+                COALESCE((SELECT co.canal FROM contactos co WHERE co.sid=s.id ORDER BY co.registrada DESC,co.id_contacto DESC LIMIT 1),
+                         (SELECT 'Correo' FROM gmail_envios e WHERE e.sid=s.id AND e.estado='Enviado' ORDER BY e.creada_utc DESC LIMIT 1), s.canal) AS canal_visible
+                , a.id_visita AS v_id, a.estado AS v_estado, a.fecha AS v_fecha,
+                a.hora AS v_hora, a.duracion_min AS v_duracion, jv.jornada AS v_jornada,
+                (SELECT MAX(sa.id) FROM jornada_solicitudes sa
+                 WHERE sa.visita=s.visita AND sa.estado='Aceptada') AS v_ultima_solicitud
+                FROM jornada_solicitudes s JOIN clientes c ON c.id_cliente=s.cid
+                LEFT JOIN agenda a ON a.id_visita=s.visita AND a.id_cliente=s.cid
+                LEFT JOIN jornada_visitas jv ON jv.vid=a.id_visita
+                ORDER BY s.id DESC"""
+        ).fetchall()
+        # El listado de solicitudes no contiene necesariamente las visitas del
+        # escenario anterior al flujo de comunicaciones. No fabricar solicitudes.
+        realizadas = [r for r in rows if r["v_estado"] == "Realizada"
+                      and r["estado"] != "Pendiente"]
+        ids_historicos = {r["id"] for r in realizadas}
+        rows = realizadas if historico else [r for r in rows if r["id"] not in ids_historicos]
+        from services.tiempo_agenda import ahora
+        momento = ahora()
+        visitas_visibles = {r["id"]: _visita_vinculada_visible(con, r, momento) for r in rows}
+        anteriores = con.execute(
+            """SELECT a.id_visita,a.id_cliente,a.fecha,a.hora,a.motivo,
+                      c.nombre_completo,jv.jornada
+               FROM agenda a JOIN clientes c ON c.id_cliente=a.id_cliente
+               LEFT JOIN jornada_visitas jv ON jv.vid=a.id_visita
+               WHERE a.estado='Realizada' AND NOT EXISTS (
+                   SELECT 1 FROM jornada_solicitudes s
+                   WHERE s.visita=a.id_visita AND s.cid=a.id_cliente
+                     AND s.estado<>'Pendiente')
+               ORDER BY a.fecha DESC,a.hora DESC,a.id_visita DESC"""
+        ).fetchall() if historico else []
+
+    filas = [
+        ((r["v_fecha"] or r["fecha"] or "", r["v_hora"] or "", str(r["id"])), [
+            link_cliente(r["cid"], r["nombre_completo"], f"sol-{r['id']}"),
+            ("Sin visita · verificación remota" if r["jornada"] == "Remota"
+             else f"{fecha_visible(r['fecha'])} · {jornada_visible(r['jornada'])}"),
+            _motivo_solicitud_visible(r["motivo"], r["jornada"]), r["canal_visible"],
+            _estado_solicitud_visible(r["estado"]), visitas_visibles[r["id"]], acciones_solicitud(r),
+        ]) for r in rows
+    ]
+    for v in anteriores:
+        horario = jornada_visible(v["jornada"]) if v["jornada"] else (
+            f"{v['hora']} · horario anterior" if v["hora"] else "Sin horario registrado")
+        filas.append(((v["fecha"] or "", v["hora"] or "", v["id_visita"]), [
+            link_cliente(v["id_cliente"], v["nombre_completo"], f"hist-vis-{v['id_visita']}"),
+            f"{fecha_visible(v['fecha'])} · {horario}",
+            _motivo_solicitud_visible(v["motivo"], v["jornada"]), "—", "Sin solicitud vinculada",
+            html.Span("Realizada", className="prisma-visita-estado prisma-visita-realizada"),
+            opener("visita-detalle", v["id_visita"], "Ver visita", color="success", outline=True),
+        ]))
+    if historico:
+        filas.sort(key=lambda x: x[0], reverse=True)
+    listado = table(
+        ["Cliente", "Fecha / jornada", "Motivo", "Canal", "Estado de solicitud", "Visita vinculada", "Acción"],
+        [fila for _, fila in filas],
+    ) if filas else empty("No hay visitas realizadas en el histórico." if historico else
+                          "No hay solicitudes nuevas. Inicia una gestión desde Recomendaciones.")
+    if filas:
+        listado.responsive = False
+        listado.className += " solicitudes-tabla"
+    if historico:
+        return html.Div([
+            html.P("Visitas realizadas y sus solicitudes vinculadas, cuando existen. Las visitas antiguas sin solicitud conservan sus datos originales.", className="muted"),
+            html.Div(listado, className="prisma-historico-tabla"),
+        ], className="solicitudes-listado")
+    return panel([
+        html.Div([html.H5("Solicitudes registradas"),
+                  opener("historico-solicitudes", "principal", "Histórico", color="success", outline=True)],
+                 className="prisma-solicitudes-cabecera"),
+        html.P("Las propuestas pendientes no reservan capacidad. Al aceptar se vuelve a verificar la jornada."),
+        listado,
+        html.Hr(),
+        html.Small("Estado de solicitud: resultado histórico del contacto. Visita vinculada: situación actual de la visita, incluso si fue reprogramada o cancelada. Las visitas realizadas se consultan en Histórico."),
+    ], extra="solicitudes-listado")
 
 
 def disponibilidad():
@@ -240,62 +372,134 @@ def disponibilidad():
         excepciones = con.execute(
             "SELECT fecha,jornada FROM jornada_feriados_habilitados ORDER BY fecha,jornada"
         ).fetchall()
-    proximos = [(d, nombre) for anio in (hoy().year, hoy().year + 1)
-                for d, nombre in feriados_anio(anio).items() if d >= hoy()]
-    return panel(
-        [
-            html.H5("Disponibilidad habitual"),
-            html.P(
-                "Por defecto: lunes a viernes, 08:30–13:00 y 14:00–18:30; máximo 3 visitas por jornada."
-            ),
-            opener("config-jornada", "new", "Configurar jornada"),
-            html.Hr(),
-            table(
-                ["Día (lunes=0)", "Jornada", "Horario", "Habilitada", "Máximo"],
-                [
-                    [
-                        r["dia"],
-                        r["jornada"],
-                        f"{r['inicio']}–{r['fin']}",
-                        "Sí" if r["habilitada"] else "No",
-                        r["max_visitas"],
-                    ]
-                    for r in rows
-                ],
-            )
-            if rows
-            else html.P("Sin excepciones semanales."),
-            html.H5("Bloqueos de fechas"),
-            opener("bloquear-jornada", "new", "Gestionar bloqueos y feriados"),
-            table(["Fecha", "Jornada"], [[r["fecha"], r["jornada"]] for r in blocks])
-            if blocks
-            else html.P("Sin bloqueos."),
-            html.Hr(),
-            html.H5("Feriados nacionales de Chile"),
-            html.P("Bloqueados por defecto. Las excepciones requieren autorización expresa y no anulan los bloqueos particulares ni la disponibilidad semanal. Respetar las restricciones laborales aplicables."),
-            html.Small("Calendario cargado: 2026 y 2027. Actualizar antes de reservar en años posteriores.", className="muted"),
-            table(["Fecha", "Feriado"], [[f"{d:%d/%m/%Y}", nombre] for d, nombre in sorted(proximos)[:8]]) if proximos else html.P("Sin calendario futuro cargado."),
-            html.H6("Excepciones habilitadas"),
-            table(["Fecha", "Jornada"], [[r["fecha"], r["jornada"]] for r in excepciones]) if excepciones else html.P("Sin excepciones."),
-        ]
-    )
+    fecha_actual = hoy()
+    proximos = [(d, nombre) for anio in (fecha_actual.year, fecha_actual.year + 1)
+                for d, nombre in feriados_anio(anio).items() if d >= fecha_actual]
+    dias = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+    # La base es la misma que ventana(): lunes a viernes, VENTANAS y 3 visitas.
+    # Las configuraciones por día/jornada se muestran por separado, sin alterar datos.
+    def tarjeta(titulo, contenido, accion=None):
+        return html.Section([
+            html.Div(html.H5(titulo), className="prisma-av-head"),
+            html.Div(contenido, className="prisma-av-body"),
+            html.Div(accion, className="prisma-av-footer") if accion is not None else None,
+        ], className="prisma-av-card")
+
+    def sin_datos(texto):
+        return html.P(texto, className="prisma-av-empty")
+
+    def jornada_base(j, a, b):
+        return html.Div([
+            html.Div([html.Strong(jornada_visible(j)), html.Small(f"{a}–{b}")]),
+            html.Span(f"{minutes(b)-minutes(a)} min", className="prisma-av-minutes"),
+        ], className="prisma-av-shift")
+
+    # Agrupar exclusivamente en la presentación. No se escribe ni combina SQLite.
+    def agrupar_por_fecha(registros):
+        grupos = {}
+        for r in registros:
+            grupos.setdefault(r["fecha"], set()).add(r["jornada"])
+        resultado = []
+        for f, js in sorted(grupos.items()):
+            ordenadas = [j for j in VENTANAS if j in js] + sorted(js - set(VENTANAS))
+            detalle = "Día completo" if js == set(VENTANAS) else " / ".join(jornada_visible(j) for j in ordenadas)
+            resultado.append((f, detalle))
+        return resultado
+
+    def fila_fecha(fecha, texto, detalle, estado=None):
+        return html.Div([
+            html.Div([html.Strong(texto), html.Small(fecha_visible(fecha))], className="prisma-av-date-text"),
+            html.Span(detalle, className="prisma-av-status" + (" prisma-av-" + estado if estado else "")) if detalle else None,
+        ], className="prisma-av-date-row")
+
+    base = tarjeta("Disponibilidad habitual", [
+        html.Div("Configuración por defecto", className="prisma-av-label"),
+        html.Div([html.Span(d[:3], title=d, className="prisma-av-weekday" + (" is-working" if i < 5 else ""))
+                  for i, d in enumerate(dias)], className="prisma-av-week"),
+        html.Small("Lunes a viernes · sábado y domingo no laborables por defecto", className="prisma-av-note"),
+        html.Div([jornada_base(j, a, b) for j, (a, b) in VENTANAS.items()], className="prisma-av-shifts"),
+        html.Div([html.Span("Máximo por jornada (base)"), html.Strong("3 visitas")], className="prisma-av-limit"),
+    ], opener("config-jornada", "new", "Configurar jornada", color="primary"))
+
+    semanales = tarjeta("Excepciones semanales", [
+        html.Div([
+            html.Div([
+                html.Div([html.Strong(dias[r["dia"]] if 0 <= r["dia"] < len(dias) else str(r["dia"])),
+                          html.Small(f"{jornada_visible(r['jornada'])} · {r['inicio']}–{r['fin']} · Máx. {r['max_visitas']} visitas")],
+                         className="prisma-av-date-text"),
+                html.Span("Habilitada" if r["habilitada"] else "No habilitada",
+                          className="prisma-av-status " + ("prisma-av-enabled" if r["habilitada"] else "prisma-av-blocked")),
+            ], className="prisma-av-date-row") for r in rows
+        ], className="prisma-av-list") if rows else sin_datos("Sin excepciones semanales."),
+    ])
+
+    bloqueos = tarjeta("Bloqueos de fechas", [
+        html.Div([fila_fecha(f, detalle, "Bloqueado", "blocked") for f, detalle in agrupar_por_fecha(blocks)],
+                 className="prisma-av-list") if blocks else sin_datos("Sin bloqueos."),
+        html.Small("Una visita autorizada excepcionalmente no elimina el bloqueo de esa fecha.", className="prisma-av-note"),
+    ], opener("bloquear-jornada", "new", "Gestionar bloqueos y feriados", color="primary"))
+
+    feriados = tarjeta("Feriados nacionales de Chile", [
+        html.P("Bloqueados por defecto. Las excepciones requieren autorización expresa y no anulan los bloqueos particulares ni la disponibilidad semanal. Respetar las restricciones laborales aplicables.", className="prisma-av-note"),
+        html.Div([fila_fecha(d, nombre, None) for d, nombre in sorted(proximos)[:8]], className="prisma-av-list")
+        if proximos else sin_datos("Sin calendario futuro cargado."),
+        html.Small("Calendario cargado: 2026 y 2027. Actualizar antes de reservar en años posteriores.", className="prisma-av-note"),
+        html.Details([
+            html.Summary(f"Excepciones de feriados habilitadas ({len(excepciones)} jornadas)"),
+            html.Div([fila_fecha(f, detalle, "Habilitada", "enabled") for f, detalle in agrupar_por_fecha(excepciones)],
+                     className="prisma-av-list") if excepciones else sin_datos("Sin excepciones."),
+        ], open=bool(excepciones), className="prisma-av-holiday-exceptions"),
+    ])
+    return html.Div([
+        html.Div([base, semanales], className="prisma-av-column"),
+        html.Div([bloqueos, feriados], className="prisma-av-column"),
+    ], className="prisma-availability")
+
+
+def historial_contactos(rows, notas):
+    return [html.Div([html.Div(f"{fecha_visible(r['fecha'])} · {r['canal']} · {r['respuesta']}",className='small'),
+                     commits_manuales([n for n in notas if n['contacto']==r['id_contacto']])],className='mb-2') for r in rows]
 
 
 def modal_jornada(context):
     kind = context["kind"]
     parts = context["key"].split("|")
     first = parts[0]
+    if kind == "historico-solicitudes":
+        return "Histórico de visitas realizadas", [solicitudes(historico=True)]
     if kind == "day":
         from components.calendario import detalle_jornada
 
         d = to_date(first)
         if d is None:
             raise ValueError("Fecha inválida.")
-        return f"Agenda · {d:%d/%m/%Y}", detalle_jornada(d, "modal")
+        return f"Agenda · {fecha_visible(d)}", detalle_jornada(d, "modal")
     if kind == "visita-detalle":
         from components.calendario import detalle_visita
 
         return detalle_visita(first)
+    if kind == "confirmacion-visita":
+        from services.confirmacion_visitas import confirmacion_vigente, plantilla_confirmacion, _correo_valido, estado_confirmacion
+        from services.gmail_operativo import conectado
+        with connection() as con:
+            datos=confirmacion_vigente(con,first)
+            if not datos: raise ValueError("La visita ya no admite una confirmación por correo.")
+            r,c,conf=(datos[k] for k in ('r','c','conf'))
+            if conf and conf['estado'] in ('Pendiente','Enviando','Incierto'):
+                raise ValueError(estado_confirmacion(con,r['id']))
+            subject,_,preview=plantilla_confirmacion(c,r,datos['inicio'],datos['fin'],datos['anterior'],preview=True)
+            destino=(conf['destino'] if conf else c.get('correo')) or ''
+            esperado=conf['message_id'] if conf else 'nuevo'
+        return "Enviar confirmación de visita", [
+            html.H5(c['nombre_completo']),
+            html.P(f"{fecha_visible(r['fecha'])} · {jornada_visible(r['jornada'],inicio=datos['inicio'],fin=datos['fin'])}"),
+            field('confirmacion-destino','Correo autorizado del destinatario',destino if _correo_valido(destino) else '',typ='email'),
+            html.P(subject,className='small muted'),
+            html.Details([html.Summary('Ver correo que se enviará'),html.Iframe(srcDoc=preview,sandbox='',className='solar-contact-preview')],className='solar-contact-details'),
+            html.Small('Este correo no modifica la visita ni requiere otra aceptación. Verifica el destinatario antes de enviarlo.',className='muted d-block mb-2'),
+            html.Small('Gmail no conectado.',className='text-warning d-block') if not conectado() else html.Div(),
+            action('enviar-confirmacion-visita',f"{first}|{r['id']}|{esperado}",'Reenviar correo' if conf and conf['estado']=='Enviado' else 'Enviar correo','success',disabled=not conectado()),
+        ]
     if kind == "cancel":
         from components.calendario import visitas_dia, texto_ventana
 
@@ -315,10 +519,11 @@ def modal_jornada(context):
             horario = texto_ventana(con, v)
         return "Cancelar visita", [
             html.H5(v["nombre_completo"]),
-            html.P(f"{first} · {to_date(v['fecha']):%d/%m/%Y} · {horario}"),
+            html.P(f"{first} · {fecha_visible(v['fecha'])} · {horario}"),
             html.P(v["motivo"]),
-            aviso_operativo("Confirma que la cancelación se ha comunicado al cliente. La visita permanece en el historial y se libera su capacidad; las anomalías no se cierran."),
-            action("cancel", first, "Confirmar cancelación", "danger"),
+            aviso_operativo("Si existe un destinatario autorizado para esta visita, Solar Manager enviará un aviso de cancelación por correo. En otro caso, comunica la cancelación manualmente. La visita permanece en el historial y se libera su capacidad."),
+            field("cancel-nota", "Motivo de cancelación (obligatorio)", typ="textarea", rows=2),
+            action("cancel", first, "Confirmar cancelación", "danger", disabled=True),
         ]
     if kind in ("editar-solicitud", "cancelar-solicitud"):
         with connection() as con:
@@ -359,16 +564,18 @@ def modal_jornada(context):
                 ),
             ]
         )
-        return "Editar solicitud", head + fields + [
+        canales = ["Correo", "Teléfono", "WhatsApp"]
+        canal_propuesto = parts[2] if len(parts) == 3 and parts[1] == "contacto" and parts[2] in canales else r["canal"]
+        return "Editar solicitud", head + [html.Div(fields,className="solar-op-fields"), campo_excepcion() if not remote else None] + [
             field(
                 "j-canal",
                 "Canal de contacto",
-                r["canal"],
-                options=options(["Correo", "Teléfono", "WhatsApp"]),
+                canal_propuesto,
+                options=options(canales),
                 searchable=False,
             ),
             html.P(
-                "Si cambias fecha, jornada o alcance, comunica la nueva propuesta antes de registrar su aceptación."
+                "Si cambias fecha, jornada, duración o alcance, comunica la nueva propuesta antes de registrar su aceptación. Cambiar solo el canal no invalida el correo anterior."
             ),
             action(
                 "editar-solicitud", first, "Guardar y continuar contacto", "success"
@@ -387,7 +594,7 @@ def modal_jornada(context):
         return "Ampliar alcance de visita", [
             html.H5(c["nombre_completo"]),
             html.P(
-                f"Visita {first} · {to_date(v['fecha']):%d/%m/%Y} · {jornada_hora(v['hora'])}"
+                f"Visita {first} · {fecha_visible(v['fecha'])} · {etiqueta_visita(first,v['hora'],v['fecha'])}"
             ),
             html.P(
                 "Problemas a incorporar: " + " / ".join(r["tipo_alerta"] for r in rr)
@@ -410,6 +617,7 @@ def modal_jornada(context):
             html.P(
                 "Verifica si la duración total es suficiente. Se comprobará la capacidad de la jornada. La visita original permanece confirmada hasta que el cliente acepte la ampliación."
             ),
+            campo_excepcion(),
             action(
                 "ampliar-visita",
                 context["key"],
@@ -530,6 +738,8 @@ def modal_jornada(context):
                     "SELECT id FROM jornada_solicitudes WHERE cid=? AND estado='Pendiente'",
                     (cid,),
                 ).fetchone()
+                from services.capacidad_jornadas import visitas_vigentes
+                vigentes=visitas_vigentes(con,cid) if not old else []
                 cliente = get_client(cid, con)
                 estimate = duracion_cliente(cliente)
                 if not pending and not conservar_jornada:
@@ -560,6 +770,9 @@ def modal_jornada(context):
                         outline=True,
                     ),
                 ]
+            if vigentes:
+                return "Visita existente", [html.P("El cliente ya tiene una visita vigente. Revisa su detalle antes de crear otra solicitud."),
+                    *[opener("visita-detalle",v['id_visita'],f"Ver visita · {fecha_visible(v['fecha'])}","success",className="me-2") for v in vigentes]]
         else:
             estimate = None
         duracion = old["duracion_min"] if old else estimate
@@ -574,7 +787,7 @@ def modal_jornada(context):
             programacion = [html.Div([
                 html.H6("Programación vigente", className="solar-op-heading"),
                 html.Div([
-                    html.Div([html.Small("Fecha"), html.Strong(f"{to_date(old['fecha']):%d/%m/%Y}")]),
+                    html.Div([html.Small("Fecha"), html.Strong(f"{fecha_visible(old['fecha'])}")]),
                     html.Div([html.Small("Jornada / horario"), html.Strong(horario_vigente)]),
                     html.Div([html.Small("Duración estimada"), html.Strong(f"{old['duracion_min']} min")]),
                 ], className="solar-op-metrics"),
@@ -592,7 +805,7 @@ def modal_jornada(context):
             ),
             html.H6("Nueva propuesta de atención" if old else "Planificación de la visita", className="solar-op-section"),
             html.Div([field("jp-fecha", "Fecha propuesta de visita", d, "date"),
-            jf(name="jp-jornada", value=j),
+            jf(name="jp-jornada", value=j, fecha=d),
             field(
                 "jp-duracion",
                 "Duración estimada de intervención (min)",
@@ -602,7 +815,9 @@ def modal_jornada(context):
                 step=15,
             ),
             field("j-motivo", "Motivo", motive)], className="solar-op-fields"),
+            html.Div(field("j-motivo-original", "", motive), style={"display":"none"}),
             *preferencias,
+            campo_excepcion(),
             field(
                 "j-canal",
                 "Canal",
@@ -621,6 +836,9 @@ def modal_jornada(context):
             ),
         ]
     if kind == "respuesta-jornada":
+        from services.gmail_operativo import (
+            vista_previa, estado_gmail, conectado, estado_envios, ultima_respuesta,
+        )
         with connection() as con:
             preparar_esquema(con)
             r = con.execute(
@@ -631,211 +849,137 @@ def modal_jornada(context):
             if r["estado"] != "Pendiente":
                 return modal_jornada({"kind": "resultado-solicitud", "key": first})
             remote = es_remota(con, r["id"])
-            text = mensaje(con, r)
-        choices = (
-            ["Sin respuesta", "Conectividad restablecida", "Persiste el problema"]
-            if remote
-            else ["Aceptada", "Rechazada", "Postergada", "Sin respuesta"]
-        )
-        with connection() as con:
             c = get_client(r["cid"], con)
-        canal = r["canal"]
-        destino = c.get("correo" if canal == "Correo" else "telefono") or ""
-        asunto = "Solar Manager · " + r["motivo"]
-        controls = []
-        respuesta = None
-        if canal == "Correo":
-            from services.gmail_operativo import (
-                vista_previa,
-                estado_gmail,
-                conectado,
-                estado_envios,
-                ultima_respuesta,
-            )
-
-            with connection() as con:
+            canal = context.get("canal_visual") or r["canal"]
+            destino = c.get("correo" if canal == "Correo" else "telefono") or ""
+            _, ini, fin, _ = ventana(con, to_date(r["fecha"]), r["jornada"]) if not remote else (None, "", "", None)
+            # El estado histórico no equivale a una respuesta a la propuesta vigente.
+            estado = estado_envios(con, r["id"])
+            respuesta = ultima_respuesta(con, r["id"])
+            vigente = con.execute(
+                "SELECT token,estado,destino FROM gmail_envios WHERE sid=? AND estado IN ('Enviado','Preparado','Incierto') ORDER BY creada_utc DESC,rowid DESC LIMIT 1",
+                (r["id"],),
+            ).fetchone()
+            respuesta_vigente = con.execute(
+                "SELECT resultado,detalle FROM gmail_respuestas WHERE token=? ORDER BY recibida_utc DESC,rowid DESC LIMIT 1",
+                (vigente["token"],),
+            ).fetchone() if vigente else None
+            notas_contacto = notas_manuales(con,sid=r["id"])
+            contactos = contactos_solicitud(con,r["id"])
+            gmail_count = con.execute(
+                "SELECT COUNT(*) FROM gmail_envios WHERE sid=? AND estado='Enviado'", (r["id"],)
+            ).fetchone()[0]
+            envios_manuales = con.execute(
+                "SELECT COUNT(*) FROM comunicaciones_envio WHERE sid=?", (r["id"],)
+            ).fetchone()[0] if con.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='comunicaciones_envio'"
+            ).fetchone() else 0
+            if canal == "Correo":
                 subject, _, preview = vista_previa(con, r)
-                estado = estado_envios(con, r["id"])
-                respuesta = ultima_respuesta(con, r["id"])
-                ultimo = con.execute(
-                    "SELECT token,estado,destino FROM gmail_envios WHERE sid=? ORDER BY creada_utc DESC,rowid DESC LIMIT 1",
-                    (r["id"],),
-                ).fetchone()
-                respondido = bool(
-                    ultimo
-                    and con.execute(
-                        "SELECT 1 FROM gmail_respuestas WHERE token=?",
-                        (ultimo["token"],),
-                    ).fetchone()
-                )
-                if respondido:
-                    estado = f"Último envío: {ultimo['estado']} · {ultimo['destino']} · Respuesta recibida."
-                ocupado = bool(
-                    ultimo and ultimo["estado"] in ("Enviado", "Preparado", "Incierto")
-                )
+            elif canal == "WhatsApp":
+                text = mensaje(con, r)
+        solicita_contacto = bool(respuesta_vigente and respuesta_vigente["resultado"] == "Solicita contacto")
+        requiere_revision = bool(respuesta_vigente and not solicita_contacto)
+        if solicita_contacto:
+            estado_visible = "Cliente solicita contacto"
+        elif requiere_revision:
+            estado_visible = "Respuesta por revisar"
+        elif vigente and vigente["estado"] == "Enviado":
+            estado_visible = "Esperando respuesta"
+        elif vigente:
+            estado_visible = "Envío por verificar"
+        else:
+            # Un contacto telefónico previo no siempre tiene un enlace a la solicitud.
+            estado_visible = "Pendiente de contacto"
+        header = [
+            html.Div([
+                html.Div([html.H5(link_cliente(c["id_cliente"], c["nombre_completo"], f"gestionar-solicitud-{first}")),
+                          html.Div(r["motivo"] + (" · Verificación remota" if remote else ""), className="muted")]),
+                html.Span(estado_visible, className="solar-contact-status"),
+                menu_solicitud(r["id"], "contacto"),
+            ], className="solar-contact-head"),
+            html.Div([
+                html.Div([html.Small("Tipo de gestión"), html.Strong("Verificación remota")])
+            ] if remote else [
+                html.Div([html.Small("Fecha propuesta"), html.Strong(fecha_visible(r["fecha"]))]),
+                html.Div([html.Small("Jornada"), html.Strong(jornada_visible(r["jornada"], inicio=ini, fin=fin))]),
+                html.Div([html.Small("Duración estimada"), html.Strong(f"{r['duracion']} min")]),
+            ], className="solar-op-metrics solar-contact-metrics") if not remote else None,
+            html.Div([
+                html.Span(["Disponibilidad: ", preferencia_visible(c.get("disponibilidad_cliente") or "A coordinar")]),
+                html.Span(["Canal preferido: ", str(c.get("canal_preferido") or "Sin preferencia registrada")]),
+            ], className="solar-contact-preferences muted small"),
+            html.Hr(),
+            html.H6("Canal de contacto", className="solar-op-section"),
+            html.Div([
+                html.Span(medio, className="solar-contact-channel is-current", **{"aria-current": "true"})
+                if medio == canal else action("cambiar-canal", f"{first}|{medio}", medio, color="link", className="solar-contact-channel")
+                for medio in ("Correo", "Teléfono", "WhatsApp")
+            ], className="solar-contact-channels", title="Cambiar el canal no cambia la propuesta."),
+        ]
+        if canal == "Correo":
             controls = [
-                html.P(estado_gmail(), className="small muted"),
+                html.Div(estado_gmail(), className="small muted solar-contact-gmail"),
                 field("com-destino", "Correo del destinatario", destino),
-                html.P("Asunto: " + subject),
-                html.Details(
-                    [
-                        html.Summary("Ver correo que se enviará"),
-                        html.Iframe(
-                            srcDoc=preview,
-                            sandbox="",
-                            style={
-                                "width": "100%",
-                                "height": "650px",
-                                "border": "1px solid #d8e2dd",
-                            },
-                        ),
-                    ]
-                ),
-                html.P(
-                    "Las respuestas se recibirán automáticamente. El destinatario es editable; no cambia la ficha del cliente.",
-                    className="small muted mt-2",
-                ),
-                html.P(estado),
-                action(
-                    "enviar-gmail",
-                    first,
-                    "Enviar correo desde Solar Manager",
-                    "success",
-                    disabled=not conectado() or ocupado,
-                ),
-                html.P(respuesta["detalle"], className="mt-2")
-                if respuesta
-                else html.Div(),
-            ]
-        elif canal == "WhatsApp":
-            controls = [
-                dcc.Store(id="com-canal", data=canal),
-                field(
-                    "com-destino",
-                    "Correo del destinatario"
-                    if canal == "Correo"
-                    else "Teléfono internacional",
-                    destino,
-                ),
-                html.Div(
-                    field("com-asunto", "Asunto", asunto),
-                    style={} if canal == "Correo" else {"display": "none"},
-                ),
-                field("com-mensaje", "Mensaje", text, typ="textarea", rows=6),
-                html.Div(id="com-aviso", className="small muted mb-2"),
-                html.A(
-                    "Abrir Gmail" if canal == "Correo" else "Abrir WhatsApp",
-                    id="com-abrir",
-                    target="_blank",
-                    rel="noopener noreferrer",
-                    className="btn btn-outline-success mb-2",
-                    style={"display": "none"},
-                ),
-                html.P(
-                    "Edita los datos para una prueba con un compañero que haya aceptado participar. El destinatario de la ficha no cambia. Revisa y envía el borrador en el canal externo.",
-                    className="small muted",
-                ),
-                action(
-                    "registrar-envio",
-                    first,
-                    "Registrar que envié el mensaje",
-                    "secondary",
-                ),
+                html.Div([html.Small("Asunto", className="muted"), html.Div(subject)], className="solar-contact-subject"),
+                html.Details([
+                    html.Summary("Ver correo que se enviará"),
+                    html.Iframe(srcDoc=preview, sandbox="", className="solar-contact-preview"),
+                ], className="solar-contact-details"),
+                html.Small("Usa únicamente contactos autorizados. Editar el destinatario no modifica la ficha.", className="muted"),
+                html.Div([
+                    html.Span((f"Envío: {vigente['estado']} · {vigente['destino']}" + (" · Respuesta recibida" if respuesta_vigente else "")) if vigente else "Correo aún no enviado para esta propuesta", className="muted small"),
+                    action("enviar-gmail", first, "Enviar correo", "success", disabled=not conectado() or bool(vigente)),
+                ], className="solar-contact-send"),
+                html.Small("Las respuestas por Gmail se procesan automáticamente.", className="muted"),
             ]
         else:
             controls = [
-                html.P("Llama al cliente y registra directamente su respuesta."),
-                html.P(
-                    "Teléfono de ficha: " + str(destino or "Sin teléfono registrado")
-                ),
+                html.Div([html.Small("Teléfono de ficha", className="muted"),
+                          html.Strong(str(destino or "Sin teléfono registrado")),
+                          html.Small("Registra el resultado de la conversación por WhatsApp." if canal=="WhatsApp" else "Realiza la llamada y registra el resultado.", className="muted")], className="solar-contact-phone"),
             ]
-        with connection() as con:
-            sent = con.execute(
-                "SELECT name FROM sqlite_master WHERE name='comunicaciones_envio'"
-            ).fetchone()
-            count = (
-                con.execute(
-                    "SELECT COUNT(*) FROM comunicaciones_envio WHERE sid=?", (r["id"],)
-                ).fetchone()[0]
-                if sent
-                else 0
-            )
-            _, ini, fin, _ = (
-                ventana(con, to_date(r["fecha"]), r["jornada"])
-                if not remote
-                else (None, "", "", None)
-            )
-        with connection() as con:
-            from services.gmail_operativo import esquema_gmail, ultima_respuesta
-
-            esquema_gmail(con)
-            gmail_count = con.execute(
-                "SELECT COUNT(*) FROM gmail_envios WHERE sid=? AND estado='Enviado'",
-                (r["id"],),
-            ).fetchone()[0]
-            respuesta = ultima_respuesta(con, r["id"])
-        solicita_contacto = bool(
-            respuesta and respuesta["resultado"] == "Solicita contacto"
-        )
-        header = [
-            datos_contacto(c, f"gestionar-solicitud-{first}"),
-            html.P(
-                "Verificación remota"
-                if remote
-                else f"{to_date(r['fecha']):%d/%m/%Y} · {r['jornada']} ({ini}–{fin}) · {r['duracion']} min estimados"
-            ),
-            html.P(f"{r['motivo']} · Canal original: {canal} · {r['estado']}"),
-            html.Small(
-                f"Envíos Gmail en estado Enviado: {gmail_count} · Envíos declarados manualmente: {count}",
-                className="muted",
-            ),
-            html.Div(
-                [
-                    opener("editar-solicitud", first, "Editar solicitud", outline=True),
-                    opener(
-                        "cancelar-solicitud",
-                        first,
-                        "Cancelar solicitud",
-                        "danger",
-                        outline=True,
-                    ),
-                ],
-                className="d-flex gap-2 mb-3",
-            ),
-        ]
+        choices = (["Sin respuesta", "Conectividad restablecida", "Persiste el problema"] if remote else
+                   ["Aceptada", "Rechazada", "Solicita otra fecha o jornada", "Sin respuesta"])
         manual = [
-            html.H5("Registrar resultado del contacto"),
-            html.P(
-                "El cliente solicitó contacto. Comunícate por el medio acordado y registra el resultado aquí. Si acuerdan otra fecha, edita primero la propuesta."
-                if solicita_contacto
-                else "Registra aquí una respuesta obtenida por teléfono u otro medio. Si el cliente acepta, se volverá a validar la capacidad de la jornada."
-            ),
-            field(
-                "j-canal-respuesta",
-                "Canal del contacto realizado",
-                "Teléfono" if solicita_contacto else canal,
-                options=options(["Teléfono", "Correo", "WhatsApp"]),
-                searchable=False,
-            ),
-            field(
-                "j-respuesta",
-                "Respuesta del cliente",
-                None,
-                options=options(choices),
-                searchable=False,
-            ),
-            field("j-nota", "Observación", typ="textarea", rows=2),
-            action("resolver-jornada", first, "Guardar respuesta", "success"),
+            html.Div(field("j-canal-visual", "", canal), style={"display":"none"}),
+            html.P("Registra el resultado de la verificación." if remote else ("Comunícate por el medio acordado. Si acuerdan otra fecha, edita primero la propuesta." if solicita_contacto else "Si acepta, se verificará nuevamente la capacidad antes de confirmar la visita."), className="small muted"),
+            html.Div([
+                field("j-canal-respuesta", "Medio por el que respondió el cliente", None,
+                      options=options(["Teléfono", "Correo", "WhatsApp"]), searchable=False) if canal=="Correo" else None,
+                field("j-respuesta", "Respuesta del cliente", None, options=options(choices), searchable=False),
+            ], className="solar-op-fields"),
+            field("j-nota", "Observación (opcional)", typ="textarea", rows=2),
+            html.Details([html.Summary("Enviar confirmación por correo (opcional)"),
+                field("j-confirmacion-destino", "Correo autorizado para confirmar la visita", ""),
+                html.Small("Solo se enviará si la visita queda confirmada. Si no indicas un correo, se reutilizará el destinatario de un envío vigente, si existe.", className="muted")], className="solar-contact-details") if not remote and not (vigente and vigente["estado"]=="Enviado") else None,
+            html.Div(action("resolver-jornada", first, "Guardar respuesta", "success"), className="solar-contact-save"),
         ]
-        # Priorizar el seguimiento solicitado, sin ocultar el historial del correo.
+        if respuesta_vigente and not solicita_contacto:
+            header.append(html.Small(respuesta_visible(respuesta_vigente["detalle"]), className="muted"))
         if solicita_contacto:
-            return "Gestionar comunicación", [
-                *header,
-                *manual,
-                html.Hr(),
-                html.Details([html.Summary("Ver comunicación original"), *controls]),
-            ]
-        return "Gestionar comunicación", [*header, *controls, html.Hr(), *manual]
+            # El seguimiento solicitado prevalece sobre un nuevo correo.
+            sections = [html.H6("Registrar resultado del contacto", className="solar-op-section"), *manual,
+                        html.Details([html.Summary("Ver comunicación original"), *controls], className="solar-contact-details")]
+            # Teléfono disponible aunque el canal original sea correo.
+            sections.insert(1, html.Small("Teléfono de ficha: " + str(c.get("telefono") or "Sin teléfono registrado"), className="muted"))
+        elif canal == "Correo":
+            sections = [*controls, html.Hr(), html.Details([
+                html.Summary("Registrar una respuesta manualmente"), *manual,
+            ], open=requiere_revision, className="solar-contact-details solar-contact-manual")]
+        else:
+            sections = [*controls, html.Hr(), html.H6("Registrar resultado del contacto", className="solar-op-section"), *manual]
+        history = html.Details([
+            html.Summary("Historial de comunicaciones"),
+            html.Div([
+                html.P(estado, className="mb-1"),
+                html.P(f"Correos en estado Enviado: {gmail_count} · Envíos manuales registrados: {envios_manuales}", className="mb-1"),
+                html.P(respuesta_visible(respuesta["detalle"]), className="mb-0") if respuesta else html.Small("No hay respuestas Gmail registradas.", className="muted"),
+                *historial_contactos(contactos,notas_contacto),
+                commits_manuales([n for n in notas_contacto if not n["contacto"]]),
+            ], className="small muted solar-contact-history"),
+        ], className="solar-contact-details")
+        return "Gestionar contacto", [html.Div([*header, *sections, history], className="solar-contact-form")]
     if kind == "resultado-solicitud":
         with connection() as con:
             r = con.execute(
@@ -850,27 +994,31 @@ def modal_jornada(context):
             respuesta = ultima_respuesta(con, r["id"])
             from services.confirmacion_visitas import estado_confirmacion
 
+            notas_contacto = notas_manuales(con,sid=r["id"])
+            contactos = contactos_solicitud(con,r["id"])
             confirmacion = estado_confirmacion(con, r["id"]) if r["estado"] == "Aceptada" and r["visita"] else None
         body = [
             datos_contacto(c, f"resultado-solicitud-{first}"),
             html.Div([html.H6(f"Solicitud {first} · {r['estado']}", className="solar-op-heading"), html.Div([html.Small("Motivo"), html.P(r["motivo"])], className="solar-op-explain")], className="solar-op-panel"),
         ]
+        if contactos or notas_contacto:
+            body.append(html.Details([html.Summary("Historial de comunicaciones y observaciones"),*historial_contactos(contactos,notas_contacto),commits_manuales([n for n in notas_contacto if not n["contacto"]])],className="solar-contact-details"))
         if respuesta:
             if r["estado"] != "Pendiente" and respuesta["resultado"] != r["estado"]:
                 body.append(
                     html.Details([
                         html.Summary("Ver respuesta anterior por Gmail"),
-                        html.P(respuesta["detalle"], className="muted mt-2"),
+                        html.P(respuesta_visible(respuesta["detalle"]), className="muted mt-2"),
                     ], className="mb-3")
                 )
             else:
-                body.append(html.P(respuesta["detalle"]))
+                body.append(html.P(respuesta_visible(respuesta["detalle"])))
         if r["estado"] == "Aceptada" and r["visita"]:
             body += [
                 html.Div([html.H6("Fecha aceptada en esta solicitud", className="solar-op-heading"),
-                    html.Div([html.Div([html.Small("Fecha"), html.Strong(f"{to_date(r['fecha']):%d/%m/%Y}")]), html.Div([html.Small("Jornada"), html.Strong(r['jornada'])]), html.Div([html.Small("Visita vinculada"), html.Strong(r['visita'])])], className="solar-op-metrics"),
+                    html.Div([html.Div([html.Small("Fecha"), html.Strong(f"{fecha_visible(r['fecha'])}")]), html.Div([html.Small("Jornada"), html.Strong(jornada_visible(r['jornada']))]), html.Div([html.Small("Visita vinculada"), html.Strong(r['visita'])])], className="solar-op-metrics"),
                     html.P(confirmacion, className="small muted solar-op-explain")], className="solar-op-panel"),
-                html.Div([html.H6("Estado actual de la visita", className="solar-op-heading"), html.Div([html.Strong(actual['estado']), html.Span(f" · {to_date(actual['fecha']):%d/%m/%Y}")], className="solar-op-explain")], className="solar-op-panel solar-current-visit", **{"data-visit-state": actual['estado']}) if actual else html.Div(),
+                html.Div([html.H6("Estado actual de la visita", className="solar-op-heading"), html.Div([html.Strong(actual['estado']), html.Span(f" · {fecha_visible(actual['fecha'])}")], className="solar-op-explain")], className="solar-op-panel solar-current-visit", **{"data-visit-state": actual['estado']}) if actual else html.Div(),
                 opener("visita-detalle", f"{r['visita']}|solicitud", "Ver visita actual", "success") if actual else html.Div(),
                 opener(
                     "pauta-tecnica",
@@ -931,7 +1079,7 @@ def modal_jornada(context):
                 "jornada",
                 "Jornada",
                 "Día completo",
-                options=options(["Día completo", *VENTANAS]),
+                options=opciones_jornadas(["Día completo", *VENTANAS]),
                 searchable=False,
             ),
             field(
@@ -958,6 +1106,7 @@ def accion_jornada(con, kind, key, f):
             f.get("j-duracion"),
             f.get("j-motivo"),
             f["j-canal"],
+            justificacion=f.get("j-excepcion"),
         )
         return {
             "kind": "respuesta-jornada",
@@ -972,7 +1121,7 @@ def accion_jornada(con, kind, key, f):
     if kind == "ampliar-visita":
         vid, ids = key.split("|", 1)
         sid = ampliar_visita(
-            con, vid, ids.split(","), f.get("j-duracion"), f["j-canal"]
+            con, vid, ids.split(","), f.get("j-duracion"), f["j-canal"], justificacion=f.get("j-excepcion")
         )
         return (
             {"kind": "respuesta-jornada", "key": str(sid)},
@@ -1016,11 +1165,13 @@ def accion_jornada(con, kind, key, f):
             f.get("j-motivo") or "Visita técnica",
             f["j-canal"],
             old or None,
+            justificacion=f.get("j-excepcion"),
+            motivo_manual=bool(f.get("j-motivo") and f["j-motivo"] != f.get("j-motivo-original", "Visita técnica") and not aid),
         )
         return {
             "kind": "respuesta-jornada",
             "key": str(sid),
-        }, "Solicitud guardada. Pendiente de respuesta."
+        }, "Solicitud guardada. Pendiente de contacto."
     if kind == "registrar-envio":
         registrar_envio(
             con,
@@ -1036,13 +1187,21 @@ def accion_jornada(con, kind, key, f):
     if kind == "resolver-jornada":
         if not f.get("j-respuesta"):
             raise ValueError("Selecciona la respuesta del cliente.")
+        canal_visual=f.get("j-canal-visual") or solicitud_pendiente(con,int(key))["canal"]
+        if canal_visual=="Correo" and not f.get("j-canal-respuesta"):
+            raise ValueError("Selecciona el medio por el que respondió el cliente.")
         vid = resolver(
             con,
             int(key),
             f["j-respuesta"],
             f.get("j-nota"),
-            canal_contacto=f.get("j-canal-respuesta"),
+            canal_contacto=f.get("j-canal-respuesta") or canal_visual,
+            destino_confirmacion=f.get("j-confirmacion-destino") if f["j-respuesta"]=="Aceptada" else None,
         )
+        if f["j-respuesta"] == "Solicita otra fecha o jornada":
+            return {"kind":"editar-solicitud","key":key}, "Resultado registrado. Propón una nueva ventana de atención."
+        if f["j-respuesta"] == "Sin respuesta":
+            return {"kind":"respuesta-jornada","key":key}, "Intento registrado. La solicitud sigue pendiente."
         return {"kind": "resultado-solicitud", "key": key}, "Respuesta registrada." + (
             " Visita confirmada." if vid else ""
         )
@@ -1085,9 +1244,30 @@ def accion_jornada(con, kind, key, f):
 
 # ---------- Vista y callbacks de página ----------
 
-def page_agenda(section="cal"):
+def registrar_callbacks_pagina(app):
+    # La señal de Gmail cambia después de confirmar la transacción SQLite.
+    # ALL permite que no exista ningún listado cuando se está en otra vista.
+    listado_id = {"type": "agenda-solicitudes-listado", "key": ALL}
+
+    @app.callback(
+        Output(listado_id, "children"),
+        Input("gmail-version", "data"),
+        Input(listado_id, "id"),
+    )
+    def refrescar_solicitudes(version, listados):
+        # También releer al montar la pestaña, por si Gmail respondió mientras
+        # el usuario estaba consultando otra sección. No tocar los modales.
+        if not listados:
+            return []
+        contenido = solicitudes()
+        return [contenido for _ in listados]
+
+
+def page_agenda(section="cal", fecha_inicial=None, clave_navegacion=None):
     return [title("Agenda", "Coordina ventanas de atención y capacidad de trabajo."), dcc.Tabs(value="cal" if section == "confirmed" else section, children=[
-        dcc.Tab(label="Calendario", value="cal", children=page_calendar()),
-        dcc.Tab(label="Solicitudes", value="contacts", children=solicitudes()),
+        dcc.Tab(label="Calendario", value="cal", children=page_calendar(fecha_inicial, clave_navegacion)),
+        dcc.Tab(label="Solicitudes", value="contacts", children=html.Div(
+            solicitudes(), id={"type": "agenda-solicitudes-listado", "key": "principal"}
+        )),
         dcc.Tab(label="Disponibilidad", value="availability", children=disponibilidad()),
     ])]

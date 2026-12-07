@@ -1,8 +1,10 @@
 """Construcción de pauta por cliente, recomendación o visita, sin modificar SQLite."""
+from services.capacidad_jornadas import etiqueta_visita
 from database import connection, get_client
 from services.conocimiento_tecnico import comprobaciones
 from services.perfiles import direccion
 from services.generacion_energetica import reloj
+from services.fechas import fecha_visible
 
 
 def pauta(cid, origen='vivo', referencia=''):
@@ -21,8 +23,7 @@ def pauta(cid, origen='vivo', referencia=''):
             if not v:
                 raise ValueError('Visita no encontrada.')
             visita = dict(v)
-            j = con.execute('SELECT jornada FROM jornada_visitas WHERE vid=?',(referencia,)).fetchone()
-            visita['ventana'] = j[0] if j else str(visita['hora'])+' (hora anterior)'
+            visita['ventana'] = etiqueta_visita(referencia,visita['hora'],visita['fecha'],con=con)
             ids = []
             if con.execute("SELECT 1 FROM sqlite_master WHERE name='solicitud_casos'").fetchone():
                 ids = [r[0] for r in con.execute('SELECT DISTINCT sc.aid FROM solicitud_casos sc JOIN jornada_solicitudes s ON sc.sid=s.id WHERE s.visita=? AND s.estado="Aceptada"',(referencia,))]
@@ -55,4 +56,5 @@ def pauta(cid, origen='vivo', referencia=''):
         tipos = [x for x in ('Bajo rendimiento','Interrupción de generación','Sin comunicación','Mantención vencida','Mantención próxima') if x.lower() in motivo.lower()]
     # Una visita física siempre incluye seguridad, aunque su motivo sea conectividad.
     items, faltantes = comprobaciones(i.get('modelo_panel'),i.get('modelo_inversor'),tipos if not visita or tipos != ['Sin comunicación'] else [])
-    return dict(cid=cid,iid=iid,cliente=c,instalacion=i,direccion=direccion(c.get('calle'),c.get('numero_sintetico'),c.get('comuna')),visita=visita,alertas=alertas,items=items,faltantes=faltantes,telemetria=t,fecha=reloj().strftime('%d/%m/%Y %H:%M:%S'),origen=origen,referencia=referencia)
+    instante_emision = reloj()
+    return dict(cid=cid,iid=iid,cliente=c,instalacion=i,direccion=direccion(c.get('calle'),c.get('numero_sintetico'),c.get('comuna')),visita=visita,alertas=alertas,items=items,faltantes=faltantes,telemetria=t,fecha=fecha_visible(instante_emision)+' · '+instante_emision.strftime('%H:%M:%S'),origen=origen,referencia=referencia)

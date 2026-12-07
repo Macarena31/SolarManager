@@ -1,0 +1,502 @@
+/* Escala compartida para vistas Prisma nuevas. No cambia el tamaño global,
+   la cabecera, Inicio, Solicitudes ni el calendario panorámico.
+   Base 16px si 1rem = 16px; encabezado de tarjeta 17px como Inicio. */
+:root {
+    --prisma-font-body: 1rem;
+    --prisma-font-secondary: .875rem;
+    --prisma-font-card: 1.0625rem;
+}
+
+/* Prisma Solar — refinamiento visual operativo, reversible.
+   Alcance: controles de Agenda, Recomendaciones y Análisis energético.
+   No altera IDs, callbacks, estados, geometría de eventos ni la tabla Solicitudes.
+   DCC Tabs: Agenda es el único uso de dcc.Tabs en la versión revisada. */
+
+/* Navegación de Agenda (dcc.Tabs). Conservar interacción nativa. */
+.main-area .tab-parent > .tab-container {
+    gap: 4px;
+    padding: 4px;
+    background: var(--solar-soft);
+    border: 1px solid var(--solar-line);
+    border-radius: 10px;
+    margin-bottom: 18px;
+}
+.main-area .tab-container > .tab {
+    min-width: 0;
+    min-height: 42px;
+    padding: 10px 12px !important;
+    height: auto !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 7px;
+    color: var(--solar-muted) !important;
+    font-family: inherit !important;
+    font-size: .95rem;
+    line-height: 1.4;
+}
+.main-area .tab-container > .tab:hover {
+    color: var(--solar-brand) !important;
+    background: var(--solar-bg) !important;
+}
+.main-area .tab-container > .tab.tab--selected {
+    background: var(--solar-surface) !important;
+    color: var(--solar-brand) !important;
+    border-color: var(--solar-action) !important;
+    box-shadow: none;
+    font-weight: 650;
+}
+
+/* Selectores: no ocultar los radios ni reemplazar sus eventos. */
+#calendar-mode {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    width: fit-content;
+    max-width: 100%;
+    border: 1px solid var(--solar-line);
+    background: var(--solar-soft);
+    border-radius: 9px;
+    color: var(--solar-text);
+}
+#calendar-mode > label {
+    display: flex !important;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    margin: 0 !important;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    white-space: normal;
+    cursor: pointer;
+    line-height: 1.35;
+    font-size: .9rem;
+}
+#calendar-mode input[type="radio"] {
+    flex: 0 0 auto;
+    float: none;
+    margin: 0 !important;
+    accent-color: var(--solar-action);
+}
+#calendar-mode > label:has(input:checked) {
+    background: var(--solar-surface);
+    color: var(--solar-brand);
+    border-color: var(--solar-action);
+    box-shadow: none;
+    font-weight: 650;
+}
+#calendar-mode > label:hover {
+    background: var(--solar-surface);
+}
+#calendar-mode > label:focus-within {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 1px;
+}
+
+/* Recomendaciones: navegación igual a Agenda, radio nativo accesible. */
+#rec-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    width: fit-content;
+    max-width: 100%;
+    background: transparent;
+    border: 0;
+}
+#rec-status .form-check {
+    position: relative;
+    display: inline-flex !important;
+    align-items: stretch;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0;
+}
+#rec-status .form-check-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0 !important;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+#rec-status .form-check-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    min-height: 34px;
+    padding: 6px 17px;
+    font-size: var(--prisma-font-body, 1rem);
+    line-height: 1.35;
+    color: var(--solar-muted);
+    border: 1px solid var(--solar-line);
+    border-radius: 5px;
+    background: var(--solar-surface);
+    box-shadow: none;
+}
+#rec-status .form-check-label:hover {
+    background: var(--solar-soft);
+    color: var(--solar-brand);
+    border-color: var(--solar-action);
+}
+#rec-status .form-check:has(input:checked) .form-check-label {
+    background: var(--solar-action);
+    color: var(--solar-on-action);
+    border-color: var(--solar-action);
+    font-weight: 600;
+}
+#rec-status .form-check:has(input:focus-visible) .form-check-label {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+/* Filtros en una sola fila, con adaptación a ventanas estrechas. */
+.prisma-rec-filtros {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .62fr);
+    gap: .65rem;
+    align-items: end;
+    margin-bottom: .75rem;
+}
+.prisma-rec-filtros > div { min-width: 0; }
+.prisma-rec-filtros label {
+    font-size: var(--prisma-font-body, 1rem);
+    color: var(--solar-muted);
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.prisma-rec-filtros #rec-search { font-size: var(--prisma-font-body, 1rem); }
+.prisma-rec-resultados {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+    margin-bottom: .65rem;
+}
+#rec-content .prisma-rec-conteo {
+    font-size: var(--prisma-font-secondary, .875rem);
+    line-height: 1.5;
+}
+.prisma-rec-criterios { margin-left: auto; max-width: 100%; }
+.prisma-rec-criterios summary {
+    color: var(--solar-action);
+    font-size: var(--prisma-font-body, 1rem);
+    cursor: pointer;
+    text-align: right;
+    list-style-position: inside;
+}
+.prisma-rec-criterios summary:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+.prisma-rec-criterios[open] { flex: 1 1 100%; }
+.prisma-rec-criterios-texto {
+    margin-top: .45rem;
+    padding: .65rem .8rem;
+    border: 1px solid var(--solar-line);
+    border-radius: 6px;
+    background: var(--solar-soft);
+    color: var(--solar-text);
+    font-size: var(--prisma-font-body, 1rem);
+    line-height: 1.5;
+}
+/* Paginación: únicamente Recomendaciones, no las tablas de otras vistas. */
+#rec-page, #rec-page .pagination {
+    --bs-pagination-color: var(--solar-action);
+    --bs-pagination-bg: var(--solar-surface);
+    --bs-pagination-border-color: var(--solar-line);
+    --bs-pagination-hover-color: var(--solar-brand);
+    --bs-pagination-hover-bg: var(--solar-soft);
+    --bs-pagination-hover-border-color: var(--solar-action);
+    --bs-pagination-focus-color: var(--solar-action);
+    --bs-pagination-focus-bg: var(--solar-soft);
+    --bs-pagination-focus-box-shadow: none;
+    --bs-pagination-active-color: var(--solar-on-action);
+    --bs-pagination-active-bg: var(--solar-action);
+    --bs-pagination-active-border-color: var(--solar-action);
+    --bs-pagination-disabled-color: var(--solar-muted);
+    --bs-pagination-disabled-bg: var(--solar-soft);
+    --bs-pagination-disabled-border-color: var(--solar-line);
+}
+#rec-page .page-link:focus-visible { outline: 2px solid var(--solar-action); outline-offset: 2px; }
+@media (max-width: 1150px) {
+    .prisma-rec-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+    .prisma-rec-filtros { grid-template-columns: minmax(0, 1fr); }
+}
+/* Tabla aprobada: declaraciones originales, sin cambios. */
+#rec-content .table { font-size: .875rem; }
+#rec-content .table thead th { font-size: .8rem; }
+#rec-content .table tbody td { vertical-align: middle; }
+/* Clasificaciones técnicas: preservar los colores aprobados en modo claro.
+   Clases explícitas: no depender de cómo el navegador serializa style/color. */
+#rec-content .prisma-tipo-urgente { color: #b83d35; }
+#rec-content .prisma-tipo-perdida { color: #925a12; }
+#rec-content .prisma-tipo-remota { color: #365a76; }
+#rec-content .prisma-tipo-preventiva { color: #43574e; }
+:root[data-solar-mode="dark"] #rec-content .prisma-tipo-urgente { color: #FFA69C; }
+:root[data-solar-mode="dark"] #rec-content .prisma-tipo-perdida { color: #F1CC88; }
+:root[data-solar-mode="dark"] #rec-content .prisma-tipo-remota { color: #B6D7F7; }
+:root[data-solar-mode="dark"] #rec-content .prisma-tipo-preventiva { color: #A4D6BC; }
+
+/* Acciones de tabla: mismo botón de contorno que Revisar caso. */
+#rec-content .table td:last-child .btn-outline-success,
+.solicitudes-listado .solicitudes-tabla td:last-child .btn-outline-success {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+/* Histórico de visitas realizadas: acceso a la derecha del encabezado. */
+.solicitudes-listado .prisma-solicitudes-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: .65rem;
+}
+.solicitudes-listado .prisma-solicitudes-cabecera > h5 { margin: 0; }
+.solicitudes-listado .prisma-solicitudes-cabecera > .btn {
+    font-size: var(--prisma-font-body, 1rem);
+    white-space: nowrap;
+}
+.solicitudes-listado .prisma-historico-tabla { overflow-x: auto; }
+
+/* Solicitudes: resultado histórico neutro; énfasis solo en la visita vinculada. */
+.solicitudes-listado .prisma-estado-solicitud {
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+}
+.solicitudes-listado .solicitudes-tabla :is(th,td):nth-child(6) {
+    width: 1%;
+    min-width: 10rem;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+.solicitudes-listado .prisma-visita-estado {
+    font-size: inherit;
+    font-weight: 600;
+    line-height: inherit;
+    color: var(--solar-muted);
+}
+.solicitudes-listado .prisma-visita-confirmada { color: var(--solar-confirmed); }
+.solicitudes-listado .prisma-visita-realizada { color: var(--solar-done); }
+.solicitudes-listado .prisma-visita-pendiente { color: var(--solar-pending); }
+.solicitudes-listado .prisma-visita-cancelada { color: var(--solar-cancelled); }
+.solicitudes-listado .prisma-visita-neutro { font-weight: inherit; }
+.solicitudes-listado .prisma-visita-detalle {
+    color: var(--solar-muted);
+    font-size: var(--prisma-font-secondary, .875rem);
+    line-height: 1.4;
+    margin-top: .2rem;
+}
+
+/* Motivos: equivalentes exactos a la paleta técnica de Recomendaciones.
+   Un motivo genérico no implica diagnóstico, urgencia ni pérdida energética. */
+.solicitudes-listado .prisma-motivo-solicitud { font-size: inherit; font-weight: 600; color: var(--solar-muted); }
+.solicitudes-listado .prisma-tipo-urgente { color: #b83d35; }
+.solicitudes-listado .prisma-tipo-perdida { color: #925a12; }
+.solicitudes-listado .prisma-tipo-remota { color: #365a76; }
+.solicitudes-listado .prisma-tipo-preventiva { color: #43574e; }
+:root[data-solar-mode="dark"] .solicitudes-listado .prisma-tipo-urgente { color: #FFA69C; }
+:root[data-solar-mode="dark"] .solicitudes-listado .prisma-tipo-perdida { color: #F1CC88; }
+:root[data-solar-mode="dark"] .solicitudes-listado .prisma-tipo-remota { color: #B6D7F7; }
+:root[data-solar-mode="dark"] .solicitudes-listado .prisma-tipo-preventiva { color: #A4D6BC; }
+
+/* Foco de teclado y controles adaptables. */
+#monitor-tabs .nav-link:focus-visible, .main-area .tab-container > .tab:focus-visible {
+    outline: 2px solid var(--solar-action);
+    outline-offset: 2px;
+}
+@media (max-width: 700px) {
+    .main-area .tab-container > .tab { padding: 8px 6px !important; font-size: .82rem; }
+}
+
+/* Monitoreo en vivo: presentación local, sin reglas sobre otras páginas. */
+#monitor-selector-comun.prisma-monitor-selector {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: center; gap: .75rem; margin-bottom: .85rem;
+}
+#monitor-selector-comun .prisma-monitor-label {
+    font-size: var(--prisma-font-body, 1rem); font-weight: 600;
+    color: var(--solar-muted); margin: 0;
+}
+#monitor-tabs.nav-tabs, #monitor-tabs .nav-tabs {
+    padding: 0; gap: .55rem; border: 0; border-radius: 0;
+    background: transparent; margin-bottom: .85rem; flex-wrap: wrap;
+}
+#monitor-tabs .nav-link {
+    background: var(--solar-surface); color: var(--solar-muted) !important;
+    border: 1px solid var(--solar-line); border-radius: 6px;
+    padding: .55rem 1rem; box-shadow: none; font-weight: 500;
+    font-size: var(--prisma-font-body, 1rem); margin: 0;
+}
+#monitor-tabs .nav-link.active, #monitor-tabs .nav-link.active:hover {
+    background: var(--solar-action); border-color: var(--solar-action);
+    color: var(--solar-on-action) !important; box-shadow: none; font-weight: 650;
+}
+.prisma-vivo.panel { padding: .9rem; }
+.prisma-vivo-aviso {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem;
+    border: 1px solid var(--solar-line); background: var(--solar-bg);
+    border-radius: 7px; padding: .55rem .8rem;
+    color: var(--solar-muted); font-size: var(--prisma-font-secondary, .875rem);
+}
+.prisma-vivo-aviso strong { color: var(--solar-brand); font-size: var(--prisma-font-body, 1rem); }
+.prisma-vivo-cartera, .prisma-vivo-cartera-estados {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .35rem 1rem;
+}
+.prisma-vivo-cartera { justify-content: space-between; padding: .7rem 0; color: var(--solar-muted); font-size: var(--prisma-font-body, 1rem); }
+.prisma-vivo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.prisma-vivo-card {
+    min-width: 0; border: 1px solid var(--solar-line); border-radius: 9px;
+    background: var(--solar-surface); overflow: hidden;
+    color: var(--solar-text); font-size: var(--prisma-font-body, 1rem);
+}
+.prisma-vivo-card-title {
+    margin: 0; padding: .65rem .8rem; color: var(--solar-brand);
+    background: var(--solar-soft); border-bottom: 1px solid var(--solar-line);
+    font-size: var(--prisma-font-card, 1.0625rem); font-weight: 650;
+}
+.prisma-vivo-card-body { padding: .7rem .8rem; display: grid; gap: .45rem; align-content: start; }
+.prisma-vivo-estado { font-weight: 650; font-size: var(--prisma-font-card, 1.0625rem); }
+.prisma-vivo-ok { color: var(--solar-done); }
+.prisma-vivo-neutro { color: var(--solar-muted); }
+.prisma-vivo-error { color: #b83d35; }
+.prisma-vivo-alerta { color: #925a12; }
+.prisma-vivo-remota { color: #365a76; }
+:root[data-solar-mode="dark"] .prisma-vivo-error { color: #FFA69C; }
+:root[data-solar-mode="dark"] .prisma-vivo-alerta { color: #F1CC88; }
+:root[data-solar-mode="dark"] .prisma-vivo-remota { color: #B6D7F7; }
+.prisma-vivo-secundario { color: var(--solar-muted); font-size: var(--prisma-font-secondary, .875rem); line-height: 1.45; }
+.prisma-vivo-dato { display: flex; justify-content: space-between; align-items: baseline; gap: .25rem .75rem; flex-wrap: wrap; }
+.prisma-vivo-dato > span:last-child { font-variant-numeric: tabular-nums; }
+.prisma-vivo-recepcion { height: 5px; background: var(--solar-soft); border-radius: 5px; overflow: hidden; }
+.prisma-vivo-recepcion > div { height: 100%; background: var(--solar-action); }
+.prisma-vivo-pauta { justify-self: start; font-size: var(--prisma-font-body, 1rem); }
+.prisma-vivo-kpis { margin-top: .25rem; margin-bottom: .75rem; }
+.prisma-vivo-kpi { height: 100%; padding: .75rem; }
+.prisma-vivo-kpi-label { color: var(--solar-muted); font-size: var(--prisma-font-body, 1rem); }
+.prisma-vivo-kpi .kpi { font-size: clamp(1.25rem, 1.7vw, 1.65rem); margin: .25rem 0; overflow-wrap: anywhere; }
+.prisma-vivo-graficos .prisma-vivo-card-body { padding: .35rem; display: block; min-width: 0; }
+.prisma-vivo-plot { min-width: 0; width: 100%; }
+.prisma-vivo-plot :is(.xtick text,.ytick text,.legendtext,.g-xtitle text,.g-ytitle text,.annotation-text) { fill: var(--solar-text) !important; }
+.prisma-vivo-plot :is(.xgrid,.ygrid,.xzl,.yzl) { stroke: var(--solar-line) !important; }
+.prisma-vivo-metodo { margin-top: .8rem; border-top: 1px solid var(--solar-line); padding-top: .65rem; color: var(--solar-muted); }
+.prisma-vivo-metodo summary { color: var(--solar-action); font-size: var(--prisma-font-body, 1rem); cursor: pointer; }
+.prisma-vivo-metodo p { margin: .5rem 0 0; font-size: var(--prisma-font-body, 1rem); }
+#vivo-contenido > .prisma-vivo-seguimiento {
+    margin-top: .75rem; margin-bottom: 0; color: var(--solar-text) !important;
+    background: var(--solar-soft) !important; border: 1px solid var(--solar-line) !important;
+    border-radius: 8px; font-size: var(--prisma-font-body, 1rem);
+}
+@media (max-width: 1050px) { .prisma-vivo-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 600px) { #monitor-selector-comun.prisma-monitor-selector { grid-template-columns: minmax(0,1fr); } }
+
+/* Análisis individual: layout local. El selector de rango conserva su ID y
+   permanece montado fuera del contenido dinámico del callback. */
+.prisma-individual.panel {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 42%);
+    align-items: center; gap: .85rem 1rem; padding: 1rem;
+}
+.prisma-individual-periodo { grid-row: 1; grid-column: 2; min-width: 0; }
+.prisma-individual-periodo-label { display: block; color: var(--solar-muted); font-size: var(--prisma-font-body, 1rem); margin-bottom: .3rem; }
+.prisma-individual-contenido { display: contents; }
+.prisma-individual-identidad { grid-row: 1; grid-column: 1; min-width: 0; font-size: var(--prisma-font-card, 1.0625rem); font-weight: 600; line-height: 1.5; }
+.prisma-individual-direccion { font-size: var(--prisma-font-body, 1rem); font-weight: 400; }
+.prisma-individual-seccion { grid-column: 1 / -1; min-width: 0; }
+.prisma-individual-estado {
+    background: var(--solar-bg); border: 1px solid var(--solar-line); border-radius: 8px;
+    display: grid; gap: .25rem; padding: .75rem .9rem;
+    font-size: var(--prisma-font-body, 1rem); color: var(--solar-text); line-height: 1.45;
+}
+.prisma-individual-estado > strong { font-size: var(--prisma-font-card, 1.0625rem); color: var(--solar-brand); }
+.prisma-individual-revision > strong { color: var(--solar-pending); }
+.prisma-individual-insuficiente > strong { color: var(--solar-muted); }
+.prisma-individual-nota { color: var(--solar-muted); font-size: var(--prisma-font-secondary, .875rem); line-height: 1.5; }
+.prisma-individual-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; align-items: stretch; }
+.prisma-individual-kpi { border: 1px solid var(--solar-line); background: var(--solar-surface); border-radius: 9px; padding: .85rem; min-width: 0; }
+.prisma-individual-kpi-label { color: var(--solar-muted); font-size: var(--prisma-font-body, 1rem); }
+.prisma-individual-kpi .kpi { font-size: clamp(1.5rem, 2vw, 1.85rem); margin: .4rem 0 .25rem; line-height: 1.25; color: var(--solar-brand); overflow-wrap: anywhere; }
+.prisma-individual-grafico { border: 1px solid var(--solar-line); border-radius: 9px; background: var(--solar-surface); padding: .85rem .9rem; }
+.prisma-individual-grafico-titulo { color: var(--solar-brand); font-size: var(--prisma-font-card, 1.0625rem); font-weight: 650; margin: 0 0 .45rem; }
+.prisma-individual-descripcion { color: var(--solar-text); font-size: var(--prisma-font-body, 1rem); line-height: 1.45; margin: 0 0 .35rem; }
+.prisma-individual-plot { width: 100%; min-width: 0; }
+.prisma-individual-plot :is(.xtick text,.ytick text,.legendtext,.g-xtitle text,.g-ytitle text,.annotation-text) { fill: var(--solar-text) !important; }
+.prisma-individual-plot :is(.xgrid,.ygrid,.xzl,.yzl) { stroke: var(--solar-line) !important; }
+.prisma-individual-leyenda { display: flex; flex-wrap: wrap; gap: .4rem 1rem; color: var(--solar-muted); font-size: var(--prisma-font-secondary, .875rem); margin: .25rem 0 .45rem; }
+.prisma-individual-leyenda > span { display: inline-flex; align-items: center; gap: .4rem; }
+.prisma-individual-muestra { display: inline-block; width: .85rem; height: .65rem; border-radius: 2px; }
+.prisma-individual-muestra.muestra-episodio { background: rgba(196,60,60,.13); border: 1px solid #c43c3c; }
+.prisma-individual-muestra.muestra-sin-comunicacion { background: rgba(135,148,142,.13); border: 1px solid #87948e; }
+.prisma-individual-muestra.muestra-mantencion { height: 0; border-top: 2px dashed #337fba; border-radius: 0; }
+/* Plotly escribe colores RGB inline. Ajustes de contraste exclusivos del modo
+   oscuro, con los mismos significados y conservando opacidades y trazos. */
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(22, 132, 91)"] { stroke: #8bd3ae !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(214, 155, 46)"] { stroke: #efc574 !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(181, 101, 56)"] { stroke: #e6ad80 !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(51, 127, 186)"] { stroke: #8cbBDC !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="fill: rgb(196, 60, 60)"] { fill: #ffa69c !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(196, 60, 60)"] { stroke: #ffa69c !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="fill: rgb(135, 148, 142)"] { fill: #aebdc8 !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="stroke: rgb(122, 139, 133)"] { stroke: #bac9d2 !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="fill: rgb(122, 139, 133)"] { fill: #bac9d2 !important; }
+:root[data-solar-mode="dark"] .prisma-individual-plot [style*="fill: rgb(22, 132, 91)"] { fill: #8bd3ae !important; }
+:root[data-solar-mode="dark"] .prisma-individual-muestra.muestra-episodio { background: rgba(255,166,156,.13); border-color: #ffa69c; }
+:root[data-solar-mode="dark"] .prisma-individual-muestra.muestra-sin-comunicacion { background: rgba(174,189,200,.13); border-color: #aebdc8; }
+:root[data-solar-mode="dark"] .prisma-individual-muestra.muestra-mantencion { border-color: #8cbbdc; }
+@media (max-width: 1000px) { .prisma-individual-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 680px) {
+    .prisma-individual.panel { display: flex; flex-direction: column; align-items: stretch; }
+    .prisma-individual-periodo { width: 100%; }
+    .prisma-individual-kpis { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Evaluación retrospectiva del detector: estilos locales. */
+.prisma-det.panel { padding: 1rem; color: var(--solar-text); font-size: var(--prisma-font-body, 1rem); }
+.prisma-det-titulo, .prisma-det-subtitulo { color: var(--solar-brand); font-size: var(--prisma-font-card, 1.0625rem); font-weight: 650; margin: 0 0 .55rem; }
+.prisma-det-intro, .prisma-det-nota { color: var(--solar-muted); font-size: var(--prisma-font-secondary, .875rem); line-height: 1.5; }
+.prisma-det-intro { font-size: var(--prisma-font-body, 1rem); margin-bottom: .9rem; }
+.prisma-det-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; align-items: stretch; }
+.prisma-det-control { min-width: 0; padding: .85rem; border: 1px solid var(--solar-line); border-radius: 8px; }
+.prisma-det-control .form-label { display: block; font-size: var(--prisma-font-body, 1rem); font-weight: 600; color: var(--solar-brand); margin-bottom: .65rem; }
+.prisma-det-contenido { display: grid; gap: .8rem; margin-top: .8rem; }
+.prisma-det-card { display: grid; gap: .3rem; border: 1px solid var(--solar-line); border-radius: 8px; padding: .85rem; }
+.prisma-det-propuesto { background: var(--solar-bg); }
+.prisma-det-card-label { color: var(--solar-muted); font-weight: 600; }
+.prisma-det-valor { display: flex; gap: .4rem; align-items: baseline; flex-wrap: wrap; }
+.prisma-det-valor strong { font-size: 1.65rem; color: var(--solar-brand); font-variant-numeric: tabular-nums; }
+.prisma-det-propuesto .prisma-det-valor strong { color: var(--solar-action); }
+.prisma-det-acciones { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; padding-top: .8rem; }
+.prisma-det-acciones .btn { font-size: var(--prisma-font-body, 1rem); }
+#expl-reset:not(:disabled) { color: var(--solar-action); border-color: var(--solar-action); }
+#expl-reset:not(:disabled):hover { background: var(--solar-soft); }
+.prisma-det-metodo { margin-top: .8rem; padding-top: .65rem; border-top: 1px solid var(--solar-line); color: var(--solar-muted); }
+.prisma-det-metodo summary { cursor: pointer; color: var(--solar-action); font-size: var(--prisma-font-body, 1rem); }
+.prisma-det-metodo p { margin: .5rem 0 0; line-height: 1.5; }
+@media (max-width: 800px) { .prisma-det-grid { grid-template-columns: minmax(0,1fr); } }
+#expl-reset:disabled { background: var(--solar-soft); border-color: var(--solar-line); color: var(--solar-muted); opacity: .75; }
+.prisma-det-impacto { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .8rem; }
+.prisma-det-conteo { font-size: 1.4rem; color: var(--solar-brand); font-variant-numeric: tabular-nums; }
+@media (max-width: 800px) { .prisma-det-impacto { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 480px) { .prisma-det-impacto { grid-template-columns: minmax(0,1fr); } }
+
+
+.prisma-det-grafico{margin:0.35rem 0 0.25rem;}
+.prisma-det-impacto{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;margin:0.75rem 0 1rem;}
+.prisma-det-conteo{font-size:1.25rem;line-height:1.1;}

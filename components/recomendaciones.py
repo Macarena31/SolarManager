@@ -5,7 +5,8 @@ from services.prioridad_operativa import clase_atencion, casos_operativos, orden
 from dash import dcc, html
 import pandas as pd
 import dash_bootstrap_components as dbc
-from database import read
+import plotly.graph_objects as go
+from database import read, connection
 from components.comunes import (
     title,
     panel,
@@ -19,18 +20,15 @@ from components.comunes import (
 )
 from services.perfiles import direccion
 from services.formatos import fmt
-from services.fechas import hoy
+from services.fechas import hoy, fecha_visible
 from services.gestion_recomendaciones import (
     casos,
     detectar,
     criterio_actual,
-    vista_previa,
 )
 
 from dash import Input
 from dash import Output
-from dash import State
-from services.gestion_recomendaciones import aplicar_criterio
 from dash import ctx
 from dash import no_update
 
@@ -90,78 +88,53 @@ def page_recommendations(category="todas"):
     elif category not in [x["value"] for x in categories]:
         category = "todas"
     return [
-        title(
-            "Recomendaciones",
-            "Consulta qué necesita atención, qué está agendado y qué requiere seguimiento.",
+        dbc.RadioItems(
+            id="rec-status",
+            options=[
+                {"label": "Pendientes", "value": "cola-pendientes"},
+                {"label": "Agendados", "value": "cola-agendados"},
+                {"label": "En seguimiento", "value": "cola-seguimiento"},
+                {"label": "Historial", "value": "cola-historial"},
+            ],
+            value="cola-pendientes",
+            inline=True,
         ),
         panel(
             [
-                dbc.RadioItems(
-                    id="rec-status",
-                    options=[
-                        {"label": "Pendientes", "value": "cola-pendientes"},
-                        {"label": "Agendados", "value": "cola-agendados"},
-                        {"label": "En seguimiento", "value": "cola-seguimiento"},
-                        {"label": "Historial", "value": "cola-historial"},
-                    ],
-                    value="cola-pendientes",
-                    inline=True,
-                    labelStyle={"marginRight": "20px"},
-                ),
-                html.Small("Agendados incluye visitas confirmadas y visitas pendientes de registrar resultado. Las propuestas sin confirmar permanecen en Pendientes.", className="muted d-block mt-2"),
-                dbc.Row([
-                    dbc.Col([dbc.Label("Tipo de atención"), dcc.Dropdown(id="rec-type", options=categories, value=category, searchable=False, clearable=False)], md=6),
-                    dbc.Col([dbc.Label("Buscar cliente"), dbc.Input(id="rec-search", type="search", placeholder="Nombre, apellido o comuna", debounce=True, persistence=True, persistence_type="memory")], md=6),
-                ], className="g-2 mt-2"),
-                dbc.Row(
-                    [
-                        dbc.Col(
-                            [
-                                dbc.Label("Ordenar por"),
-                                dcc.Dropdown(
-                                    id="rec-order",
-                                    options=[
-                                        {
-                                            "label": "Tipo de atención e impacto",
-                                            "value": "tecnico",
-                                        },
-                                        {
-                                            "label": "Déficit energético registrado",
-                                            "value": "energia",
-                                        },
-                                        {
-                                            "label": "Vencimiento preventivo",
-                                            "value": "preventivo",
-                                        },
-                                    ],
-                                    value="tecnico",
-                                    persistence=True, persistence_type="memory",
-                                    searchable=False,
-                                    clearable=False,
-                                ),
+                html.Div([
+                    html.Div([
+                        dbc.Label("Buscar cliente", html_for="rec-search"),
+                        dbc.Input(id="rec-search", type="search", placeholder="Nombre, apellido o comuna", debounce=True, persistence=True, persistence_type="memory"),
+                    ]),
+                    html.Div([
+                        dbc.Label("Tipo de atención", html_for="rec-type"),
+                        dcc.Dropdown(id="rec-type", options=categories, value=category, searchable=False, clearable=False),
+                    ]),
+                    html.Div([
+                        dbc.Label("Ordenar por", html_for="rec-order"),
+                        dcc.Dropdown(
+                            id="rec-order",
+                            options=[
+                                {"label": "Tipo de atención e impacto", "value": "tecnico"},
+                                {"label": "Déficit energético registrado", "value": "energia"},
+                                {"label": "Vencimiento preventivo", "value": "preventivo"},
                             ],
-                            md=6,
+                            value="tecnico",
+                            persistence=True, persistence_type="memory",
+                            searchable=False, clearable=False,
                         ),
-                        dbc.Col(
-                            [
-                                dbc.Label("Instalaciones por página"),
-                                dcc.Dropdown(
-                                    id="rec-size",
-                                    options=[
-                                        {"label": str(n), "value": n}
-                                        for n in (5, 10, 20, 50)
-                                    ],
-                                    value=5,
-                                    persistence=True, persistence_type="memory",
-                                    searchable=False,
-                                    clearable=False,
-                                ),
-                            ],
-                            md=3,
+                    ]),
+                    html.Div([
+                        dbc.Label("Por página", html_for="rec-size"),
+                        dcc.Dropdown(
+                            id="rec-size",
+                            options=[{"label": str(n), "value": n} for n in (5, 10, 20, 50)],
+                            value=5,
+                            persistence=True, persistence_type="memory",
+                            searchable=False, clearable=False,
                         ),
-                    ],
-                    className="g-2 mt-2 mb-3",
-                ),
+                    ]),
+                ], className="prisma-rec-filtros"),
                 html.Div(id="rec-content"),
                 dbc.Pagination(
                     id="rec-page",
@@ -171,16 +144,38 @@ def page_recommendations(category="todas"):
                     previous_next=True,
                     className="mt-3 mb-0",
                 ),
-            ]
+            ], extra="prisma-rec-panel"
         ),
     ]
+
+
+def _criterios_atencion(criterion):
+    """Ayuda informativa; no altera las reglas de orden ni de gestión."""
+    notas = []
+    if criterion == 'tecnico':
+        notas.append(html.P(
+            'Orden operativo propuesto: interrupción registrada, pérdida comprobada, '
+            'verificación remota y preventivas. La falta de comunicación requiere '
+            'contacto pronto; no demuestra pérdida de generación. Dentro de cada grupo '
+            'se prioriza el déficit registrado.', className='mb-2'))
+    else:
+        notas.append(html.P(
+            'La falta de comunicación requiere contacto; no demuestra pérdida de generación.',
+            className='mb-2'))
+    notas.append(html.P(
+        'Agendados incluye visitas confirmadas y visitas pendientes de registrar resultado. '
+        'Las propuestas sin confirmar permanecen en Pendientes.', className='mb-0'))
+    return html.Details([
+        html.Summary('Criterios de atención'),
+        html.Div(notas, className='prisma-rec-criterios-texto'),
+    ], className='prisma-rec-criterios')
 
 
 def recommendations_content(criterion, status, category="todas", page=1, size=5, search=None):
     contexto = contexto_operativo()
     a = casos_operativos(criterion, status, contexto=contexto)
     if a.empty:
-        return empty("No hay recomendaciones en esta vista."), 1, 1
+        return [html.Div([_criterios_atencion(criterion)], className="prisma-rec-resultados"), empty("No hay recomendaciones en esta vista.")], 1, 1
     if search and str(search).strip():
         import unicodedata
         def normal(x):
@@ -202,7 +197,7 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
         if match:
             groups.append((iid,g,action_type,advice))
     if not groups:
-        return empty("No hay recomendaciones para esta vista."), 1, 1
+        return [html.Div([_criterios_atencion(criterion)], className="prisma-rec-resultados"), empty("No hay recomendaciones para esta vista.")], 1, 1
     groups = ordenar_grupos(groups, criterion)
     size = int(size) if str(size) in ("5", "10", "20", "50") else 5
     pages = max(1, (len(groups)+size-1)//size)
@@ -212,16 +207,20 @@ def recommendations_content(criterion, status, category="todas", page=1, size=5,
         r=g.iloc[0]
         _,tipo,razon=clase_atencion(g.tipo_alerta)
         op=situacion(g,contexto)
+        seguimiento=op['estado']=='En seguimiento energético'
+        if seguimiento: razon=op['antecedente'] or 'Verificar recuperación mediante telemetría; no implica resolución comprobada.'
         rows.append([
             html.Div([link_cliente(r.id_cliente,r.nombre_completo,'cola-'+iid),html.Small(r.comuna,className='d-block muted')]),
-            html.Div([html.Strong(tipo,style={'color': {'Interrupción':'#b83d35','Pérdida comprobada':'#925a12','Verificación remota':'#365a76'}.get(tipo,'#43574e')}),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
+            html.Div([html.Strong(tipo, className='prisma-tipo-atencion prisma-tipo-' + {'Interrupción':'urgente','Pérdida comprobada':'perdida','Verificación remota':'remota'}.get(tipo,'preventiva')),html.Small(' / '.join(dict.fromkeys(g.tipo_alerta)),className='d-block muted')]),
             html.Div([html.Strong(fmt(r.deficit_7d,1,' kWh') if r.dias_validos else 'Sin datos'),html.Small(f'{r.dias_validos}/7 días con datos',className='d-block muted')]),
-            html.Div([html.Strong(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if status=='cola-historial' else op['estado']),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='cola-historial' else html.Small('Consulta histórica' if status=='cola-historial' else razon,className='d-block muted')]),
-            opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
+            html.Div([html.Strong(' / '.join(dict.fromkeys(estado_historico(x, contexto) for _, x in g.iterrows())) if status=='cola-historial' else op['estado']),html.Small(op['antecedente'],className='d-block muted') if op['antecedente'] and status!='cola-historial' and not seguimiento else html.Small('Consulta histórica' if status=='cola-historial' else razon,className='d-block muted')]),
+            opener('resultado-solicitud',op['seguimiento_solicitud']['id'],'Ver gestión',color='success',outline=True) if seguimiento and op['seguimiento_solicitud'] else opener('caso-integrado',f"{r.id_cliente}|{category}|{','.join(g.id_alerta.astype(str))}",'Revisar caso',color='success',outline=True),
         ])
     return [
-        html.P(f"{len(groups)} instalaciones · {sum(len(g) for _,g,_,_ in groups)} casos (incluye asociados) · página {page} de {pages}" + (f" · {sum(int(g.origen.eq('Monitoreo energético').sum()) for _,g,_,_ in groups)} problemas técnicos" if category=="tecnico" else f" · {sum(int(g.tipo_alerta.isin(PREVENTIVAS).sum()) for _,g,_,_ in groups)} preventivos" if category=="preventivo" else ""),className='muted mb-2'),
-        html.Small('Orden operativo propuesto: interrupción registrada, pérdida comprobada, verificación remota y preventivas. La falta de comunicación requiere contacto pronto; no demuestra pérdida de generación. Dentro de cada grupo se prioriza el déficit registrado.',className='muted d-block mb-2') if criterion=='tecnico' else html.Div(),
+        html.Div([
+            html.P(f"{len(groups)} instalaciones · {sum(len(g) for _,g,_,_ in groups)} casos (incluye asociados) · página {page} de {pages}" + (f" · {sum(int(g.origen.eq('Monitoreo energético').sum()) for _,g,_,_ in groups)} problemas técnicos" if category=="tecnico" else f" · {sum(int(g.tipo_alerta.isin(PREVENTIVAS).sum()) for _,g,_,_ in groups)} preventivos" if category=="preventivo" else ""),className='muted mb-0 prisma-rec-conteo'),
+            _criterios_atencion(criterion),
+        ], className="prisma-rec-resultados"),
         table(['Cliente','Tipo de atención / problemas','Déficit · 7 días','Gestión y criterio','Acción'],rows),
     ], page, pages
 
@@ -253,7 +252,7 @@ def vista_caso_integrado(key):
         pass
     elif not op['visitas'] and not activos.empty and op['estado']!='En seguimiento energético':
         actions.append(opener('contact',f"{cid}|Correo||recomendaciones|{','.join(activos.id_alerta.astype(str))}",'Proponer nueva fecha' if op['ultima'] else 'Coordinar atención',color='success'))
-    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas'] if cover or not historico]
+    visits=[html.Div([html.Span(f"{pd.Timestamp(v.fecha):%d/%m/%Y} · {etiqueta_visita(v.id_visita,v.hora,v.fecha)} · {v.motivo} — {len(cover)}/{len(op['todos'])} casos vinculados"), opener('visita-detalle',f'{v.id_visita}|caso','Ver visita',outline=True,className='ms-2')],className='mb-2') for v,cover in op['visitas'] if cover or not historico]
     if visits and not historico and not op['todos'] <= op['cubiertos']:
         visits.append(html.Small('Hay una visita cuyo alcance no incluye todos estos casos. Revisa la duración y confirma la ampliación con el cliente.',className='text-warning d-block'))
         if not op['pendientes'] and not activos.empty:
@@ -276,122 +275,286 @@ def vista_caso_integrado(key):
 
 def exploration_panel():
     loss, days = criterio_actual()
-    return panel(
-        [
-            html.H5("Configuración avanzada del detector"),
-            html.P(
-                "Cambia la sensibilidad de la detección de bajo rendimiento. Los criterios de interrupción y pérdida de comunicación no cambian.",
-                className="muted",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col(
-                        [
-                            dbc.Label("Pérdida tolerada (%)"),
-                            dcc.Slider(
-                                id="expl-loss",
-                                min=5,
-                                max=40,
-                                step=5,
-                                value=loss,
-                                marks={5: "5%", 15: "15%", 25: "25%", 40: "40%"},
-                            ),
-                        ],
-                        md=6,
-                    ),
-                    dbc.Col(
-                        [
-                            dbc.Label("Duración mínima"),
-                            dcc.RadioItems(
-                                id="expl-days",
-                                options=[
-                                    {"label": f"{i} días", "value": i}
-                                    for i in [2, 3, 5, 7]
-                                ],
-                                value=days,
-                                inline=True,
-                                labelStyle={"marginRight": "16px"},
-                            ),
-                        ],
-                        md=6,
-                    ),
-                ],
-                className="g-3",
-            ),
-            html.Div(id="expl-content", className="mt-3"),
-            dbc.Button(
-                "Aplicar criterio a recomendaciones",
-                id="expl-apply",
-                color="success",
-                n_clicks=0,
-            ),
-            dcc.ConfirmDialog(
-                id="expl-confirm",
-                message="¿Aplicar el criterio a los casos activos de bajo rendimiento? Se conservará el historial de decisiones.",
-            ),
-            html.Div(id="expl-feedback", className="mt-2"),
-        ],
-        "mt-3",
+    return panel([
+        html.H5("Evaluación del detector", className="prisma-det-titulo"),
+        html.P("Compara la sensibilidad de dos criterios sobre el mismo historial. Útil para investigar posibles alertas excesivas, casos no detectados o detecciones tardías.", className="prisma-det-intro"),
+        html.Div([
+            html.Div([
+                dbc.Label("Pérdida tolerada alternativa", html_for="expl-loss"),
+                dcc.Dropdown(id="expl-loss", options=[{"label": f"{v:g} %", "value": v} for v in sorted(set(range(5, 41, 5)) | {loss})], value=loss, clearable=False, searchable=False),
+            ], className="prisma-det-control"),
+            html.Div([
+                dbc.Label("Días consecutivos alternativos", html_for="expl-days"),
+                dcc.Dropdown(id="expl-days", options=[{"label": f"{v} días", "value": v} for v in sorted({2, 3, 5, 7, days})], value=days, clearable=False, searchable=False),
+            ], className="prisma-det-control"),
+            html.Div([
+                dbc.Label("Período de comparación", html_for="expl-period"),
+                dcc.Dropdown(
+                    id="expl-period",
+                    options=[
+                        {"label": "Todo el historial", "value": "all"},
+                        {"label": "Últimos 180 días", "value": "180"},
+                        {"label": "Últimos 90 días", "value": "90"},
+                        {"label": "Últimos 30 días", "value": "30"},
+                    ],
+                    value="all",
+                    clearable=False,
+                    searchable=False,
+                ),
+            ], className="prisma-det-control"),
+        ], className="prisma-det-grid"),
+        html.Div(id="expl-content", className="prisma-det-contenido"),
+        html.Div(dbc.Button("Restablecer", id="expl-reset", color="secondary", outline=True, n_clicks=0, disabled=True), className="prisma-det-acciones"),
+        html.P("Solo evaluación retrospectiva. No modifica el detector operativo, las recomendaciones, la agenda ni las notificaciones.", className="prisma-det-nota"),
+        html.Details([
+            html.Summary("Método y limitaciones"),
+            html.P("Se usa el mismo historial de días completos de las instalaciones activas y la misma función de detección para ambos criterios. Solo se compara bajo rendimiento; interrupción y falta de comunicación no cambian."),
+            html.P("Puedes limitar la comparación al historial completo o a una ventana reciente. Esto ayuda a distinguir el comportamiento histórico general de la situación más próxima al cierre."),
+            html.P("Se exige producción positiva inferior al porcentaje correspondiente de la esperada, con al menos 1 kWh esperado al día. Una discontinuidad, un día sin datos o no elegible interrumpe la secuencia."),
+            html.P("Los casos al cierre son episodios que llegan hasta el último día del período analizado. No equivalen necesariamente a recomendaciones abiertas. El déficit es la suma de las diferencias positivas entre energía esperada y observada durante esos episodios."),
+            html.P("Un caso que deja de detectarse no demuestra recuperación; más casos tampoco implican mayor precisión. Para evaluar falsos positivos y negativos se necesita una referencia independiente."),
+            html.P("El criterio inicial de 15 % y 3 días es un supuesto operativo, no un estándar universal."),
+        ], className="prisma-det-metodo"),
+    ], "prisma-det")
+
+
+def _expl_num(value):
+    return f"{float(value):g}".replace(".", ",")
+
+
+def _expl_criterio_card(label, loss, days, note, proposed=False):
+    return html.Div([
+        html.Div(label, className="prisma-det-card-label"),
+        html.Div([html.Strong(f"{_expl_num(loss)} %"), html.Span(f" / {int(days)} días")], className="prisma-det-valor"),
+        html.Div(note, className="prisma-det-nota"),
+    ], className="prisma-det-card" + (" prisma-det-propuesto" if proposed else ""))
+
+
+def _expl_sin_cambios(loss, days, current_loss, current_days):
+    return float(loss) == float(current_loss) and int(days) == int(current_days)
+
+
+def _expl_filtrar_periodo(m, period):
+    m = m.copy()
+    m["fecha"] = pd.to_datetime(m.fecha).dt.normalize()
+    if m.empty or not period or str(period) == "all":
+        return m
+    dias = int(period)
+    cierre = m.fecha.max()
+    inicio = cierre - pd.Timedelta(days=dias - 1)
+    return m[m.fecha.ge(inicio)]
+
+
+def _expl_episodios_detalle(ep, m):
+    if ep.empty:
+        vacio = pd.DataFrame(columns=["id_instalacion", "episodios", "dias", "deficit", "primera_deteccion", "ultima_deteccion"])
+        return vacio, {}, 0.0, 0
+    registros = []
+    casos_cierre = {}
+    cierre = m.fecha.max()
+    for r in ep.itertuples():
+        g = m[m.id_instalacion.eq(r.id_instalacion) & m.fecha.between(r.inicio, r.fin)]
+        deficit = float((g.energia_esperada_kwh - g.energia_observada_kwh).clip(lower=0).sum())
+        dias = int((r.fin - r.inicio).days) + 1
+        registros.append({
+            "id_instalacion": r.id_instalacion,
+            "inicio": r.inicio,
+            "fin": r.fin,
+            "deteccion": r.deteccion,
+            "dias": dias,
+            "deficit": deficit,
+        })
+        if r.fin == cierre:
+            casos_cierre[r.id_instalacion] = (r.inicio, r.deteccion, deficit)
+    det = pd.DataFrame(registros)
+    agg = det.groupby("id_instalacion", as_index=False).agg(
+        episodios=("id_instalacion", "size"),
+        dias=("dias", "sum"),
+        deficit=("deficit", "sum"),
+        primera_deteccion=("deteccion", "min"),
+        ultima_deteccion=("deteccion", "max"),
     )
+    total_deficit = float(det.deficit.sum())
+    total_dias = int(det.dias.sum())
+    return agg, casos_cierre, total_deficit, total_dias
 
 
-def exploration_content(loss, days):
-    current_loss, current_days = criterio_actual()
-    result = [
-        html.P(
-            f"Criterio vigente: {current_loss:g}% de pérdida / {current_days} días consecutivos."
-        ),
-        html.P(
-            f"Con el criterio propuesto se detectará bajo rendimiento cuando la producción sea positiva pero inferior al {100 - float(loss):g}% de la esperada durante {days} días consecutivos con energía esperada de al menos 1 kWh."
-        ),
-        html.Small(
-            "El criterio inicial (15%, 3 días) es un supuesto operativo; su calibración aún debe evaluarse.",
-            className="muted d-block mb-3",
-        ),
+def _expl_cambios_historicos(a_hist, b_hist):
+    a_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion) for r in a_hist.itertuples()}
+    b_map = {r.id_instalacion: (int(r.episodios), int(r.dias), round(float(r.deficit), 4), r.primera_deteccion, r.ultima_deteccion) for r in b_hist.itertuples()}
+    added = b_map.keys() - a_map.keys()
+    removed = a_map.keys() - b_map.keys()
+    revised = {iid for iid in (a_map.keys() & b_map.keys()) if a_map[iid] != b_map[iid]}
+    unchanged = (a_map.keys() & b_map.keys()) - revised
+    return a_map, b_map, added, removed, revised, unchanged
+
+
+def _expl_build_sensitivity(m, days, current_loss, current_days):
+    losses = sorted(set(range(5, 41, 5)) | {int(current_loss)})
+    filas = []
+    for loss in losses:
+        ep = detectar(m, loss, days)
+        ep = ep[ep.tipo_alerta.eq("Bajo rendimiento")]
+        _, casos_cierre, _, total_dias = _expl_episodios_detalle(ep, m)
+        filas.append({
+            "loss": loss,
+            "episodios": int(len(ep)),
+            "dias": int(total_dias),
+            "cierre": int(len(casos_cierre)),
+        })
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[f["loss"] for f in filas], y=[f["dias"] for f in filas], mode="lines+markers", name="Días en episodios históricos"))
+    fig.add_trace(go.Scatter(x=[f["loss"] for f in filas], y=[f["cierre"] for f in filas], mode="lines+markers", name="Casos al cierre", yaxis="y2"))
+    fig.update_layout(
+        margin=dict(l=30, r=30, t=20, b=30),
+        height=280,
+        template="plotly_white",
+        xaxis=dict(title="Pérdida tolerada (%)", tickmode="array", tickvals=[f["loss"] for f in filas]),
+        yaxis=dict(title="Días en episodios históricos"),
+        yaxis2=dict(title="Casos al cierre", overlaying="y", side="right", rangemode="tozero"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+    )
+    fig.add_vline(x=float(current_loss), line_dash="dash", line_width=1)
+    return dcc.Graph(figure=fig, config={"displayModeBar": False}, className="prisma-det-grafico")
+
+
+def _expl_comparar(m, current_loss, current_days, loss, days):
+    """Comparación pura: solo datos; no utiliza alertas ni estados de gestión."""
+    m = m.copy()
+    m["fecha"] = pd.to_datetime(m.fecha).dt.normalize()
+    if m.empty:
+        return None
+    m["deficit"] = (m.energia_esperada_kwh - m.energia_observada_kwh).clip(lower=0)
+
+    def evaluar(p, d):
+        ep = detectar(m, p, d)
+        ep = ep[ep.tipo_alerta.eq("Bajo rendimiento")].copy()
+        hist, cierre, deficit_total, dias_total = _expl_episodios_detalle(ep, m)
+        return {
+            "episodios": ep,
+            "hist": hist,
+            "cierre": cierre,
+            "deficit_total": deficit_total,
+            "dias_total": dias_total,
+            "n_episodios": int(len(ep)),
+            "n_inst_hist": int(hist.id_instalacion.nunique()) if not hist.empty else 0,
+        }
+
+    old = evaluar(current_loss, current_days)
+    new = old if _expl_sin_cambios(loss, days, current_loss, current_days) else evaluar(loss, days)
+    return m.fecha.min(), m.fecha.max(), old, new
+
+
+def exploration_content(loss, days, period):
+    if loss is None or days is None or period is None:
+        return html.P("Selecciona los parámetros para comparar.", className="prisma-det-nota")
+    with connection() as con:
+        con.execute("PRAGMA query_only=ON")
+        con.execute("BEGIN")
+        current_loss, current_days = criterio_actual(con)
+        clients = read("clientes", con)
+        clients = clients[~clients.estado_cliente.eq("Inactivo")].set_index("id_instalacion")
+        m = read("monitoreo", con)
+    m = m[m.id_instalacion.isin(clients.index)]
+    m = _expl_filtrar_periodo(m, period)
+    data = _expl_comparar(m, current_loss, current_days, loss, days)
+    result = [html.Div([
+        _expl_criterio_card("Criterio operativo", current_loss, current_days, "Actualmente vigente"),
+        _expl_criterio_card("Criterio alternativo", loss, days, "Solo para esta evaluación", proposed=True),
+    ], className="prisma-det-grid")]
+    if data is None:
+        return result + [empty("No hay historial disponible para comparar.")]
+    start, end, old, new = data
+    if start is pd.NaT or end is pd.NaT:
+        return result + [empty("No hay historial disponible para comparar.")]
+
+    hist_a, hist_b = old["hist"], new["hist"]
+    cierre_a, cierre_b = old["cierre"], new["cierre"]
+    hist_map_a, hist_map_b, hist_added, hist_removed, hist_revised, hist_unchanged = _expl_cambios_historicos(hist_a, hist_b)
+    close_added, close_removed = cierre_b.keys() - cierre_a.keys(), cierre_a.keys() - cierre_b.keys()
+    close_revised = {iid for iid in (cierre_a.keys() & cierre_b.keys()) if cierre_a[iid][:2] != cierre_b[iid][:2]}
+    close_unchanged = (cierre_a.keys() & cierre_b.keys()) - close_revised
+
+    def fdef(v):
+        return fmt(float(v), 1, " kWh")
+
+    metrics_hist = [
+        ["Episodios históricos", old["n_episodios"], new["n_episodios"]],
+        ["Instalaciones con episodios históricos", old["n_inst_hist"], new["n_inst_hist"]],
+        ["Días incluidos en episodios", old["dias_total"], new["dias_total"]],
+        ["Déficit acumulado en episodios", fdef(old["deficit_total"]), fdef(new["deficit_total"])],
     ]
-    if float(loss) == current_loss and int(days) == current_days:
-        return result + [
-            html.P(
-                "No has modificado el criterio vigente. No hay cambios que aplicar.",
-                className="muted",
-            )
-        ]
-    old, new = vista_previa(loss, days)
-    clients = read("clientes").set_index("id_instalacion")
-    added, removed = new.keys() - old.keys(), old.keys() - new.keys()
-    rows = []
-    for label, keys in [
-        ("Incorporado / revisado", added),
-        ("Retirado por criterio", removed),
-    ]:
-        for i, key in enumerate(sorted(keys)):
-            iid, start, det = key
-            if iid not in clients.index:
-                continue
+    metrics_close = [
+        ["Casos al cierre del período", len(cierre_a), len(cierre_b)],
+        ["Déficit asociado a casos al cierre", fdef(sum(v[2] for v in cierre_a.values())), fdef(sum(v[2] for v in cierre_b.values()))],
+    ]
+
+    result.extend([
+        html.Div(f"Toda la cartera activa · {m.id_instalacion.nunique()} instalaciones con registros · {fecha_visible(start)} – {fecha_visible(end)}", className="prisma-det-nota"),
+        html.H6("Sensibilidad histórica", className="prisma-det-subtitulo"),
+        _expl_build_sensitivity(m, int(days), current_loss, current_days),
+        html.P("El gráfico resume cómo cambia la detección histórica al variar la pérdida tolerada, manteniendo fijo el número de días consecutivos alternativos seleccionado.", className="prisma-det-nota"),
+        html.H6("Perspectiva 1 · Historial completo", className="prisma-det-subtitulo"),
+        table(["Indicador", "Operativo", "Alternativo"], metrics_hist),
+        html.Div([
+            html.Div([html.Div(label, className="prisma-det-card-label"), html.Strong(str(count), className="prisma-det-conteo")], className="prisma-det-card")
+            for label, count in [
+                ("Instalaciones adicionales en el historial", len(hist_added)),
+                ("Instalaciones que dejarían de tener episodios", len(hist_removed)),
+                ("Historial modificado", len(hist_revised)),
+                ("Sin cambios", len(hist_unchanged)),
+            ]
+        ], className="prisma-det-impacto"),
+    ])
+
+    def detalle_hist(row):
+        if row is None:
+            return "Sin episodios"
+        episodios, dias_total, deficit, primera, ultima = row
+        return html.Div([
+            html.Div(f"Episodios: {episodios}"),
+            html.Div(f"Días: {dias_total}"),
+            html.Div(f"Déficit: {fdef(deficit)}"),
+            html.Div(f"Primera detección: {fecha_visible(primera)}"),
+            html.Div(f"Última detección: {fecha_visible(ultima)}"),
+        ])
+
+    rows_hist = []
+    for label, keys in [("Adicional en historial", hist_added), ("Dejaría de aparecer", hist_removed), ("Historial modificado", hist_revised)]:
+        for i, iid in enumerate(sorted(keys)):
             c = clients.loc[iid]
-            rows.append(
-                [
-                    link_cliente(
-                        c.id_cliente, c.nombre_completo, f"preview-{label}-{i}"
-                    ),
-                    label,
-                    start,
-                    det,
-                ]
-            )
-    return result + [
-        html.H6("Consecuencias al cierre del historial"),
-        html.P(
-            f"{len(added)} incorporados o revisados · {len(removed)} retirados · {len(new.keys() & old.keys())} sin cambios."
-        ),
-        table(["Cliente", "Cambio", "Inicio", "Detección"], rows)
-        if rows
-        else empty("El cambio no afecta los casos vigentes."),
-        html.Small(
-            "Retirar un caso por cambio de criterio no demuestra recuperación energética.",
-            className="muted d-block mb-3",
-        ),
-    ]
+            rows_hist.append([link_cliente(c.id_cliente, c.nombre_completo, f"hist-{label}-{i}"), label, detalle_hist(hist_map_a.get(iid)), detalle_hist(hist_map_b.get(iid))])
+    result.append(html.H6("Detalle de cambios en el historial", className="prisma-det-subtitulo"))
+    result.append(table(["Cliente", "Cambio", "Operativo", "Alternativo"], rows_hist) if rows_hist else empty("No hay cambios en el historial con esta comparación."))
+
+    result.extend([
+        html.H6("Perspectiva 2 · Situación al cierre", className="prisma-det-subtitulo"),
+        table(["Indicador", "Operativo", "Alternativo"], metrics_close),
+        html.Div([
+            html.Div([html.Div(label, className="prisma-det-card-label"), html.Strong(str(count), className="prisma-det-conteo")], className="prisma-det-card")
+            for label, count in [
+                ("Casos adicionales", len(close_added)),
+                ("Dejarían de detectarse", len(close_removed)),
+                ("Fechas de episodio modificadas", len(close_revised)),
+                ("Sin cambios", len(close_unchanged)),
+            ]
+        ], className="prisma-det-impacto"),
+        html.H6("Detalle de cambios al cierre", className="prisma-det-subtitulo"),
+    ])
+
+    def detalle_cierre(r):
+        if r is None:
+            return "No detectado"
+        return html.Div([html.Div(f"Inicio: {fecha_visible(r[0])}"), html.Div(f"Detección: {fecha_visible(r[1])}"), html.Div(f"Déficit: {fdef(r[2])}")])
+
+    rows_close = []
+    for label, keys in [("Adicional", close_added), ("Dejaría de detectarse", close_removed), ("Fechas modificadas", close_revised)]:
+        for i, iid in enumerate(sorted(keys)):
+            c = clients.loc[iid]
+            rows_close.append([link_cliente(c.id_cliente, c.nombre_completo, f"close-{label}-{i}"), label, detalle_cierre(cierre_a.get(iid)), detalle_cierre(cierre_b.get(iid))])
+    result.append(table(["Cliente", "Cambio", "Operativo", "Alternativo"], rows_close) if rows_close else empty("No hay cambios en los casos al cierre."))
+    result.append(html.P("La perspectiva histórica permite ver cambios acumulados durante el período seleccionado. La perspectiva al cierre muestra solo los episodios que siguen activos al final del período. Ambas son útiles y pueden contar historias distintas.", className="prisma-det-nota"))
+    return result
 
 
 # ---------- Vista y callbacks de página ----------
@@ -415,36 +578,27 @@ def registrar_callbacks_pagina(app):
 
     @app.callback(
         Output("expl-content", "children"),
+        Output("expl-reset", "disabled"),
         Input("expl-loss", "value"),
         Input("expl-days", "value"),
-        Input("expl-feedback", "children"),
+        Input("expl-period", "value"),
     )
-    def filter_exploration(loss, days, feedback):
-        return exploration_content(loss, days)
+    def filter_exploration(loss, days, period):
+        same = (
+            loss is not None and days is not None and period == "all"
+            and _expl_sin_cambios(loss, days, *criterio_actual())
+        )
+        return exploration_content(loss, days, period), same
 
     @app.callback(
-        Output("expl-confirm", "displayed"),
-        Input("expl-apply", "n_clicks"),
+        Output("expl-loss", "value"),
+        Output("expl-days", "value"),
+        Output("expl-period", "value"),
+        Input("expl-reset", "n_clicks"),
         prevent_initial_call=True,
     )
-    def confirm_criterion(n):
-        return bool(n)
-
-    @app.callback(
-        Output("expl-feedback", "children"),
-        Input("expl-confirm", "submit_n_clicks"),
-        State("expl-loss", "value"),
-        State("expl-days", "value"),
-        prevent_initial_call=True,
-    )
-    def save_criterion(n, loss, days):
+    def reset_exploration(n):
         if not n:
-            return no_update
-        try:
-            added, removed = aplicar_criterio(loss, days)
-            return dbc.Alert(
-                f"Criterio guardado. {added} incorporados, {removed} retirados. Consulta Recomendaciones.",
-                color="success",
-            )
-        except Exception as e:
-            return dbc.Alert(str(e), color="danger")
+            return no_update, no_update, no_update
+        loss, days = criterio_actual()
+        return loss, days, "all"

@@ -1,0 +1,210 @@
+/* Prisma Solar — Agenda, navegación compacta sin modificar la cabecera.
+   Reemplaza íntegramente el CSS mensual anterior. Solo presentación.
+   Los IDs, radios nativos, tabs, callbacks y estados permanecen intactos. */
+
+/* Agenda es el único dcc.Tabs del respaldo revisado. */
+#page-body:has(> .tab-parent) > div:has(> h3.mb-1 + p.muted) {
+    display: none;
+}
+.tab-parent:has(#calendar-mode) .tab-content div:has(> h3.mb-1 + p.muted) {
+    display: none;
+}
+/* Menú local: tres botones independientes, sin barra de fondo ni subrayados. */
+#page-body > .tab-parent > .tab-container {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    margin: 0 0 12px;
+}
+#page-body > .tab-parent > .tab-container > .tab {
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 17px !important;
+    background: var(--solar-surface) !important;
+    border: 1px solid var(--solar-line) !important;
+    border-radius: 5px;
+    color: var(--solar-muted) !important;
+    font-size: .9rem;
+    line-height: 1.35;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+#page-body > .tab-parent > .tab-container > .tab:hover {
+    background: var(--solar-soft) !important;
+    border-color: var(--solar-action) !important;
+    color: var(--solar-brand) !important;
+}
+#page-body > .tab-parent > .tab-container > .tab.tab--selected {
+    background: var(--solar-action) !important;
+    color: var(--solar-on-action) !important;
+    border: 1px solid var(--solar-action) !important;
+    font-weight: 600;
+    box-shadow: none !important;
+}
+#page-body:has(> .tab-parent) { padding-top: 12px; }
+/* Barra de vista: misma familia de botones outline que Hoy / Mañana. */
+#calendar-mode {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    width: fit-content;
+}
+#calendar-mode > label {
+    position: relative;
+    flex: 0 0 auto;
+    min-height: 0;
+    gap: 0;
+    margin: 0 !important;
+    padding: .25rem .5rem;
+    font-size: .875rem;
+    line-height: 1.5;
+    border: 1px solid var(--solar-action);
+    border-radius: .25rem;
+    background: transparent;
+    color: var(--solar-action);
+    font-weight: 400;
+    box-shadow: none !important;
+}
+/* El radio conserva foco, teclado, label y eventos; no se elimina del DOM. */
+#calendar-mode input[type="radio"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+#calendar-mode > label:has(input:checked) {
+    background: var(--solar-action);
+    color: var(--solar-on-action);
+    border-color: var(--solar-action);
+    font-weight: 500;
+    box-shadow: none !important;
+}
+#calendar-mode > label:hover { background: var(--solar-soft); }
+#calendar-mode > label:has(input:checked):hover { background: var(--solar-hover); }
+#calendar-mode > label:focus-within { outline: 2px solid var(--solar-action); outline-offset: 2px; }
+.panel:has(> #calendar-content) > .row:has(#calendar-mode) {
+    align-items: center;
+    --bs-gutter-x: .5rem;
+    --bs-gutter-y: .5rem;
+    margin-bottom: 8px !important;
+}
+@media (min-width: 901px) {
+    .panel:has(> #calendar-content) > .row:has(#calendar-mode) > div {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: 100%;
+    }
+    .panel:has(> #calendar-content) > .row:has(#calendar-mode) > div:has(#calendar-anchor) {
+        flex: 1 1 155px;
+        min-width: 155px;
+        max-width: 260px;
+        margin-left: auto;
+    }
+    /* Mes: deja crecer filas con más contenido, sin forzar alturas gigantes. */
+    .panel:has(> #calendar-content > .calendar-grid ~ .calendar-grid ~ .calendar-grid) {
+        padding: 10px 12px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) > h5 {
+        font-size: 1.05rem;
+        margin: 4px 0;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) > .calendar-grid {
+        gap: 4px;
+        margin-bottom: 4px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .weekday {
+        font-size: .75rem;
+        padding: 3px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .day-cell.agenda-day-cell {
+        min-height: 76px;
+        padding: 22px 4px 4px;
+        gap: 2px;
+        border-radius: 6px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-day-target {
+        padding: 3px 5px;
+        font-size: .83rem;
+        border-radius: 6px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-event-button {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        min-width: 0;
+        flex: 0 0 auto;
+        padding: 2px 3px;
+        font-size: .72rem;
+        line-height: 1.25;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-event-window {
+        flex: 0 0 auto;
+        max-width: 38%;
+        font-size: .7rem;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-event-name {
+        flex: 1 1 0;
+        min-width: 0;
+        font-size: inherit;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .day-blocked {
+        padding: 2px 4px;
+        margin: 0;
+        font-size: .72rem;
+        line-height: 1.25;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-more {
+        font-size: .72rem;
+        line-height: 1.25;
+    }
+}
+/* Estados del calendario: mismos significados, contraste en tema oscuro. */
+:root[data-solar-mode="dark"] #calendar-content .day-cell.fully-blocked {
+    background: #382c30;
+    border-color: #6e484c;
+}
+:root[data-solar-mode="dark"] #calendar-content .day-blocked {
+    background: #513537;
+    color: #ffc2b9;
+    border-left-color: #df8a7d;
+}
+:root[data-solar-mode="dark"] #calendar-content .agenda-day-target { color: var(--solar-text); }
+:root[data-solar-mode="dark"] #calendar-content button.agenda-event-button.agenda-event-confirmed {
+    background: var(--solar-confirmed-bg);
+    color: var(--solar-confirmed);
+    border-left-color: var(--solar-kpi-visit);
+}
+:root[data-solar-mode="dark"] #calendar-content button.agenda-event-button.agenda-event-done {
+    background: var(--solar-done-bg);
+    color: var(--solar-done);
+    border-left-color: #6bc797;
+}
+:root[data-solar-mode="dark"] #calendar-content button.agenda-event-button.agenda-event-pending {
+    background: var(--solar-pending-bg);
+    color: var(--solar-pending);
+    border-left-color: var(--solar-kpi-warning);
+}
+:root[data-solar-mode="dark"] #calendar-content button.agenda-event-button.cancelled {
+    background: var(--solar-cancelled-bg);
+    color: var(--solar-cancelled);
+    border-left-color: var(--solar-muted);
+    text-decoration: line-through;
+}

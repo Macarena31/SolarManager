@@ -1,0 +1,27 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Confirmación de reprogramación
+
+Estimado/a {{nombre_cliente}}:
+
+Le informamos que el cambio de fecha de su visita técnica ha sido confirmado.
+
+Su nueva jornada de atención es:
+
+Fecha anterior: {{fecha_anterior}}
+{{jornada_anterior}} · {{horario_anterior}}
+
+NUEVA FECHA CONFIRMADA
+{{fecha_visita}}
+{{jornada}} · {{horario}}
+
+Instalación: {{direccion_instalacion}}
+Motivo: {{motivo_breve}}
+
+La nueva fecha reemplaza a la anterior. Agradecemos su disponibilidad para realizar este cambio.
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

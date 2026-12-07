@@ -59,10 +59,13 @@ def book(
     motivo="Visita técnica",
     aid=None,
     note="Visita coordinada por el técnico.",
+    *, manuales=(),
 ):
     client = get_client(cid, con)
     if client.get("estado_cliente") == "Inactivo":
         raise ValueError("La ficha está archivada.")
+    from services.capacidad_jornadas import validar_visita_vigente
+    validar_visita_vigente(con,cid)
     d, h, duration = check_slot(con, fecha, hora, duration, cid=cid)
     vid = new_id(con, "agenda", "id_visita", "VIS")
     insert(
@@ -90,19 +93,24 @@ def book(
         "Agenda",
         "Visita confirmada",
         f"{d} a las {h}. {motivo}.",
-        vid,
+        vid, manuales=manuales, vid=vid, alerta=aid,
     )
     return vid
 
 
-def visit_change(con, vid, action, fecha=None, hora=None):
+def visit_change(con, vid, action, fecha=None, hora=None, *, nota=None):
     r = con.execute("SELECT * FROM agenda WHERE id_visita=?", (vid,)).fetchone()
     if not r or r["estado"] not in ("Confirmada", "Agendada"):
         raise ValueError("Solo se pueden modificar visitas confirmadas o agendadas.")
     if action == "cancel":
+        if not str(nota or "").strip(): raise ValueError("Indica el motivo de cancelación.")
+        from services.confirmacion_visitas import encolar_cancelacion
+        encolar_cancelacion(con,r)
         con.execute("UPDATE agenda SET estado='Cancelada' WHERE id_visita=?", (vid,))
         title = "Visita cancelada"
-        detail = f"{r['fecha']} a las {r['hora']}. Bloque liberado."
+        from services.capacidad_jornadas import etiqueta_visita
+        from services.fechas import fecha_visible
+        detail = f"{fecha_visible(r['fecha'])} · {etiqueta_visita(vid,r['hora'],r['fecha'],con=con)}. Capacidad de la jornada liberada."
     elif action == "reschedule":
         d, h, _ = check_slot(con, fecha, hora, r["duracion_min"], exclude=vid)
         con.execute("UPDATE agenda SET fecha=?,hora=? WHERE id_visita=?", (d, h, vid))
@@ -111,7 +119,7 @@ def visit_change(con, vid, action, fecha=None, hora=None):
     else:
         raise ValueError("Acción desconocida.")
     event(
-        con, r["id_cliente"], r["id_instalacion"], hoy(), "Agenda", title, detail, vid
+        con, r["id_cliente"], r["id_instalacion"], hoy(), "Agenda", title, detail, vid, manuales=[("Motivo de cancelación",nota)] if action=="cancel" else (),vid=vid,alerta=r["id_alerta"]
     )
 
 

@@ -1,5 +1,5 @@
 # Aplicacion Dash
-dash>=2.9
+dash>=4.0  # Selectores de fecha con localización oficial
 dash-bootstrap-components
 plotly
 pandas

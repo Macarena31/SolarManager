@@ -1,0 +1,25 @@
+SOLAR MANAGER · GESTIÓN FOTOVOLTAICA
+
+Cancelación de visita técnica
+
+Estimado/a {{nombre_cliente}}:
+
+Le informamos que la visita técnica programada para su instalación fotovoltaica ha sido cancelada.
+
+La atención cancelada correspondía a:
+
+FECHA DE LA VISITA CANCELADA
+{{fecha_visita}}
+{{jornada}} · {{horario}}
+
+Instalación: {{direccion_instalacion}}
+
+Lamentamos los inconvenientes que esto pueda ocasionarle. Para coordinar una nueva visita, le solicitamos comunicarse con nuestro equipo al siguiente número:
+
+{{telefono_contacto}}
+
+Atentamente,
+Equipo de Servicio Técnico
+Solar Manager
+Gestión Fotovoltaica
+Contacto: {{telefono_contacto}}

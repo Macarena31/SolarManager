@@ -1,19 +1,19 @@
 /* Presentación local de los modales operativos; no cambia estados ni avisos. */
 #detail-modal:has([data-solar-modal-kind="caso-integrado"]) { --solar-op-width:1080px; }
-#detail-modal:has(:is([data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"])) { --solar-op-width:900px; }
-#detail-modal:has(:is([data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"])) { --solar-op-width:960px; }
+#detail-modal:has(:is([data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"])) { --solar-op-width:900px; }
+#detail-modal:has(:is([data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"])) { --solar-op-width:960px; }
 #detail-modal:has([data-solar-modal-kind="day"]) { --solar-op-width:1180px; }
 #detail-modal:has([data-solar-modal-kind="cancel"]) { --solar-op-width:800px; }
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) { --bs-modal-width:var(--solar-op-width); }
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-dialog,
-#detail-modal.modal-dialog:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) { max-width:min(var(--solar-op-width),calc(100vw - 32px)); }
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"])) .modal-header { background:var(--solar-header-ink); color:white; border-bottom:3px solid var(--solar-sun); padding:9px 18px; align-items:center; }
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"])) .solar-modal-x { color:white; }
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) { --bs-modal-width:var(--solar-op-width); }
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-dialog,
+#detail-modal.modal-dialog:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) { max-width:min(var(--solar-op-width),calc(100vw - 32px)); }
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"])) .modal-header { background:var(--solar-header-ink); color:white; border-bottom:3px solid var(--solar-sun); padding:9px 18px; align-items:center; }
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"])) .solar-modal-x { color:white; }
 #detail-modal:has([data-solar-modal-kind="cancel"]) .modal-header { background:var(--solar-surface); color:var(--solar-text); border-bottom:3px solid #b58332; padding:9px 18px; align-items:center; }
 #detail-modal:has([data-solar-modal-kind="cancel"]) .modal-title::before { content:"⚠"; color:#956013; margin-right:.5em; }
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-title {font-size:1.25rem;font-weight:650;}
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-body {padding:14px 18px;}
-#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-footer {padding:7px 18px;}
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-title {font-size:1.25rem;font-weight:650;}
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-body {padding:14px 18px;}
+#detail-modal:has(:is([data-solar-modal-kind="caso-integrado"],[data-solar-modal-kind="schedule"],[data-solar-modal-kind="contact"],[data-solar-modal-kind="reschedule"],[data-solar-modal-kind="editar-solicitud"],[data-solar-modal-kind="resultado-solicitud"],[data-solar-modal-kind="respuesta-jornada"],[data-solar-modal-kind="confirmacion-visita"],[data-solar-modal-kind="day"],[data-solar-modal-kind="cancel"])) .modal-footer {padding:7px 18px;}
 .solar-op-panel {border:1px solid var(--solar-line);border-radius:8px;overflow:hidden;margin:10px 0;}
 .solar-op-heading {background:var(--solar-soft);color:var(--solar-brand);padding:8px 12px;margin:0;font-weight:650;font-size:.95rem;}
 .solar-op-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
@@ -46,3 +46,32 @@
 [data-solar-modal-kind="day"] .agenda-estado[data-visit-state="Cancelada"] {color:var(--solar-cancelled);background:var(--solar-cancelled-bg);text-decoration:line-through;}
 [data-solar-modal-kind="day"] .agenda-estado {padding:3px 7px;border-radius:12px;}
 @media(max-width:700px){.solar-op-fields,.solar-op-metrics,[data-solar-modal-kind="resultado-solicitud"]>div:first-child:has(>h5){grid-template-columns:1fr;}.solar-op-metrics>div+div{border-left:0;border-top:1px solid var(--solar-line);}}
+
+/* Gestionar contacto: mismas superficies y controles en ambos modos. */
+.solar-contact-form {display:flex;flex-direction:column;gap:6px;min-width:0;}
+.solar-contact-form > hr {margin:3px 0;border-color:var(--solar-line);opacity:1;}
+.solar-contact-form .solar-op-section {margin:2px 0;}
+.solar-contact-form > p {margin:0;}
+.solar-contact-form .solar-op-fields > div {margin-bottom:4px!important;}
+.solar-contact-head {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.solar-contact-head > div:first-child {flex:1 1 210px;min-width:0;overflow-wrap:anywhere;}
+.solar-contact-head h5 {margin:0 0 3px;}
+.solar-contact-status {color:var(--solar-pending);background:var(--solar-pending-bg);border-radius:14px;padding:4px 10px;font-size:.82rem;font-weight:600;}
+.solar-contact-metrics {background:var(--solar-soft);border:1px solid var(--solar-line);border-radius:8px;}
+.solar-contact-metrics strong {font-size:1rem;}
+.solar-contact-preferences {display:flex;gap:6px 20px;flex-wrap:wrap;justify-content:space-between;}
+.solar-contact-channels {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--solar-line);border-radius:7px;}
+.solar-contact-channels .solar-contact-channel {display:flex;align-items:center;justify-content:center;min-height:36px;padding:5px 8px;color:var(--solar-text);font-size:.9rem;text-decoration:none;border:0;border-radius:0;}
+.solar-contact-channels .solar-contact-channel + .solar-contact-channel {border-left:1px solid var(--solar-line);}
+.solar-contact-channels .is-current {background:var(--solar-soft);color:var(--solar-brand);font-weight:650;box-shadow:inset 0 -2px var(--solar-action);}
+.solar-contact-channels button:hover,.solar-contact-channels button:focus-visible {background:var(--solar-bg);color:var(--solar-action);}
+.solar-contact-gmail,.solar-contact-subject {overflow-wrap:anywhere;}
+.solar-contact-subject small {display:block;}
+.solar-contact-details {border-top:1px solid var(--solar-line);padding:7px 0 2px;}
+.solar-contact-details > summary {cursor:pointer;color:var(--solar-action);font-weight:550;font-size:.92rem;}
+.solar-contact-details[open] > summary {margin-bottom:8px;}
+.solar-contact-preview {display:block;width:100%;height:520px;border:1px solid var(--solar-line);border-radius:6px;background:#fff;}
+.solar-contact-send {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.solar-contact-phone {display:flex;flex-direction:column;gap:3px;padding:9px 12px;background:var(--solar-bg);border:1px solid var(--solar-line);border-radius:7px;}
+.solar-contact-save {display:flex;justify-content:flex-end;}
+.solar-contact-history {padding:3px 0;overflow-wrap:anywhere;}

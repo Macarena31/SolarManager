@@ -55,14 +55,16 @@ def page_clients(seleccion=None):
     c = read("clientes")
     opciones = opciones_busqueda(c)
 
+    # El buscador está en el carril superior; el tamaño de página, entre los filtros.
+    # Se conservan IDs, opciones, valores y callbacks.
     return [
-        title("Clientes", "Cartera y fichas individuales."),
-        panel(
+        html.Div(
             [
-                dbc.Row(
+                html.H3("Clientes", className="mb-1"),
+                html.P("Cartera y fichas individuales.", className="muted mb-3"),
+                html.Div(
                     [
-                        # Buscador de clientes: CON buscador
-                        dbc.Col(
+                        html.Div(
                             dcc.Dropdown(
                                 id="client-search",
                                 className="solar-busqueda-cliente",
@@ -72,41 +74,33 @@ def page_clients(seleccion=None):
                                 searchable=True,
                                 clearable=True,
                             ),
-                            lg=7,
-                        ),
-                        # Comunas: SIN buscador
-                        dbc.Col(
-                            dcc.Dropdown(
-                                id="client-town",
-                                options=options(sorted(c.comuna.dropna().unique())),
-                                placeholder="Todas las comunas",
-                                searchable=False,
-                                clearable=True,
-                            ),
-                            lg=3,
-                        ),
-                        # Boton nuevo cliente
-                        dbc.Col(
-                            opener(
-                                "registrar-instalacion",
-                                "new",
-                                "+ Registrar instalación",
-                                "success",
-                                className="w-100",
-                            ),
-                            lg=2,
+                            className="prisma-client-search",
                         ),
                     ],
-                    className="g-2 align-items-center",
+                    className="prisma-client-strip-controls",
                 ),
-                dbc.Row(
+            ],
+            className="prisma-client-strip",
+        ),
+        panel(
+            [
+                html.Div(
                     [
-                        # Estado del cliente: SIN buscador
-                        dbc.Col(
+                        html.Div(
                             [
-                                html.Label(
-                                    "Estado del cliente", className="small muted"
+                                html.Label("Comuna", htmlFor="client-town"),
+                                dcc.Dropdown(
+                                    id="client-town",
+                                    options=options(sorted(c.comuna.dropna().unique())),
+                                    placeholder="Todas las comunas",
+                                    searchable=False,
+                                    clearable=True,
                                 ),
+                            ]
+                        ),
+                        html.Div(
+                            [
+                                html.Label("Estado del cliente", htmlFor="client-state"),
                                 dcc.Dropdown(
                                     id="client-state",
                                     options=[
@@ -118,57 +112,50 @@ def page_clients(seleccion=None):
                                     searchable=False,
                                     clearable=False,
                                 ),
-                            ],
-                            md=4,
+                            ]
                         ),
-                        # Ordenamiento: SIN buscador
-                        dbc.Col(
+                        html.Div(
                             [
-                                html.Label("Ordenar por", className="small muted"),
+                                html.Label("Ordenar por", htmlFor="client-order"),
                                 dcc.Dropdown(
                                     id="client-order",
-                                    options=[
-                                        {"label": l, "value": v} for l, v in ORDENES
-                                    ],
+                                    options=[{"label": l, "value": v} for l, v in ORDENES],
                                     value="nombre",
                                     searchable=False,
                                     clearable=False,
                                 ),
-                            ],
-                            md=5,
+                            ]
                         ),
-                        # Clientes por pagina: SIN buscador
-                        dbc.Col(
+                        html.Div(
                             [
-                                html.Label(
-                                    "Clientes por página", className="small muted"
-                                ),
+                                html.Label("Por página", htmlFor="client-size"),
                                 dcc.Dropdown(
                                     id="client-size",
-                                    options=[
-                                        {"label": str(n), "value": n}
-                                        for n in (5, 10, 20, 50)
-                                    ],
+                                    options=[{"label": str(n), "value": n} for n in (5, 10, 20, 50)],
                                     value=5,
                                     searchable=False,
                                     clearable=False,
                                 ),
                             ],
-                            md=3,
+                            className="prisma-client-size",
+                        ),
+                        opener(
+                            "registrar-instalacion",
+                            "new",
+                            "+ Registrar instalación",
+                            "success",
+                            className="prisma-client-register",
                         ),
                     ],
-                    className="g-2 mt-2",
+                    className="prisma-client-filters",
                 ),
-                # Tabla de clientes
-                html.Div(id="client-list", className="mt-3"),
-                # Paginacion
+                html.Div(id="client-list"),
                 dbc.Pagination(
                     id="client-pagination",
                     active_page=1,
                     max_value=1,
                     first_last=True,
                     previous_next=True,
-                    size="sm",
                     className="mt-3 mb-0",
                 ),
             ],

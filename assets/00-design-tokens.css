@@ -82,6 +82,12 @@
     --solar-header-ink: var(--solar-brand);
     --solar-kpi-danger: #B84640; --solar-kpi-warning: #A77428; --solar-kpi-visit: #47799E;
     --solar-on-action: #fff;
+    --solar-feedback-success: #146b4b;
+    --solar-feedback-warning: #795013;
+    --solar-feedback-error: #9a3034;
+    --solar-feedback-success-bg: #e4f2e8;
+    --solar-feedback-success-ink: #154d35;
+    --solar-feedback-success-line: #c3ddca;
 }
 :root[data-solar-mode="dark"] {
     color-scheme: dark;
@@ -94,6 +100,25 @@
     --solar-confirmed: #B6D7F7; --solar-confirmed-bg: #293F58;
     --solar-pending: #F1CC88; --solar-pending-bg: #493B26;
     --solar-cancelled: #CDD5DD; --solar-cancelled-bg: #37424C;
+    --solar-feedback-success: var(--solar-done);
+    --solar-feedback-warning: var(--solar-pending);
+    --solar-feedback-error: var(--solar-kpi-danger);
+    --solar-feedback-success-bg: var(--solar-done-bg);
+    --solar-feedback-success-ink: var(--solar-done);
+    --solar-feedback-success-line: var(--solar-line);
+    /* Dash 4: variables oficiales heredadas también por los menús flotantes. */
+    --Dash-Stroke-Strong: #718497;
+    --Dash-Stroke-Weak: var(--solar-line);
+    --Dash-Fill-Inverse-Strong: var(--solar-surface);
+    --Dash-Text-Primary: var(--solar-text);
+    --Dash-Text-Strong: var(--solar-text);
+    --Dash-Text-Weak: var(--solar-muted);
+    --Dash-Text-Disabled: #A1B2C2;
+    --Dash-Fill-Weak: var(--solar-bg);
+    --Dash-Fill-Primary-Hover: var(--solar-soft);
+    --Dash-Fill-Primary-Active: #405162;
+    --Dash-Fill-Disabled: var(--solar-bg);
+    --Dash-Fill-Interactive-Weak: #304C53;
     --bs-body-bg: var(--solar-bg); --bs-body-color: var(--solar-text);
     --bs-border-color: var(--solar-line); --bs-secondary-color: var(--solar-muted);
     --bs-tertiary-bg: var(--solar-soft); --bs-secondary-bg: var(--solar-surface);

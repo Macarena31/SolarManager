@@ -89,7 +89,7 @@ def sync_maintenance(con, cid):
 
 
 def register_maintenance(
-    con, cid, kind, fecha, diagnostic, work, note, clean, vid=None
+    con, cid, kind, fecha, diagnostic, work, note, clean, vid=None, *, manuales=()
 ):
     c = get_client(cid, con)
     if c.get("estado_cliente") == "Inactivo":
@@ -136,7 +136,7 @@ def register_maintenance(
             estado="Realizado",
         ),
     )
-    event(con, cid, iid, d, "Mantenimiento", kind, f"{work}. {note or ''}", mid)
+    event(con, cid, iid, d, "Mantenimiento", kind, f"{work}. {note or ''}", mid, manuales=manuales, vid=vid, mantenimiento=mid)
     if vid:
         con.execute(
             "UPDATE agenda SET estado='Realizada',id_mantenimiento=? WHERE id_visita=?",

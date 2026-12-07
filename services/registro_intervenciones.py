@@ -103,7 +103,9 @@ def registrar_intervencion(con,cid,vid,f):
         casos=[dict(r) for r in con.execute("SELECT * FROM alertas WHERE id_cliente=? AND estado='Activa' AND origen='Monitoreo energético'",(cid,)) if r['tipo_alerta'] in tipos]
     preventiva=ACTIVIDADES[0] in acts
     kind='Preventivo' if preventiva else 'Correctivo' if ACTIVIDADES[4] in acts else 'Preventiva parcial' if ACTIVIDADES[1] in acts else 'Inspección'
-    mid=register_maintenance(con,cid,kind,d,obs or 'Sin observaciones adicionales',' / '.join(acts),result,ACTIVIDADES[2] in acts,vid)
+    manuales=[('Observación de intervención',f.get('maint-observation'))]
+    manuales.extend((i['texto'], f.get(clave_item(i)+'-nota')) for i in checklist)
+    mid=register_maintenance(con,cid,kind,d,obs or 'Sin observaciones adicionales',' / '.join(acts),result,ACTIVIDADES[2] in acts,vid,manuales=manuales)
     if modo_reloj()=='real':
         registrar_efectos(con,mid=mid,cid=cid,iid=c['id_instalacion'],tipos=tipos,limpieza=ACTIVIDADES[2] in acts)
     for r in casos:

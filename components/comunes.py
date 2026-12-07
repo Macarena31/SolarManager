@@ -30,6 +30,27 @@ def opener(kind, key, label, color="secondary", **kwargs):
     )
 
 
+def selector_fecha(**kwargs):
+    """Selector único de fecha: formato visible español, valor ISO en date."""
+    return dcc.DatePickerSingle(**{
+        "display_format": "DD/MM/YYYY",
+        "first_day_of_week": 1,
+        "placeholder": "Seleccionar fecha",
+        **kwargs,
+    })
+
+
+def selector_rango_fechas(**kwargs):
+    """Variante de intervalo para análisis energético."""
+    return dcc.DatePickerRange(**{
+        "display_format": "DD/MM/YYYY",
+        "first_day_of_week": 1,
+        "start_date_placeholder_text": "Fecha inicial",
+        "end_date_placeholder_text": "Fecha final",
+        **kwargs,
+    })
+
+
 def field(name, label, value=None, typ="text", options=None, **kwargs):
     ident = {"type": "field", "name": name}
     if options is not None:
@@ -38,12 +59,21 @@ def field(name, label, value=None, typ="text", options=None, **kwargs):
         control = dcc.Dropdown(
             id=ident, options=options, value=value, clearable=False, **kwargs
         )
+    elif typ == "date":
+        # DatePickerSingle expone date, no value. Su familia de IDs es propia
+        # para no mezclar propiedades incompatibles en los callbacks ALL.
+        ident = {"type": "date-field", "name": name}
+        for anterior, nuevo in (("min", "min_date_allowed"), ("max", "max_date_allowed")):
+            if anterior in kwargs:
+                kwargs[nuevo] = kwargs.pop(anterior)
+        control = selector_fecha(id=ident, date=value, **kwargs)
     elif typ == "textarea":
         control = dbc.Textarea(id=ident, value=value, **kwargs)
     else:
         control = dbc.Input(id=ident, value=value, type=typ, **kwargs)
     return html.Div(
-        [dbc.Label(label, className="small fw-semibold"), control], className="mb-2"
+        [dbc.Label(label, className="small fw-semibold"), control],
+        className="mb-2 solar-campo-fecha" if typ == "date" and options is None else "mb-2"
     )
 
 
@@ -107,6 +137,16 @@ def badge(level):
         className="status",
         style={"backgroundColor": COLORS.get(level, "#64748b")},
     )
+
+
+def commit_manual(nota):
+    from datetime import datetime
+    fecha = datetime.fromisoformat(nota['registrada']).strftime('%d/%m/%y %H:%M:%S')
+    return html.Div([html.Code(fecha+':', className='solar-commit-time'), ' ', nota['texto']], className='solar-commit', title=nota['campo'])
+
+
+def commits_manuales(notas):
+    return html.Div([commit_manual(n) for n in notas], className='solar-commits') if notas else None
 
 
 def table(headers, rows):

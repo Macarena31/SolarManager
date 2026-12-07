@@ -1,5 +1,6 @@
 """Reloj operativo separado del cierre del historial energético."""
 from datetime import date, datetime
+import re
 from zoneinfo import ZoneInfo
 import pandas as pd
 from config import CORTE
@@ -39,3 +40,27 @@ def fecha_visible(valor):
         return "Sin fecha"
     dias = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
     return f"{dias[d.weekday()]} {d:%d/%m/%Y}"
+
+
+def evidencia_fecha_visible(texto):
+    """Formatea solo la fecha estructurada de la evidencia preventiva."""
+    if not isinstance(texto, str):
+        return texto
+    def convertir(m):
+        valor = m.group(2)
+        try:
+            d = datetime.strptime(valor, "%d/%m/%Y" if "/" in valor else "%Y-%m-%d").date()
+        except ValueError:
+            return m.group(0)
+        return m.group(1) + fecha_visible(d)
+    return re.sub(r"(Fecha preventiva: )(\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})(?!\d)", convertir, texto)
+
+
+def fecha_evento(fecha, registrada=None):
+    """Fecha operativa y hora real de registro, solo si se conoce."""
+    base=fecha_visible(fecha)
+    if registrada is None or pd.isna(registrada) or not str(registrada).strip(): return base
+    try:
+        t=datetime.fromisoformat(str(registrada)).astimezone(ZoneInfo('America/Santiago'))
+        return f'{base} · {t:%H:%M:%S}' if t.date()==to_date(fecha) else f'{base} · Registro: {t:%d/%m/%Y %H:%M:%S}'
+    except (ValueError,TypeError): return base

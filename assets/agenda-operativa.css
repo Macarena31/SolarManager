@@ -2,7 +2,7 @@
 
 .agenda-shifts {
     display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
 }
@@ -64,7 +64,8 @@
     border-radius: 8px;
 }
 
-.agenda-day-cell .day-blocked,.agenda-day-cell .agenda-more {
+.agenda-day-cell .day-blocked,
+.agenda-day-cell .agenda-more {
     pointer-events: none;
     position: relative;
     z-index: 1;
@@ -84,7 +85,8 @@
     line-height: 1.2;
 }
 
-.agenda-event-button:hover,.agenda-event-button:focus-visible {
+.agenda-event-button:hover,
+.agenda-event-button:focus-visible {
     outline: 2px solid #16845b;
     outline-offset: 1px;
 }
@@ -93,7 +95,8 @@
     border-left-color: #999;
 }
 
-.agenda-event-window,.agenda-event-name {
+.agenda-event-window,
+.agenda-event-name {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -134,7 +137,8 @@
     color: #235b86;
 }
 
-.agenda-finished,.agenda-blocked {
+.agenda-finished,
+.agenda-blocked {
     background: #e8eaea;
     color: #4d5a5a;
 }
@@ -193,6 +197,81 @@ button.day-event.agenda-event-button.agenda-event-confirmed {
     border-left-color: #2563b0;
     color: #1e4976;
 }
-.day-event.agenda-event-button.agenda-event-done { background: #e3f1e8; border-left-color: #16845b; color: #20563d; }
-.day-event.agenda-event-button.agenda-event-pending { color: #805315; }
-.day-event.agenda-event-button.cancelled { background: #eeeeee; color: #666; text-decoration: line-through; }
+
+.day-event.agenda-event-button.agenda-event-done {
+    background: #e3f1e8;
+    border-left-color: #16845b;
+    color: #20563d;
+}
+
+.day-event.agenda-event-button.agenda-event-pending {
+    color: #805315;
+}
+
+.day-event.agenda-event-button.cancelled {
+    background: #eeeeee;
+    color: #666;
+    text-decoration: line-through;
+}
+
+/* Solicitudes: una sola tabla, acciones secundarias en menú contextual. */
+.solicitudes-listado .solicitudes-tabla {
+    overflow-wrap: break-word;
+    table-layout: auto;
+}
+
+/* Canal, Estado y Acción */
+.solicitudes-listado .solicitudes-tabla th:nth-child(n+4),
+.solicitudes-listado .solicitudes-tabla td:nth-child(n+4) {
+    width: 1%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.solicitudes-listado .solicitudes-tabla td:last-child .btn {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.solicitudes-listado .solicitud-acciones-compactas {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.solicitud-menu-toggle {
+    color: var(--solar-action);
+    font-size: 1.2rem;
+    line-height: 1.1;
+    padding: .25rem .45rem;
+    text-decoration: none;
+}
+
+.solicitud-menu .dropdown-menu {
+    --bs-dropdown-bg: var(--solar-surface);
+    --bs-dropdown-color: var(--solar-text);
+    --bs-dropdown-border-color: var(--solar-line);
+    --bs-dropdown-link-color: var(--solar-text);
+    --bs-dropdown-link-hover-color: var(--solar-text);
+    --bs-dropdown-link-hover-bg: var(--solar-soft);
+    --bs-dropdown-link-active-color: var(--solar-text);
+    --bs-dropdown-link-active-bg: var(--solar-soft);
+    min-width: 8rem;
+}
+
+.solicitud-menu .solicitud-menu-cancelar {
+    color: var(--solar-kpi-danger);
+}
+
+@media (max-width: 850px) {
+    .solicitudes-listado .solicitudes-tabla th {
+        white-space: normal;
+    }
+
+    .solicitudes-listado .solicitud-acciones-compactas {
+        flex-wrap: nowrap;
+    }
+}

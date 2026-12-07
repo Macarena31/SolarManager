@@ -4,6 +4,7 @@ from config import ROOT
 
 VENDOR = ROOT / 'recursos_web'
 URL_PREFIX = '/solar-static/'
+DATE_FNS_ES_URL = 'https://cdn.jsdelivr.net/npm/date-fns@4.1.0/locale/es/cdn.min.js'
 
 
 def local_or_remote(filename, remote):
@@ -27,6 +28,7 @@ def descargar():
         'leaflet.css': 'https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css',
         'jquery.js': 'https://code.jquery.com/jquery-3.7.1.min.js',
         'bootstrap.min.css': dbc.themes.BOOTSTRAP,
+        'date-fns-es.min.js': DATE_FNS_ES_URL,
     }
     for name in ('layers.png', 'layers-2x.png', 'marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png'):
         files['images/'+name] = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/images/'+name

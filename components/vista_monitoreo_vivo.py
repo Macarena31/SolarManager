@@ -11,13 +11,19 @@ from services.monitoreo_vivo import serie, resumen
 from services.generacion_energetica import reloj, ZONA, PASO
 from services.gestion_recomendaciones import criterio_actual
 from services.alertas import alert_view
+from services.fechas import fecha_visible
 
 
 def panel_vivo():
     return panel([
-        dbc.Alert('Telemetría sintética · recepción emulada cada 15 segundos. No corresponde a inversores conectados ni a meteorología real.',color='info'),
+        html.Div([html.Strong('Telemetría sintética · cada 15 segundos'),
+                  html.Span('Recepción emulada; no corresponde a inversores conectados ni a meteorología real.')],
+                 className='prisma-vivo-aviso'),
         dcc.Interval(id='vivo-pulso',interval=PASO*1000,n_intervals=0),
-        html.Div(id='vivo-contenido',className='mt-3')])
+        html.Div(id='vivo-contenido'),
+        html.Details([html.Summary('Metodología y condiciones de evaluación'),
+            html.P('Ventana móvil de 60 minutos · hasta 240 muestras emuladas. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.')],
+            className='prisma-vivo-metodo')], extra='prisma-vivo')
 
 
 def ventana_reciente(data, ahora):
@@ -34,8 +40,9 @@ def contenido(cid):
     if data.empty: return empty('No hay telemetría para esta instalación. Comprueba que esté activa y tenga los parámetros técnicos completos.')
     r=data.iloc[-1]; stamp=int(r.instante_utc); now=reloj()
     stale=now.timestamp()-stamp>3*PASO
-    dt=lambda x: datetime.fromtimestamp(int(x),ZONA).strftime('%d/%m/%Y %H:%M:%S')
-    fmt=lambda x,u: 'Sin dato' if pd.isna(x) else f'{x:.2f} {u}'
+    dt=lambda x: fecha_visible(datetime.fromtimestamp(int(x),ZONA).date()) + datetime.fromtimestamp(int(x),ZONA).strftime(' · %H:%M:%S')
+    decimal=lambda x: x.replace('.', ',')
+    fmt=lambda x,u: 'Sin dato' if pd.isna(x) else decimal(f'{x:.2f} {u}')
     online=r.estado_comunicacion=='En línea' and not stale
     status='Emulador sin actualización reciente' if stale else r.estado_inversor
     total,conectadas,offline,ciclo=resumen()
@@ -52,7 +59,7 @@ def contenido(cid):
     elif r.potencia_observada_kw<=0.001:
         titulo,detalle,color='Interrupción observada','Potencia nula con irradiancia suficiente. Revisar persistencia y antecedentes.', 'danger'
     elif ratio<umbral:
-        titulo,detalle,color='Bajo rendimiento observado',f'Potencia {100-ratio:.1f}% inferior a la esperada. Revisar antecedentes; una muestra no confirma una anomalía persistente.', 'warning'
+        titulo,detalle,color='Bajo rendimiento observado',decimal(f'Potencia {100-ratio:.1f}% inferior a la esperada.') + ' Revisar antecedentes; una muestra no confirma una anomalía persistente.', 'warning'
     else:
         titulo,detalle,color='Rendimiento dentro de referencia','La muestra no presenta una caída superior al umbral de referencia.', 'success'
     a=alert_view(cid)
@@ -71,8 +78,8 @@ def contenido(cid):
         breaks=plot.index[gaps.to_numpy()]-pd.Timedelta(seconds=PASO)
         plot=plot.reindex(plot.index.union(breaks)).sort_index()
     fig=go.Figure()
-    for col,label,color,dash in [('potencia_esperada_kw','Esperada','#8296A5','dash'),('potencia_observada_kw','Observada','#16845b','solid')]:
-        fig.add_scatter(x=plot.index,y=plot[col],name=label,mode='lines+markers',line=dict(color=color,dash=dash,width=2),marker=dict(size=3),connectgaps=False)
+    for col,label,trace_color,dash in [('potencia_esperada_kw','Esperada','#8296A5','dash'),('potencia_observada_kw','Observada','#16845b','solid')]:
+        fig.add_scatter(x=plot.index,y=plot[col],name=label,mode='lines+markers',line=dict(color=trace_color,dash=dash,width=2),marker=dict(size=3),connectgaps=False)
     fig.update_layout(yaxis_title='Potencia (kW)',xaxis_title='Hora de Chile',height=340, xaxis_range=rango)
     from services.recuperacion_simulada import ultimos_efectos, evidencia_recuperacion
     with connection() as con:
@@ -99,15 +106,57 @@ def contenido(cid):
             figura.add_annotation(text='Sin muestras en los últimos 60 minutos', x=0.5, y=0.5, xref='paper', yref='paper', showarrow=False)
     marcar_cambios(fig_r)
     fig_r=stylefig(fig_r)
+    # Presentación exclusiva del monitoreo en vivo: no altera las muestras.
+    for figura in (fig, fig_r):
+        figura.update_layout(height=300, margin=dict(l=54, r=18, t=20, b=70),
+            separators=',.', legend=dict(orientation='h', y=-0.27, yanchor='top'),
+            font=dict(size=14))
+        figura.update_xaxes(tickformat='%H:%M', hoverformat='%d/%m/%Y %H:%M:%S', nticks=5,
+            title_text='Hora de Chile · ' + (rango[0].strftime('%d/%m/%Y') if rango[0].date()==rango[1].date() else rango[0].strftime('%d/%m')+'–'+rango[1].strftime('%d/%m/%Y')))
+        figura.update_yaxes(automargin=True)
+        figura.update_traces(hovertemplate='%{x|%d/%m/%Y %H:%M:%S}<br>%{y:.2f}<extra>%{fullData.name}</extra>')
+    potencia=plot[['potencia_esperada_kw','potencia_observada_kw']].stack().dropna()
+    if not potencia.empty and potencia.eq(0).all():
+        fig.update_yaxes(range=[0, 1])
+    if not recientes_data.empty and not rendimiento.notna().any():
+        fig_r.update_yaxes(range=[0, max(100, umbral+5)])
+        fig_r.add_annotation(text='Sin muestras evaluables en esta ventana', x=.5, y=.5,
+            xref='paper', yref='paper', showarrow=False, font=dict(size=14))
     def indicador(label,value,sub='',cl=''):
-        return dbc.Col(panel([html.Div(label,className='muted small'),html.Div(value,className='kpi '+cl),html.Small(sub,className='muted')]),xs=12,sm=6,lg=3)
-    return [html.P(f'Cartera emulada: {total} instalaciones · Último ciclo: {conectadas} en línea, {offline} sin comunicación.' if ciclo and now.timestamp()-ciclo<=3*PASO else f'Cartera emulada: {total} instalaciones · Sin ciclo reciente.',className='muted'),
-        dbc.Alert([html.Strong(titulo),html.Div(detalle),html.Div('Estado de comunicación: '+('En línea' if online else 'Sin actualización / comunicación')),html.Div('Último ciclo del emulador: '+dt(stamp)),html.Div('Última transmisión del inversor: '+(dt(last) if last else 'Sin recepción desde el inicio del emulador')),antecedentes,opener('pauta-tecnica',f'{cid}|vivo|','Ver pauta técnica',outline=True,className='mt-2')],color=color),
-        dbc.Row([indicador('Potencia observada',fmt(r.potencia_observada_kw,'kW') if online else 'Sin dato',f'{r.potencia_observada_kw-r.potencia_esperada_kw:+.2f} kW vs. esperada' if evaluable else ''),indicador('Potencia esperada',fmt(r.potencia_esperada_kw,'kW') if not stale else 'Sin dato','Según condiciones simuladas'),indicador('Rendimiento instantáneo',fmt(ratio,'%') if evaluable else 'No evaluable',f'{ratio-umbral:+.1f} puntos vs. referencia {umbral:g}%' if evaluable else 'Sin base suficiente', 'text-danger' if evaluable and ratio<umbral else ''),indicador('Irradiancia simulada',fmt(r.irradiancia_w_m2,'W/m²') if not stale else 'Sin dato','Radiación solar disponible')],className='g-2 mb-3'),
-        html.P(cobertura,className='small muted'),
-        html.H6('Potencia observada y esperada'),dcc.Graph(config={"displayModeBar": False}, figure=fig),html.H6('Rendimiento relativo instantáneo'),dcc.Graph(config={"displayModeBar": False}, figure=fig_r),
-        dbc.Alert([html.Strong('Seguimiento de intervenciones emuladas'),html.Ul([html.Li([html.Strong(c['tipo']+': '),estado,html.Small(f" · {c['mid']} · {dt(c['efecto_utc'])} · {dias} días completos consecutivos",className='d-block muted')]) for c,estado,dias in recientes]),html.Small('Línea azul punteada: instante del cambio sintético, si está dentro del gráfico. Se requieren cinco minutos de muestras válidas para mejora reciente y tres días completos para seguimiento diario. No certifica una reparación real.')],color='info') if recientes else None,
-        html.Small('Ventana móvil de 60 minutos · hasta 240 muestras emuladas. Referencia instantánea: irradiancia ≥100 W/m² y potencia esperada ≥0,1 kW (supuestos de visualización). El detector de recomendaciones utiliza exclusivamente días completos.',className='muted')]
+        return dbc.Col(html.Div([html.Div(label,className='prisma-vivo-kpi-label'),
+            html.Div(value,className='kpi '+cl),html.Div(sub,className='prisma-vivo-secundario')],
+            className='prisma-vivo-card prisma-vivo-kpi'),xs=12,sm=6,lg=3)
+    def tarjeta(titulo, cuerpo):
+        return html.Div([html.H6(titulo,className='prisma-vivo-card-title'),
+                         html.Div(cuerpo,className='prisma-vivo-card-body')], className='prisma-vivo-card')
+    def dato(etiqueta, valor):
+        return html.Div([html.Span(etiqueta,className='prisma-vivo-secundario'),html.Span(valor)],className='prisma-vivo-dato')
+    ciclo_reciente = ciclo and now.timestamp()-ciclo<=3*PASO
+    cartera = html.Div([html.Span(f'Cartera emulada: {total} instalaciones'),
+        html.Div([html.Span(f'{conectadas} en línea',className='prisma-vivo-ok'),
+                  html.Span(f'{offline} sin comunicación',className='prisma-vivo-remota')],className='prisma-vivo-cartera-estados')
+        if ciclo_reciente else html.Span('Sin ciclo reciente',className='prisma-vivo-secundario')],className='prisma-vivo-cartera')
+    tono_generacion = 'neutro' if stale or not online else {'secondary':'neutro','danger':'error','warning':'alerta','success':'ok'}[color]
+    estado_generacion = 'Generación no evaluable' if not online and not stale else titulo
+    estado_comunicacion = 'Sin actualización reciente' if stale else ('En línea' if online else 'Sin comunicación')
+    tono_comunicacion = 'neutro' if stale else ('ok' if online else 'remota')
+    comunicacion = [html.Div(estado_comunicacion,className='prisma-vivo-estado prisma-vivo-'+tono_comunicacion),
+        dato('Último ciclo del emulador',dt(stamp)),
+        dato('Última transmisión del inversor',dt(last) if last else 'Sin recepción desde el inicio del emulador'),
+        dato('Registros del emulador · 60 min',f'{len(recientes_data)}/{3600//PASO}'),
+        html.Div(html.Div(style={'width': f'{min(100,len(recientes_data)/(3600//PASO)*100):g}%'}),className='prisma-vivo-recepcion'),
+        html.Div('Los registros no equivalen necesariamente a transmisiones válidas del inversor.',className='prisma-vivo-secundario'),
+        html.Div(cobertura,className='prisma-vivo-secundario') if len(recientes_data)<3600//PASO else None]
+    generacion = [html.Div(estado_generacion,className='prisma-vivo-estado prisma-vivo-'+tono_generacion),
+        html.Div(detalle,className='prisma-vivo-secundario'), antecedentes,
+        opener('pauta-tecnica',f'{cid}|vivo|','Ver pauta técnica',color='success',outline=True,className='prisma-vivo-pauta')]
+    def grafico(titulo, figura):
+        return tarjeta(titulo,[dcc.Graph(config={'displayModeBar': False,'responsive':True},figure=figura, className='prisma-vivo-plot')])
+    return [cartera,
+        html.Div([tarjeta('Estado de generación',generacion),tarjeta('Estado de comunicación',comunicacion)],className='prisma-vivo-grid'),
+        dbc.Row([indicador('Potencia observada',fmt(r.potencia_observada_kw,'kW') if online else 'Sin dato',decimal(f'{r.potencia_observada_kw-r.potencia_esperada_kw:+.2f} kW vs. esperada') if evaluable else ''),indicador('Potencia esperada',fmt(r.potencia_esperada_kw,'kW') if not stale else 'Sin dato','Según condiciones simuladas'),indicador('Rendimiento instantáneo',fmt(ratio,'%') if evaluable else 'No evaluable',decimal(f'{ratio-umbral:+.1f} puntos vs. referencia {umbral:g}%') if evaluable else 'Sin base suficiente', 'text-danger' if evaluable and ratio<umbral else ''),indicador('Irradiancia simulada',fmt(r.irradiancia_w_m2,'W/m²') if not stale else 'Sin dato','Radiación solar disponible')],className='g-2 prisma-vivo-kpis'),
+        html.Div([grafico('Potencia observada y esperada',fig),grafico('Rendimiento relativo instantáneo',fig_r)],className='prisma-vivo-grid prisma-vivo-graficos'),
+        dbc.Alert([html.Strong('Seguimiento de intervenciones emuladas'),html.Ul([html.Li([html.Strong(c['tipo']+': '),estado,html.Small(f" · {c['mid']} · {dt(c['efecto_utc'])} · {dias} días completos consecutivos",className='d-block muted')]) for c,estado,dias in recientes]),html.Small('Línea azul punteada: instante del cambio sintético, si está dentro del gráfico. Se requieren cinco minutos de muestras válidas para mejora reciente y tres días completos para seguimiento diario. No certifica una reparación real.')],color='info',className='prisma-vivo-seguimiento') if recientes else None]
 
 
 def registrar_callbacks(app):

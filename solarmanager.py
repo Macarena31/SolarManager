@@ -47,12 +47,13 @@ from components.vista_monitoreo_vivo import registrar_callbacks
 from services.monitoreo_vivo import ultimo_dia_monitoreo
 from components.recomendaciones import page_recommendations
 from components.cartera_clientes import page_clients
-from recursos_locales import VENDOR, local_or_remote
+from recursos_locales import VENDOR, local_or_remote, DATE_FNS_ES_URL
 from flask import send_from_directory
 
 app = Dash(
     __name__,
     external_stylesheets=[local_or_remote("bootstrap.min.css", dbc.themes.BOOTSTRAP)],
+    external_scripts=[local_or_remote("date-fns-es.min.js", DATE_FNS_ES_URL)],
     suppress_callback_exceptions=True,
     title="Solar Manager",
 )
@@ -83,7 +84,7 @@ from components.analisis_energetico import (
 from components.mapas import page_map
 from components.mapas import registrar_callbacks_pagina as registrar_mapas
 from components.calendario import registrar_callbacks_pagina as registrar_calendario
-from components.agenda_jornadas import page_agenda
+from components.agenda_jornadas import page_agenda, registrar_callbacks_pagina as registrar_solicitudes
 from components.recomendaciones import (
     registrar_callbacks_pagina as registrar_recomendaciones,
 )
@@ -112,6 +113,7 @@ ICONS = {
 registrar_analisis_energetico(app)
 registrar_mapas(app)
 registrar_calendario(app)
+registrar_solicitudes(app)
 registrar_recomendaciones(app)
 registrar_cartera_clientes(app)
 registrar_modales(app)
@@ -356,7 +358,7 @@ def render_page(
     monitor_vista=None,
 ):
     # Una respuesta automática refresca Inicio, sin reconstruir formularios ni
-    # reiniciar filtros en otra sección. Agenda ya tiene su propio pulso.
+    # reiniciar filtros en otra sección. Agenda actualiza sus listados por separado.
     if page != "Inicio" and set(ctx.triggered_prop_ids) == {"gmail-version.data"}:
         return no_update
     destination = destination or {}
@@ -398,7 +400,9 @@ def render_page(
         )
     if page == "Agenda":
         return page_agenda(
-            "confirmed" if destination.get("filter") == "visitas" else "cal"
+            "confirmed" if destination.get("filter") == "visitas" else "cal",
+            fecha_inicial=destination.get("agenda_fecha"),
+            clave_navegacion=destination.get("agenda_clave"),
         )
     return PAGES.get(page, page_home)()
 
@@ -440,6 +444,13 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
         }
     if trigger.get("type") == "home-nav":
         key = trigger["key"]
+        if key.startswith("agenda-dia|"):
+            from uuid import uuid4
+            from services.fechas import to_date
+            fecha = to_date(key.split("|", 2)[1])
+            if fecha is None:
+                return no_update, no_update
+            return "Agenda", {"agenda_fecha": str(fecha), "agenda_clave": str(uuid4())}
         if key.startswith("vivo-notif|"):
             return "Análisis energético", {"cid": key.split("|", 2)[1], "vivo": True}
         if key.startswith("volver-rec|"):

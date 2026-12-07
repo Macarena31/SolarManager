@@ -12,6 +12,7 @@ from reportlab.platypus import (
 )
 
 from services.conocimiento_tecnico import FUENTES
+from services.fechas import fecha_visible, evidencia_fecha_visible
 
 
 VERDE = colors.HexColor('#174F43')
@@ -48,7 +49,7 @@ def _numero(v, dec=2):
 
 def _fecha(v):
     try:
-        return datetime.strptime(str(v), '%Y-%m-%d').strftime('%d/%m/%Y')
+        return fecha_visible(v)
     except (ValueError, TypeError):
         return _valor(v)
 
@@ -112,7 +113,7 @@ def pdf_pauta(p):
     story.append(para('02  Evidencia disponible', 'seccion'))
     arows = [[para('Evento / ID','cab'), para('Detección','cab'), para('Evidencia registrada','cab')]]
     for a in p['alertas']:
-        arows.append([para(f"{a['tipo_alerta']} · {_valor(a.get('id_alerta'))}"), para(_fecha(a.get('fecha_deteccion'))), para(a['descripcion'])])
+        arows.append([para(f"{a['tipo_alerta']} · {_valor(a.get('id_alerta'))}"), para(_fecha(a.get('fecha_deteccion'))), para(evidencia_fecha_visible(a['descripcion']))])
     if not p['alertas']:
         arows.append([para('Sin alertas vinculadas'), para('-'), para('Revisar motivo y antecedentes.')])
     story.append(tabla(arows,[ANCHO*.33,ANCHO*.16,ANCHO*.51],header=True))

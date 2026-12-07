@@ -169,7 +169,7 @@ def add_client(con, f):
     if fuente_direccion(f) != "Registro manual":
         guardar(con, cid, {"fuente_calle": fuente_direccion(f)})
     event(con, cid, iid, hoy(), "Instalación", "Alta en Solar Manager",
-          "Registro manual. Monitoreo sintético desde la incorporación; sin historial retrospectivo. Configuración de strings no verificada.", iid)
+          "Registro manual. Monitoreo sintético desde la incorporación; sin historial retrospectivo. Configuración de strings no verificada.", iid, manuales=[("Observaciones de acceso",f.get("perfil-observaciones_acceso")),("Equipamiento previsto",f.get("perfil-equipamiento"))])
     sync_maintenance(con, cid)
     return cid
 
@@ -271,10 +271,11 @@ def impedimentos_archivo(con, cid):
     return avisos
 
 
-def archivar_ficha(con, cid, motivo):
+def archivar_ficha(con, cid, motivo, *, manual=True):
     c = get_client(cid, con)
     if c.get("estado_cliente") == "Inactivo":
         raise ValueError("La ficha ya está archivada.")
+    motivo_original = motivo
     motivo = str(motivo or "").strip()
     if not motivo:
         raise ValueError("Indica el motivo de archivo.")
@@ -292,7 +293,7 @@ def archivar_ficha(con, cid, motivo):
         from services.centro_notificaciones import esquema_notificaciones
         esquema_notificaciones(con)
         con.execute("UPDATE centro_notificaciones SET archivada_utc=?,motivo_archivo='Ficha archivada' WHERE cid=? AND archivada_utc IS NULL", (int(ahora().timestamp()), cid))
-    event(con, cid, c["id_instalacion"], hoy(), "Archivo", "Ficha archivada", motivo)
+    event(con, cid, c["id_instalacion"], hoy(), "Archivo", "Ficha archivada", "Archivo registrado." if manual else motivo, manuales=[("Motivo de archivo",motivo_original)] if manual else ())
 
 
 def reemplazar_ficha(con, cid, f):
@@ -332,7 +333,7 @@ def reemplazar_ficha(con, cid, f):
             guardar(con, nuevo, {"base_preventiva_heredada": str(base)[:10]})
             sync_maintenance(con, nuevo)
         nuevo_iid = get_client(nuevo, con)["id_instalacion"]
-        archivar_ficha(con, cid, motivo + " · Nueva ficha " + nuevo)
+        archivar_ficha(con, cid, motivo + " · Nueva ficha " + nuevo, manual=False)
         event(con, nuevo, nuevo_iid, hoy(), "Instalación", "Ficha vinculada a " + cid,
               motivo + ". Historial anterior disponible en " + c["id_instalacion"] + ". No se trasladan mediciones ni se presume reparación.", cid)
         con.execute("RELEASE reemplazo_ficha")

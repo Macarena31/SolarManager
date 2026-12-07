@@ -88,7 +88,7 @@
     function fieldOf(node) {
         for (let el = node; el && el.id !== 'modal-body'; el = el.parentElement) {
             if (!el.id) continue;
-            try { if (JSON.parse(el.id).type === 'field') return el; } catch (_) { /* ID normal */ }
+            try { if (['field', 'date-field'].includes(JSON.parse(el.id).type)) return el; } catch (_) { /* ID normal */ }
         }
         return null;
     }
@@ -112,14 +112,24 @@
     document.addEventListener('input', normalizarBusqueda, true);
     document.addEventListener('input', markField, true);
     document.addEventListener('change', markField, true);
+    // El DatePicker de Dash selecciona días con mouseup o teclado, no con
+    // el evento change del input nativo. Mantener la protección de borradores.
+    function marcaDiaCalendario(event) {
+        const dia = event.target.closest('.dash-datepicker-calendar-date-inside, .dash-datepicker-calendar-date-outside');
+        if (event.isTrusted && view && dia?.closest('#modal-body .solar-campo-fecha') &&
+            dia.getAttribute('aria-disabled') !== 'true' &&
+            !dia.classList.contains('dash-datepicker-calendar-date-selected')) dirty = true;
+    }
+    document.addEventListener('mouseup', marcaDiaCalendario, true);
     document.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') marcaDiaCalendario(event);
         if (!event.isTrusted || !view || !event.target.closest('#modal-body') || !fieldOf(event.target)) return;
         if (event.key === 'Enter' && event.target.matches('[role="combobox"], .Select-input input')) dirty = true;
     }, true);
     document.addEventListener('click', event => {
         const el = event.target;
         if (!view || !el.closest('.modal')) return;
-        if (event.isTrusted && (el.closest('[role="option"], .Select-option, .VirtualizedSelectOption, .Select-clear-zone') || el.closest('#alta-conservar-coordenadas, #propuesta-aplicar-sugerencia, #alta-resultados-direccion [role="option"]'))) {
+        if (event.isTrusted && ((el.closest('[role="option"], .Select-option, .VirtualizedSelectOption, .Select-clear-zone') && !el.closest('.dash-datepicker-content')) || el.closest('#alta-conservar-coordenadas, #propuesta-aplicar-sugerencia, #alta-resultados-direccion [role="option"]'))) {
             dirty = true;
         }
         const button = el.closest('button');
