@@ -1,4 +1,4 @@
-"""Capacidad por ventana de atención. No calcula rutas ni horas de llegada."""
+"""Capacidad y optimización local por ventana; sin rutas viales reales."""
 from services.nomenclatura_jornadas import jornada_visible
 from database import get_client, new_id, insert, event
 from services.fechas import hoy, to_date
@@ -10,7 +10,7 @@ import json
 from services.fechas import fecha_visible
 
 VENTANAS = {'Mañana': ('08:30','13:00'), 'Tarde': ('14:00','18:30')}
-ZONAS = {'Villa Alemana':0,'Quilpué':0,'Viña del Mar':1,'Concón':1,'Valparaíso':1,'Quillota':2,'Limache':2,'Olmué':2,'Casablanca':3}
+from services.optimizacion_geografica import coordenada, recorrido, prioridad, MARGEN_MIN
 
 def esquema(con):
     esquema_feriados(con)
@@ -127,21 +127,23 @@ def capacidad(con,fecha,j,cid=None,duracion=None,exclude=None, *, excepciones=()
     if d is None: raise ValueError('Selecciona una fecha.')
     enabled,ini,fin,maxv=ventana(con,d,j)
     blocked=con.execute('SELECT 1 FROM jornada_bloqueos WHERE fecha=? AND jornada=?',(str(d),j)).fetchone()
-    rows=con.execute("SELECT a.*,v.jornada,c.comuna FROM agenda a LEFT JOIN jornada_visitas v ON v.vid=a.id_visita JOIN clientes c ON c.id_cliente=a.id_cliente WHERE substr(a.fecha,1,10)=? AND a.estado IN ('Confirmada','Agendada','Realizada')",(str(d),)).fetchall()
+    rows=con.execute("SELECT a.*,v.jornada,c.comuna,i.lat,i.lon FROM agenda a LEFT JOIN jornada_visitas v ON v.vid=a.id_visita JOIN clientes c ON c.id_cliente=a.id_cliente LEFT JOIN instalaciones i ON i.id_instalacion=a.id_instalacion WHERE substr(a.fecha,1,10)=? AND a.estado IN ('Confirmada','Agendada','Realizada')",(str(d),)).fetchall()
     rows=[r for r in rows if r['id_visita']!=exclude and (r['jornada'] or jornada_hora(r['hora']))==j]
-    towns=[r['comuna'] for r in rows]; work=sum(int(r['duracion_min']) for r in rows)
+    visitas=[dict(id=r['id_cliente'], coord=coordenada(r['lat'],r['lon']), duracion=int(r['duracion_min']), fija=None if r['jornada'] else minutes(r['hora'])) for r in sorted(rows,key=lambda r:r['id_visita'])]
+    work=sum(v['duracion'] for v in visitas)
     if cid:
         c=get_client(cid,con)
         if c.get('estado_cliente')=='Inactivo': raise ValueError('Cliente inactivo.')
         if j not in jornadas_preferidas(c) and 'preferencia_jornada' not in excepciones: raise ValueError('La jornada no coincide con la preferencia registrada del cliente.')
         if not dia_preferido(c,d) and 'preferencia_dia' not in excepciones: raise ValueError('La fecha queda fuera de los días habituales del cliente.')
         if any(r['id_cliente']==cid for r in rows): raise ValueError('Este cliente ya tiene visita en la jornada.')
-        towns.append(c['comuna']); work+=int(duracion or duracion_cliente(c))
-    zones={ZONAS.get(t,t) for t in towns}
-    # Presupuesto conservador por tramo, incluyendo entrada y salida de la jornada.
-    travel=(25 if len(set(towns))<=1 else 40 if len(zones)==1 else 60)*(len(towns)+1) if towns else 0
-    margin=30 if towns else 0
-    total=minutes(fin)-minutes(ini); used=work+travel+margin
+        geo=con.execute('SELECT lat,lon FROM instalaciones WHERE id_instalacion=?',(c['id_instalacion'],)).fetchone()
+        dur=int(duracion if duracion is not None else duracion_cliente(c))
+        visitas.append(dict(id=cid, coord=coordenada(*geo) if geo else None, duracion=dur, fija=None)); work+=dur
+    margin=MARGEN_MIN if visitas else 0
+    total=minutes(fin)-minutes(ini)
+    ruta=recorrido(visitas,minutes(ini),minutes(fin),margin)
+    travel=ruta['traslado']; espera=ruta['espera']; used=work+travel+margin+espera
     feriado = nombre_feriado(d)
     restriccion = restriccion_feriado(con, d, j, hoy())
     motivo_bloqueo = 'Bloqueo particular de la jornada.' if blocked else (restriccion or ('Jornada fuera de la disponibilidad habitual del técnico.' if not enabled else None))
@@ -154,14 +156,14 @@ def capacidad(con,fecha,j,cid=None,duracion=None,exclude=None, *, excepciones=()
     if not habilitada and not motivo_bloqueo: motivo_bloqueo = 'Fin de semana.'
     if habilitada: motivo_bloqueo = None
     temporal = estado_jornada(d,ini,fin,habilitada)
-    return dict(temporal=temporal,inicio=ini,fin=fin,total=total,trabajo=work,traslado=travel,margen=margin,libre=total-used,n=len(towns),max_visitas=maxv,habilitada=habilitada, feriado=feriado, motivo_bloqueo=motivo_bloqueo, factible=temporal=='Próxima' and used<=total and len(towns)<=maxv, rows=rows)
+    return dict(temporal=temporal,inicio=ini,fin=fin,total=total,trabajo=work,traslado=travel,margen=margin,libre=total-used,n=len(visitas),espera=espera,orden=ruta['orden'],km=ruta['km'],ruta_factible=ruta['factible'],motivo_ruta=ruta['motivo'],max_visitas=maxv,habilitada=habilitada, feriado=feriado, motivo_bloqueo=motivo_bloqueo, factible=temporal=='Próxima' and ruta['factible'] and used<=total and len(visitas)<=maxv, rows=rows)
 
 def validar(con,fecha,j,cid,duracion,exclude=None, *, excepciones=()):
     if not 30<=int(duracion)<=480: raise ValueError('Duración inválida.')
     x=capacidad(con,fecha,j,cid,duracion,exclude,excepciones=excepciones)
     if x['motivo_bloqueo']: raise ValueError(x['motivo_bloqueo'])
     if x['temporal'] != 'Próxima': raise ValueError('Solo se pueden proponer o confirmar jornadas futuras que estén habilitadas. Selecciona otra jornada.')
-    if not x['factible']: raise ValueError('Capacidad insuficiente (incluye traslados y margen).')
+    if not x['factible']: raise ValueError(x['motivo_ruta'] or 'Capacidad insuficiente (incluye traslados y margen).')
     return x
 
 def restricciones_excepcion(con,cid,fecha,j):
@@ -292,24 +294,57 @@ def evaluar_jornada(con, cliente, fecha, jornada, duracion, anterior=None):
     if x['temporal'] != 'Próxima':
         return False, 'Jornada ' + x['temporal'].lower() + '.'
     if not x['factible']:
-        return False, 'Capacidad insuficiente con la duración, los traslados y el margen previstos.'
+        return False, x['motivo_ruta'] or 'Capacidad insuficiente con la duración, los traslados y el margen previstos.'
     if not dia_preferido(cliente, d):
         return False, 'La fecha queda fuera de los días habituales del cliente; requiere coordinación.'
     return True, f"Compatible · {x['inicio']}–{x['fin']} · {x['libre']} min libres estimados tras incorporar la visita."
 
 
-def sugerir_jornada(con, cliente, fecha, duracion, jornada_actual=None, anterior=None, dias=0):
-    d = to_date(fecha)
-    if d is None:
+def optimizar_jornadas(con, cliente, fecha, duracion, jornada_actual=None, anterior=None, dias=0, *, motivo=None):
+    """Enumera fechas inclusivas; devuelve ranking y referencia primera factible.
+    No reserva, no cambia visitas ni autoriza excepciones.
+    """
+    d=to_date(fecha)
+    if d is None: return None
+    d=max(d,hoy())
+    try:
+        n=int(duracion if duracion is not None else duracion_cliente(cliente))
+    except (ValueError,TypeError,OverflowError):
         return None
-    jornadas = list(jornadas_preferidas(cliente))
+    if not 30<=n<=480: return None
+    jornadas=list(jornadas_preferidas(cliente))
     if jornada_actual in jornadas:
-        jornadas.remove(jornada_actual)
-        jornadas.insert(0, jornada_actual)
-    for i in range(dias + 1):
-        candidata = d + timedelta(days=i)
+        jornadas.remove(jornada_actual); jornadas.insert(0,jornada_actual)
+    try:
+        validar_visita_vigente(con,cliente['id_cliente'],anterior)
+    except ValueError:
+        return None
+    etiqueta,peso=prioridad(motivo)
+    factibles=[]; evaluadas=0
+    for i in range(dias+1):
+        f=d+timedelta(days=i)
         for j in jornadas:
-            ok, _ = evaluar_jornada(con, cliente, candidata, j, duracion, anterior)
-            if ok:
-                return str(candidata), j
-    return None
+            evaluadas+=1
+            try:
+                p=capacidad(con,f,j,cliente['id_cliente'],n,anterior)
+                if not p['factible']: continue
+                a=capacidad(con,f,j,exclude=anterior)
+                if not a['ruta_factible']: continue
+            except (ValueError,TypeError): continue
+            delta_t=p['traslado']-a['traslado']; delta_m=p['margen']-a['margen']
+            factibles.append(dict(fecha=str(f),jornada=j,duracion=n,traslado=delta_t,margen=delta_m,
+                                  costo=n+delta_t+delta_m,libre=p['libre'],orden=p['orden'],km=p['km'],
+                                  espera=p['espera'],inicio=p['inicio'],fin=p['fin']))
+    if not factibles: return None
+    primera=factibles[0]; f0=to_date(primera['fecha'])
+    for r in factibles:
+        r['dias']=(to_date(r['fecha'])-f0).days
+        r['penalizacion']=peso*r['dias']; r['objetivo']=r['costo']+r['penalizacion']
+    ranking=sorted(factibles,key=lambda r:(r['objetivo'],r['fecha'],jornadas.index(r['jornada'])))
+    return dict(mejor=ranking[0],primera=primera,alternativas=ranking,evaluadas=evaluadas,
+                prioridad=etiqueta,peso=peso,desde=str(d),hasta=str(d+timedelta(days=dias)))
+
+
+def sugerir_jornada(con, cliente, fecha, duracion, jornada_actual=None, anterior=None, dias=0, *, motivo=None):
+    r=optimizar_jornadas(con,cliente,fecha,duracion,jornada_actual,anterior,dias,motivo=motivo)
+    return (r['mejor']['fecha'],r['mejor']['jornada']) if r else None

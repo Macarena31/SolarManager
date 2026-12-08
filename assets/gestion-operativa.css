@@ -61,16 +61,50 @@
 .solar-propuesta-sugerencia {color:var(--solar-text);font-size:var(--prisma-font-secondary,.875rem);min-width:0;}
 .solar-propuesta-acciones .solar-propuesta-consulta {font-size:.78rem;font-weight:500;padding:3px 9px;white-space:nowrap;margin-left:auto;}
 .solar-propuesta-nota {order:2;}
-/* Consulta secundaria de Agenda: comparte la identidad de las jornadas, no sus acciones. */
-.solar-consulta-agenda-header {background:var(--solar-soft);color:var(--solar-brand);border-bottom:1px solid var(--solar-line);padding:10px 16px;align-items:center;}
-.solar-consulta-agenda-header .modal-title {font-size:1.15rem;font-weight:650;line-height:1.35;}
-:root[data-solar-mode="dark"] .solar-consulta-agenda-header .btn-close {filter:invert(1) grayscale(100%) brightness(200%);}
-.solar-consulta-agenda-body {padding:12px 16px;}
-.solar-consulta-agenda-body .solar-consulta-intro {margin:0 0 5px;}
-.solar-consulta-agenda-body .prisma-day-detail .prisma-day-clock,
-.solar-consulta-agenda-body .prisma-day-detail .prisma-day-footnote {font-size:.78rem;font-weight:400;color:var(--solar-muted);line-height:1.45;}
-.solar-consulta-agenda-body .solar-op-panel .solar-propuesta-resultado {font-size:var(--prisma-font-body,1rem);font-weight:600;line-height:1.4;padding:10px 12px;}
-.solar-consulta-agenda-body .solar-op-metrics small {font-size:var(--prisma-font-secondary,.875rem);}
+/* Propuesta y reprogramación: aprovechar el ancho, sin cambiar otros formularios. */
+#detail-modal:has(#propuesta-agenda-modal) {--solar-op-width:790px;}
+#detail-modal:has(#propuesta-agenda-modal) .modal-body {padding:10px 16px;}
+.solar-propuesta-cliente-canal {display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:10px;}
+.solar-propuesta-cliente-canal > div {min-width:0;}
+[data-solar-modal-kind]:has(#propuesta-agenda-modal) .solar-op-section {margin:4px 0 6px;}
+[data-solar-modal-kind]:has(#propuesta-agenda-modal) .solar-op-fields {gap:2px 12px;}
+[data-solar-modal-kind]:has(#propuesta-agenda-modal) .solar-op-fields > div {margin-bottom:5px;}
+[data-solar-modal-kind]:has(#propuesta-agenda-modal) > p.solar-nota-auxiliar {margin:5px 0 7px;}
+.solar-propuesta-vigente {margin:0 0 8px;}
+.solar-propuesta-vigente-head {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 9px;}
+.solar-propuesta-vigente .solar-op-metrics > div {padding:6px 9px;}
+.solar-propuesta-vigente .solar-op-metrics strong {font-size:var(--prisma-font-secondary,.875rem);}
+.solar-propuesta-vigente .solar-op-metrics small {font-size:.78rem;margin:0;}
+.solar-propuesta-panel {gap:5px;padding:8px 10px;}
+.solar-propuesta-contexto {display:flex;flex-wrap:wrap;gap:2px 18px;}
+.solar-propuesta-recom {border:1px solid var(--solar-line);border-radius:6px;padding:6px 9px;background:var(--solar-surface);}
+.solar-propuesta-recom-head,.solar-propuesta-recom-fecha {display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;}
+.solar-propuesta-recom-head {justify-content:space-between;}
+.solar-propuesta-recom-titulo {color:var(--solar-brand);font-size:var(--prisma-font-secondary,.875rem);}
+.solar-propuesta-recom-fecha {font-size:var(--prisma-font-secondary,.875rem);}
+.solar-propuesta-acciones {gap:4px 8px;}
+/* Panel auxiliar no modal: vive dentro del formulario, pero se posiciona en el viewport. */
+.solar-consulta-flotante {position:fixed;right:12px;top:clamp(12px,8vh,72px);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - clamp(12px,8vh,72px) - 12px);display:flex;flex-direction:column;z-index:1085;pointer-events:auto;background:var(--solar-surface);color:var(--solar-text);border:1px solid var(--solar-line);border-radius:10px;overflow:hidden;box-shadow:0 8px 28px #142d4540;}
+.solar-consulta-flotante[hidden] {display:none;}
+.solar-consulta-agenda-header {display:flex;flex:none;justify-content:space-between;background:var(--solar-header-ink);color:white;border-bottom:3px solid var(--solar-sun);padding:8px 12px;align-items:center;gap:8px;touch-action:none;user-select:none;}
+.solar-consulta-agenda-header:focus-visible {outline:2px solid var(--solar-sun);outline-offset:-4px;}
+.solar-consulta-agenda-titulo {font-size:1.05rem;font-weight:650;line-height:1.35;}
+.solar-consulta-agenda-header .solar-consulta-cerrar {color:white;cursor:pointer;flex:none;}
+.solar-consulta-flotante .solar-consulta-agenda-body {overflow:auto;min-height:0;overscroll-behavior:contain;}
+/* La consulta flota sobre la propuesta sin modificar su posición ni tamaño. */
+@media (min-width:1050px) {
+    .solar-consulta-flotante {width:min(650px,calc(44vw - 12px));}
+}
+@media(max-width:550px) {.solar-propuesta-cliente-canal {grid-template-columns:1fr;gap:2px;}.solar-consulta-flotante {top:12px;max-height:65dvh;}}
+.solar-consulta-agenda-body {padding:10px 14px;}
+.solar-consulta-agenda-body .solar-consulta-intro {margin:0 0 8px;}
+.solar-consulta-agenda-body .prisma-day-detail .prisma-day-footnote {font-size:.78rem;font-weight:400;color:var(--solar-muted);line-height:1.4;margin:6px 0 0;}
+.solar-consulta-agenda-body .solar-consulta-impacto {margin:10px 0 6px;}
+.solar-consulta-agenda-body .solar-op-panel .solar-propuesta-resultado {font-size:var(--prisma-font-body,1rem);font-weight:600;line-height:1.4;padding:8px 10px 3px;}
+.solar-consulta-agenda-body .solar-consulta-impacto-datos {display:flex;flex-wrap:wrap;gap:3px 18px;padding:3px 10px 8px;}
+.solar-consulta-agenda-body .solar-consulta-impacto-nota {padding:2px 10px 6px;}
+.solar-consulta-agenda-body .solar-consulta-impacto > .solar-propuesta-resultado:last-child {padding-bottom:8px;}
+.solar-consulta-agenda-body .solar-consulta-pie {margin:5px 0 0;}
 [data-solar-modal-kind="resultado-solicitud"]>div:first-child:has(>h5) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;border:1px solid var(--solar-line);border-radius:8px;padding:10px 12px;overflow-wrap:anywhere;}
 [data-solar-modal-kind="resultado-solicitud"]>div:first-child:has(>h5)>:is(h5,small) {grid-column:1/-1;}
 .solar-current-visit[data-visit-state="Confirmada"] .solar-op-heading,.solar-current-visit[data-visit-state="Agendada"] .solar-op-heading {background:var(--solar-confirmed-bg);color:var(--solar-confirmed);}

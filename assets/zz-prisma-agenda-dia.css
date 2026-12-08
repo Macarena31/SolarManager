@@ -47,3 +47,23 @@
 .prisma-day-detail .prisma-day-history summary:focus-visible { outline:2px solid var(--solar-action); outline-offset:2px; }
 .prisma-day-detail .prisma-history-count { float:right; font-weight:400; font-size:var(--prisma-font-secondary, .875rem); }
 .prisma-day-detail .prisma-history-body { border-top:1px solid var(--solar-line); padding:4px 8px; }
+
+/* Variante mini de las mismas tarjetas. No modifica la vista Día operativa. */
+.prisma-day-detail.solar-consulta-dia .agenda-shifts {gap:9px;align-items:stretch;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-header {padding:7px 10px;gap:4px;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-title {font-size:var(--prisma-font-body,1rem);}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-body {padding:8px 10px;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-summary {font-size:var(--prisma-font-secondary,.875rem);}
+.prisma-day-detail.solar-consulta-dia :is(.prisma-shift-used,.prisma-shift-breakdown,.prisma-shift-note) {font-size:.78rem;line-height:1.4;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-list {margin-top:7px;padding-top:6px;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-list-title {font-size:var(--prisma-font-secondary,.875rem);margin-bottom:4px;}
+.prisma-day-detail.solar-consulta-dia .agenda-visit-card {padding:6px 8px;margin:4px 0;font-size:var(--prisma-font-secondary,.875rem);}
+.prisma-day-detail.solar-consulta-dia .solar-consulta-cliente {color:var(--solar-action);font-weight:600;}
+.prisma-day-detail.solar-consulta-dia .agenda-visit-card > :is(.small,small) {font-size:.78rem;}
+.prisma-day-detail.solar-consulta-dia .agenda-visit-heading .agenda-estado {font-size:.78rem;}
+.prisma-day-detail.solar-consulta-dia .prisma-shift-empty {padding:10px 4px;font-size:var(--prisma-font-secondary,.875rem);}
+/* El ancho relevante es el del panel, no el de la pantalla. */
+.solar-consulta-agenda-body {container-type:inline-size;}
+.prisma-day-detail.solar-consulta-dia .agenda-shifts {grid-template-columns:1fr;}
+@container (min-width:510px) { .prisma-day-detail.solar-consulta-dia .agenda-shifts {grid-template-columns:repeat(2,minmax(0,1fr));} }
+.prisma-day-detail.solar-consulta-dia .solar-consulta-cerrada {color:var(--solar-muted);font-weight:500;}

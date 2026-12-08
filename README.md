@@ -104,7 +104,8 @@ La interfaz llama a los servicios, que aplican las reglas y persisten los result
 | `clientes.py` | Alta básica, consultas y filtros de cartera; incluye la antigua `consulta_cartera.py`. |
 | `perfiles.py` | Perfil de propiedad, características, disponibilidad y duración estimada. |
 | `agenda.py` | Operaciones de visitas y utilidades horarias. |
-| `capacidad_jornadas.py` | Capacidad, compatibilidad, solicitudes y sugerencias; incluye la antigua `preferencias_visitas.py`. |
+| `capacidad_jornadas.py` | Capacidad, compatibilidad, solicitudes y ranking óptimo de jornadas. |
+| `optimizacion_geografica.py` | Haversine, matriz de tiempos estimados y recorrido óptimo por programación dinámica; sin Internet. |
 | `tiempo_agenda.py` | Estado temporal de jornadas y visitas. |
 | `feriados_chile.py` | Calendario nacional 2026–2027 y excepciones de atención. |
 | `gestion_comunicaciones.py` | Contacto, solicitudes y respuestas multicanal; incluye el antiguo `contactos.py`. |
@@ -153,14 +154,14 @@ Dash carga los assets automáticamente. Al reorganizar estilos, comprobar la cas
 | Emisión de telemetría | `generacion_energetica.py`: `PASO = 15` segundos. |
 | Señales recientes | `centro_notificaciones.py`: ventana de 300 segundos; distinguirlas de episodios diarios. |
 | Jornada habitual | `capacidad_jornadas.py`: lunes a viernes, 08:30–13:00 y 14:00–18:30, hasta 3 visitas por jornada, con configuración y bloqueos. |
-| Presupuesto de traslado | `capacidad_jornadas.py`: 25, 40 o 60 min por tramo, según comunas y zonas; margen de 30 min por jornada ocupada. |
-| Sugerencias | `preferencias_propuesta.py` y `capacidad_jornadas.py`: horizonte de búsqueda de 14 días en la interfaz. |
+| Presupuesto de traslado | `optimizacion_geografica.py`: Haversine entre coordenadas, base ficticia en Quilpué, factor 1,35, velocidad estimada 35 km/h, 5 min por tramo y 30 min de margen por jornada ocupada. |
+| Sugerencias | `preferencias_propuesta.py` y `capacidad_jornadas.py`: minimización de costo incremental y espera ponderada en todas las jornadas factibles del horizonte de 14 días (fecha inicial incluida). |
 | Feriados | `feriados_chile.py`: 2026 y 2027; actualizar años siguientes y cambios legales. |
 | Recepción Gmail | `gmail_operativo.py`: consulta cada 15 s; reintento tras error cada 60 s. |
 | Avisos emergentes | `notificaciones-arrastre.js`: 60 s, pausa y cierre manual. |
 | Archivo de avisos leídos | `centro_notificaciones.py`: 24 h; archivo manual y de gestiones superadas. |
 
-La estimación de traslados es un presupuesto conservador, no un cálculo de rutas ni una promesa de hora exacta de llegada. Una solicitud pendiente no reserva capacidad; esta se verifica nuevamente al aceptar. Los avisos de notificación son independientes del estado de las anomalías. Las intervenciones no implican recuperación automática: el efecto en el emulador se registra explícitamente y debe observarse con mediciones posteriores.
+La estimación de traslados es un modelo geográfico determinista, no un cálculo de rutas viales ni una promesa de hora exacta de llegada. Las visitas con hora exacta se respetan y las ventanas confirmadas no se modifican. Consulta el [modelo matemático de optimización de agenda](documentacion/optimizacion_agenda.html) para conocer la función objetivo, restricciones, supuestos, programación dinámica, pruebas y limitaciones. La ventana óptima se precarga en propuestas ordinarias; si el técnico cambia la duración o el motivo, se recalcula la sugerencia y el botón **Usar** permite aplicarla sin sustituir la selección manual. Los accesos desde una jornada explícita y las reprogramaciones conservan la selección inicial. El formulario mantiene **Consultar agenda** y las comprobaciones de disponibilidad, sin mostrar la función objetivo. Una solicitud pendiente no reserva capacidad; esta se verifica nuevamente al aceptar. Los avisos de notificación son independientes del estado de las anomalías. Las intervenciones no implican recuperación automática: el efecto en el emulador se registra explícitamente y debe observarse con mediciones posteriores.
 
 ## 5. Gmail: configuración y diagnóstico
 

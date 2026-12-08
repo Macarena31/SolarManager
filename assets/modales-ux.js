@@ -152,6 +152,58 @@
             event.preventDefault(); event.stopImmediatePropagation();
         }
     }, true);
+    // Consulta de agenda: panel auxiliar no modal. No toca los datos del formulario.
+    let consultaDrag = null;
+    const panelConsulta = () => document.getElementById('propuesta-agenda-modal');
+    function posicionConsulta(panel, x, y) {
+        const r = panel.getBoundingClientRect(), margen = 8;
+        const limitar = (v, max) => Math.max(margen, Math.min(v, Math.max(margen, max)));
+        panel.style.left = limitar(x, innerWidth - r.width - margen) + 'px';
+        panel.style.top = limitar(y, innerHeight - r.height - margen) + 'px';
+        panel.style.right = 'auto';
+    }
+    function reiniciarConsulta(panel) {
+        if (!panel) return;
+        panel.style.removeProperty('left'); panel.style.removeProperty('top'); panel.style.removeProperty('right');
+    }
+    document.addEventListener('pointerdown', e => {
+        const cab = e.target.closest('.solar-consulta-agenda-header');
+        if (!cab || e.target.closest('button') || e.button !== 0 || !e.isPrimary) return;
+        const panel = cab.closest('.solar-consulta-flotante');
+        if (!panel || panel.hidden) return;
+        const r = panel.getBoundingClientRect();
+        consultaDrag = {panel, cab, id:e.pointerId, x:e.clientX, y:e.clientY, left:r.left, top:r.top};
+        cab.setPointerCapture(e.pointerId);
+    });
+    document.addEventListener('pointermove', e => {
+        const d = consultaDrag;
+        if (!d || d.id !== e.pointerId || !d.panel.isConnected || d.panel.hidden) return;
+        posicionConsulta(d.panel, d.left + e.clientX - d.x, d.top + e.clientY - d.y);
+    });
+    function finConsulta(e) {if (consultaDrag?.id === e.pointerId) consultaDrag = null;}
+    for (const tipo of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(tipo, finConsulta);
+    document.addEventListener('keydown', e => {
+        if (!e.target.matches('.solar-consulta-agenda-header')) return;
+        const panel = e.target.closest('.solar-consulta-flotante');
+        if (!panel || panel.hidden) return;
+        const delta = {ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
+        if (!delta) return;
+        e.preventDefault(); const r = panel.getBoundingClientRect();
+        posicionConsulta(panel, r.left + delta[0], r.top + delta[1]);
+    });
+    document.addEventListener('click', e => {
+        if (e.target.closest('#propuesta-consultar-agenda')) reiniciarConsulta(panelConsulta());
+        if (e.target.closest('#propuesta-agenda-cerrar')) {
+            consultaDrag = null; reiniciarConsulta(panelConsulta());
+            document.getElementById('propuesta-consultar-agenda')?.focus();
+        }
+    });
+    window.addEventListener('resize', () => {
+        const panel = panelConsulta();
+        if (panel && !panel.hidden && panel.style.left) {
+            const r = panel.getBoundingClientRect(); posicionConsulta(panel, r.left, r.top);
+        }
+    });
     const observer = new MutationObserver(schedule);
     function start() {
         observer.observe(document.body, {childList: true, subtree: true, characterData: true, attributes: true,

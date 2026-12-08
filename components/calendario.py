@@ -57,7 +57,7 @@ def fila_visita(con, v, scope, *, solo_consulta=False):
     vid = v['id_visita']
     estado = estado_visita(con,v)
     return html.Div([
-        html.Div([html.Strong(v['nombre_completo']) if solo_consulta else link_cliente(v['id_cliente'], v['nombre_completo'], f'agenda-{scope}-{vid}'),
+        html.Div([html.Span(v['nombre_completo'], className='solar-consulta-cliente') if solo_consulta else link_cliente(v['id_cliente'], v['nombre_completo'], f'agenda-{scope}-{vid}'),
                   html.Span(estado, className='agenda-estado', **{'data-visit-state': estado})], className='agenda-visit-heading'),
         html.Div(direccion(v['calle'], v['numero_sintetico'], v['comuna']) if solo_consulta else link_direccion(v['id_instalacion'], direccion(v['calle'], v['numero_sintetico'], v['comuna']), f'agenda-{scope}-{vid}'), className='small muted'),
         html.Div(v['motivo'], className='agenda-motivo'),
@@ -79,12 +79,12 @@ def detalle_jornada(fecha, scope='modal', *, solo_consulta=False):
             used = x['total']-x['libre']
             percent = min(100, max(0, 100*used/x['total'])) if x['total']>0 else 0
             from services.tiempo_agenda import estado_jornada
-            puede = estado_jornada(d,x['inicio'],x['fin'],True,momento=t)=='Próxima' and x['n'] < x['max_visitas'] and x['libre']>0
+            puede = estado_jornada(d,x['inicio'],x['fin'],True,momento=t)=='Próxima' and x['n'] < x['max_visitas'] and x['libre']>0 and x['ruta_factible']
             temporal=x['temporal']
             pendientes=sum(estado_visita(con,v,momento=t)=='Pendiente de registrar resultado' for v in active)
             # Presentación únicamente: conservar la validación y el cálculo del servicio.
             exceso=max(0,-x['libre'])
-            llena=x['n'] >= x['max_visitas'] or x['libre'] <= 0
+            llena=x['n'] >= x['max_visitas'] or x['libre'] <= 0 or not x['ruta_factible']
             ajustada=not llena and (x['libre'] <= 30 or percent >= 85)
             nivel='full' if llena else 'tight' if ajustada else 'normal'
             if temporal=='Bloqueada' and puede:
@@ -105,16 +105,18 @@ def detalle_jornada(fecha, scope='modal', *, solo_consulta=False):
                     html.Div([
                         html.Div([
                             html.Span(f"{x['n']}/{x['max_visitas']} visitas",className='prisma-shift-count'),
-                            html.Span(f"{max(0,x['libre'])} min libres estimados",className='prisma-shift-free'),
+                            html.Span(('No admite reservas' if temporal != 'Próxima' else f"{max(0,x['libre'])} min libres estimados" if x['ruta_factible'] else 'Recorrido no factible') if solo_consulta else (f"{max(0,x['libre'])} min libres estimados" if x['ruta_factible'] else 'Recorrido no factible'),className='prisma-shift-free' + (' solar-consulta-cerrada' if solo_consulta and temporal != 'Próxima' else '')),
                         ],className='prisma-shift-metrics'),
                         html.Div([
                             html.Div(style={'width':f'{percent:.3f}%'}),
                         ],className='prisma-shift-track',role='progressbar',**{'aria-label':'Minutos comprometidos','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':round(percent),'aria-valuetext':f"{used} de {x['total']} minutos comprometidos"}),
                         html.Div(f"Comprometidos: {used}/{x['total']} min",className='prisma-shift-used'),
-                        html.Div(f"Intervención {x['trabajo']} · Traslado {x['traslado']} · Margen {x['margen']} min",className='prisma-shift-breakdown'),
+                        html.Div(f"Intervención {x['trabajo']} · Traslado {x['traslado']} · Margen {x['margen']} · Espera {x['espera']} min",className='prisma-shift-breakdown'),
                         html.Div(etiqueta_capacidad,className='prisma-shift-warning') if etiqueta_capacidad else None,
+                        html.Div(x['motivo_ruta'],className='prisma-shift-note') if x['motivo_ruta'] else None,
+                        html.Small('Orden estimado: Base → ' + ' → '.join(next((v['nombre_completo'] for v in rows if v['id_cliente']==k),k) for k in x['orden']) + ' → Base',className='solar-nota-auxiliar') if not solo_consulta and x['orden'] and x['ruta_factible'] else None,
                         html.Div(x['motivo_bloqueo'],className='prisma-shift-note') if x['motivo_bloqueo'] else None,
-                        html.Div(aviso,className='prisma-shift-note') if aviso else None,
+                        html.Div(aviso,className='prisma-shift-note') if aviso and (not solo_consulta or temporal not in ('Finalizada', 'Bloqueada')) else None,
                         html.Div(f'{pendientes} visita(s) pendiente(s) de registrar resultado',className='prisma-shift-pending') if pendientes else None,
                         html.Div(f'Sobrecarga estimada: {exceso} min. Revisar compromisos; no se cancelan automáticamente.',className='prisma-shift-warning') if exceso else None,
                     ],className='prisma-shift-summary',**{'data-capacity-level':nivel}),
@@ -131,11 +133,11 @@ def detalle_jornada(fecha, scope='modal', *, solo_consulta=False):
             html.Div([fila_visita(con,v,scope,solo_consulta=solo_consulta) for v in cancelled],className='prisma-history-body'),
         ],className='prisma-day-history')] if cancelled else []
     return [html.Div([
-        html.Small(f'Hora de Chile: {fecha_visible(t)} · {t:%H:%M}' if modo_reloj()=='real' else f'Fecha de demostración: {fecha_visible(hoy())} (sin reloj intradiario real)',className='prisma-day-clock'),
+        html.Small(f'Hora de Chile: {fecha_visible(t)} · {t:%H:%M}' if modo_reloj()=='real' else f'Fecha de demostración: {fecha_visible(hoy())} (sin reloj intradiario real)',className='prisma-day-clock') if not solo_consulta else None,
         html.Div(cards,className='agenda-shifts'),
         *history,
-        html.Small('La capacidad es estimada e incluye intervención, traslados y margen. Se valida cada propuesta según su duración y comuna.',className='prisma-day-footnote'),
-    ],className='prisma-day-detail')]
+        html.Small('Capacidad estimada: incluye intervención, traslados, margen y esperas cuando corresponden.' if solo_consulta else 'La capacidad es estimada e incluye intervención, traslados y margen. Se valida cada propuesta según su duración, coordenadas y horas comprometidas. No representa rutas viales reales.',className='prisma-day-footnote'),
+    ],className='prisma-day-detail' + (' solar-consulta-dia' if solo_consulta else ''))]
 
 
 def day_rows(d):

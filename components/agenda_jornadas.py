@@ -746,8 +746,10 @@ def modal_jornada(context):
             cid = None if first == "day" else first
             d = parts[1] if len(parts) > 1 else d
             j = parts[2] if len(parts) > 2 and parts[2] in VENTANAS else "Mañana"
-        conservar_jornada = kind == "reschedule" or (kind == "schedule" and len(parts) > 2)
-        fecha_explicita = kind == "reschedule" or (kind == "schedule" and len(parts) > 1)
+        # Una fecha/jornada elegida desde el calendario, o una visita vigente,
+        # constituye una selección explícita: se muestra la recomendación sin sustituirla.
+        conservar_jornada = kind == "reschedule" or (kind == "schedule" and len(parts) > 1)
+        fecha_base, jornada_base = d, j
         if cid:
             with connection() as con:
                 preparar_esquema(con)
@@ -760,7 +762,7 @@ def modal_jornada(context):
                 cliente = get_client(cid, con)
                 estimate = duracion_cliente(cliente)
                 if not pending and not conservar_jornada:
-                    opcion = sugerir_jornada(con, cliente, d, estimate, j, dias=0 if fecha_explicita else 14)
+                    opcion = sugerir_jornada(con, cliente, d, estimate, j, dias=14, motivo=motive)
                     if opcion:
                         d, j = opcion
                     elif j not in jornadas_preferidas(cliente):
@@ -794,7 +796,7 @@ def modal_jornada(context):
             estimate = None
         duracion = old["duracion_min"] if old else estimate
         with connection() as con:
-            preferencias = bloque_preferencias(con, cid, d, j, duracion, first if old else None, conservar_jornada)
+            preferencias = bloque_preferencias(con, cid, d, j, duracion, first if old else None, conservar_jornada, fecha_base=fecha_base, jornada_base=jornada_base, motivo=motive)
         programacion = []
         if old:
             from components.calendario import visitas_dia, texto_ventana
@@ -802,24 +804,19 @@ def modal_jornada(context):
                 vigente = next((v for v in visitas_dia(con, to_date(old["fecha"])) if v["id_visita"] == first), None)
                 horario_vigente = texto_ventana(con, vigente) if vigente else str(old["hora"])
             programacion = [html.Div([
-                html.H6("Programación vigente", className="solar-op-heading"),
+                html.Div([html.Strong("Programación vigente"), html.Small(first, className="solar-nota-auxiliar")], className="solar-op-heading solar-propuesta-vigente-head"),
                 html.Div([
                     html.Div([html.Small("Fecha"), html.Strong(f"{fecha_visible(old['fecha'])}")]),
                     html.Div([html.Small("Jornada / horario"), html.Strong(horario_vigente)]),
                     html.Div([html.Small("Duración estimada"), html.Strong(f"{old['duracion_min']} min")]),
                 ], className="solar-op-metrics"),
-                html.Small(first, className="muted solar-op-explain"),
-            ], className="solar-op-panel")]
+            ], className="solar-op-panel solar-propuesta-vigente")]
         return ("Reagendar visita" if old else "Proponer ventana de atención"), [
             *programacion,
-            field(
-                "jp-cliente",
-                "Cliente",
-                cid,
-                options=client_options(),
-                searchable=True,
-                disabled=bool(aids or old),
-            ),
+            html.Div([
+                field("jp-cliente", "Cliente", cid, options=client_options(), searchable=True, disabled=bool(aids or old)),
+                field("j-canal", "Canal", channel, options=options(["WhatsApp", "Correo", "Teléfono"]), searchable=False),
+            ], className="solar-propuesta-cliente-canal"),
             html.H6("Nueva propuesta de atención" if old else "Planificación de la visita", className="solar-op-section"),
             html.Div([field("jp-fecha", "Fecha propuesta de visita", d, "date"),
             jf(name="jp-jornada", value=j, fecha=d),
@@ -835,13 +832,6 @@ def modal_jornada(context):
             html.Div(field("j-motivo-original", "", motive), style={"display":"none"}),
             *preferencias,
             campo_excepcion(),
-            field(
-                "j-canal",
-                "Canal",
-                channel,
-                options=options(["WhatsApp", "Correo", "Teléfono"]),
-                searchable=False,
-            ),
             html.P(
                 "Se comunicará una ventana, no una hora exacta. Guardar crea una solicitud pendiente; no envía mensajes reales ni reserva capacidad.",
                 className="solar-nota-auxiliar",
