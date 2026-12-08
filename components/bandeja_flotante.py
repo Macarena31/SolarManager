@@ -35,8 +35,7 @@ def widget_notificaciones():
             dcc.RadioItems(id='notif-filtro',options=[{'label':'No leídas','value':'no-leidas'},{'label':'Leídas','value':'leidas'},{'label':'Historial','value':'historial'}],value='no-leidas',inline=True,className='notif-filtro'),
             html.Div([html.Button('Marcar todas como leídas',id='notif-leer-todas',n_clicks=0,type='button',className='notif-link'), html.Button('Restablecer posición',id='notif-restablecer',type='button',className='notif-link')],className='notif-acciones'),
             html.Div(id='notif-estado',className='notif-estado',role='status'),
-            html.Div(id='notif-lista',className='notif-lista'),
-            html.Div('Las leídas pasan al historial a las 24 h. Archivar no resuelve un problema ni modifica una visita.',className='notif-pie')],id='notif-panel',hidden=True,role='region',**{'aria-label':'Bandeja de notificaciones'})
+            html.Div(id='notif-lista',className='notif-lista')],id='notif-panel',hidden=True,role='region',**{'aria-label':'Bandeja de notificaciones'})
     ],id='notif-flotante')
 
 

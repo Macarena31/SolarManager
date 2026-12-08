@@ -115,7 +115,7 @@ def _sincronizar_vivo(con, ahora, diarias):
                  f'Cinco minutos de potencia inferior a la referencia ({100-perdida:g}% de la esperada), con irradiancia suficiente.')
         publicar(con,clave=f'vivo:{iid}:{tipo}:{stamp}',categoria='vivo',cid=rs[-1]['id_cliente'],titulo=tipo,
             detalle=detalle,instante=ahora,referencia=iid,severidad='warning' if tipo=='Bajo rendimiento' else 'danger')
-    return 'Señales en vivo: 5 minutos consecutivos. No sustituyen al detector diario.'
+    return 'Señales en vivo: 5 min seguidos. No reemplazan al detector diario.'
 
 
 def actualizar_bandeja(con, instante=None):

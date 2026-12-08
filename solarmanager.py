@@ -92,6 +92,7 @@ from components.cartera_clientes import (
     registrar_callbacks_pagina as registrar_cartera_clientes,
 )
 from components.modales import registrar_callbacks_pagina as registrar_modales
+from components.mi_trabajo import acceso_mi_trabajo, panel_mi_trabajo, registrar_mi_trabajo
 
 PAGES = {
     "Inicio": page_home,
@@ -117,6 +118,7 @@ registrar_solicitudes(app)
 registrar_recomendaciones(app)
 registrar_cartera_clientes(app)
 registrar_modales(app)
+registrar_mi_trabajo(app)
 
 app.layout = html.Div(
     [
@@ -152,6 +154,7 @@ app.layout = html.Div(
                                 inputClassName="nav-radio",
                                 labelClassName="nav-label",
                             ),
+                            acceso_mi_trabajo(),
                             html.Div(
                                 [html.Button([html.Span("?", className="prisma-help-icon", **{"aria-hidden": "true"}), html.Span("Centro de ayuda", className="orbita-nav-text")], id="prisma-help-toggle", type="button", title="Centro de ayuda", **{"aria-label": "Centro de ayuda", "aria-haspopup": "dialog"}), html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Proyecto académico · UV", className="solar-scenario")], className="sidebar-foot"
                             ),
@@ -221,6 +224,7 @@ app.layout = html.Div(
             ],
             className="g-0",
         ),
+        panel_mi_trabajo(),
         dbc.Modal(
             [
                 dbc.ModalHeader(

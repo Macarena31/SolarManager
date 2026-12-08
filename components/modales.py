@@ -134,7 +134,9 @@ def nav_back(cid):
     )
 
 
-def client_modal(cid):
+def client_modal(cid, tab="propiedad"):
+    from services.mi_trabajo import TABS
+    tab = tab if tab in TABS else "propiedad"
     c = cartera(cid, include_loss=False)
     if c.empty:
         raise ValueError("Cliente no encontrado.")
@@ -188,7 +190,7 @@ def client_modal(cid):
             ]
         ],
         id={"type": "client-tabs", "cid": cid},
-        active_tab="propiedad",
+        active_tab=tab,
         className="client-executive-tabs",
     )
     return [html.Div([
@@ -208,7 +210,7 @@ def client_modal(cid):
         tabs,
         dcc.Loading(
             html.Div(
-                client_tab(cid, "propiedad", r=r),
+                client_tab(cid, tab, r=r),
                 id={"type": "client-tab-content", "cid": cid},
                 className="client-executive-content",
             )
@@ -551,7 +553,7 @@ def render_modal_content(context):
     if kind == "map-location":
         return "Ubicación de la instalación", mapa_individual(first)
     if kind == "client":
-        return get_client(first)["nombre_completo"], client_modal(first)
+        return get_client(first)["nombre_completo"], client_modal(first, context.get("client_tab", "propiedad"))
     if kind == "registrar-instalacion":
         with connection() as con:
             clientes = con.execute("SELECT id_cliente,nombre_completo,id_instalacion,comuna FROM clientes WHERE COALESCE(estado_cliente,'Activo')<>'Inactivo' ORDER BY nombre_completo").fetchall()
@@ -1205,6 +1207,8 @@ def registrar_callbacks_pagina(app):
         State({"type": "date-field", "name": ALL}, "date"),
         State("modal-context", "data"),
         State("revision", "data"),
+        State({"type": "client-tabs", "cid": ALL}, "id"),
+        State({"type": "client-tabs", "cid": ALL}, "active_tab"),
         prevent_initial_call=True,
     )
     def modal_actions(
@@ -1219,8 +1223,17 @@ def registrar_callbacks_pagina(app):
         date_values,
         context,
         rev,
+        client_tab_ids,
+        client_tab_values,
     ):
         trigger = ctx.triggered_id
+        if context and context.get("kind") == "client":
+            from services.mi_trabajo import TABS
+            cid = context["key"].split("|")[0]
+            tab = next((v for ident,v in zip(client_tab_ids or [],client_tab_values or [])
+                        if ident.get("cid")==cid and v in TABS),None)
+            if tab:
+                context = {**context,"client_tab":tab}
         if trigger == "close-modal-all":
             return (None, no_update, "") if close_all_clicks else (no_update,) * 3
         if trigger == "close-modal":
@@ -1273,6 +1286,9 @@ def registrar_callbacks_pagina(app):
                     kind,key="respuesta-jornada",str(pending[0])
                 elif len(visitas)==1:
                     kind,key="visita-detalle",str(visitas[0]['id_visita'])
+            if kind == "client" and len(parts) == 3 and parts[1] == "mi-trabajo":
+                from services.mi_trabajo import TABS
+                return {"kind":"client","key":first,"client_tab":parts[2] if parts[2] in TABS else "propiedad","parent":context}, no_update, ""
             ancestor = context
             while ancestor:
                 if ancestor.get('kind') == kind and ancestor.get('key') == key:

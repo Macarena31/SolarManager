@@ -92,7 +92,7 @@ La interfaz llama a los servicios, que aplican las reglas y persisten los result
 | `calendario.py` | Calendario, detalle de jornadas y visitas. |
 | `formulario_intervencion.py` | Registro de trabajos, resultados y opciones técnicas. |
 | `vista_pauta_tecnica.py` | Vista y rutas de descarga de pauta técnica. |
-| `mapas.py` | Mapas y navegación geográfica. |
+| `mapas.py` | Visor vectorial MapLibre GL JS + OpenFreeMap, agrupación de instalaciones, filtros y navegación geográfica. |
 | `bandeja_flotante.py` | Bandeja de notificaciones y callbacks correspondientes. |
 | `modales.py` | Fichas, diálogos y acciones compartidas. |
 | `comunes.py` | Componentes y enlaces reutilizables. |
@@ -190,7 +190,7 @@ Para eliminar la credencial local: `python configurar_gmail.py --eliminar`. Esto
 
 | Archivo | Uso |
 |---|---|
-| `recursos_locales.py` | Descarga local opcional de Bootstrap, Leaflet y jQuery. Las teselas cartográficas pueden seguir requiriendo Internet. |
+| `recursos_locales.py` | Descarga local opcional de Bootstrap, Leaflet y jQuery. La cartografía vectorial de OpenFreeMap y la descarga inicial de MapLibre requieren Internet; la vista alternativa de coordenadas y la optimización geográfica no. |
 | `geocodificar.py` | Geocodificación de ubicaciones y preparación de direcciones; revisar antes de ejecutar, pues puede modificar datos. |
 | `evaluar_detector.py` | Comparación retrospectiva de criterios de detección contra incidentes sintéticos; no es una validación independiente de desempeño real. |
 | `reloj_operativo.py` | Arranque de demostración con fecha controlada. No retrocede una base ya avanzada; usar una copia para repetir escenarios. |
@@ -259,3 +259,7 @@ Pendientes acordados:
 - Simplificar el identificador visible en el asunto del correo sin perder trazabilidad; completar el pulido visual y la presentación.
 
 Actualizar este README cuando cambien rutas, reglas o responsabilidades. El código es la fuente de verdad para los parámetros y el comportamiento efectivo.
+
+### Visualización cartográfica
+
+El visor general e individual utiliza MapLibre GL JS (5.24.0) y los estilos Liberty y Dark de OpenFreeMap, sin token ni cuenta. Conserva la búsqueda de direcciones Photon/OpenStreetMap y la comprobación externa de la ubicación antes del alta. Las instalaciones y sus datos se dibujan localmente en el navegador; la cartografía se solicita al proveedor público. El marcador de la base operativa corresponde al punto ficticio configurado en `services/optimizacion_geografica.py`; no es GPS. Si falla Internet o WebGL, se conserva la vista de coordenadas del mapa general. No hay servicios de rutas ni cambios al modelo matemático.
