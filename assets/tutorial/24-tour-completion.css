@@ -1,0 +1,23 @@
+/* Prisma Solar · cierre y progreso de capacitación. No modifica las tarjetas del recorrido. */
+#prisma-tour-layer .pt-panel.pt-complete {
+  width:min(390px,calc(100% - 28px)); max-height:calc(100% - 28px);
+  left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);
+  padding:22px 24px 18px;border-radius:16px;text-align:center;overflow:auto;
+  animation:pt-fade .25s ease both;
+}
+#prisma-tour-layer .pt-complete .pt-eyebrow {text-align:left;padding-right:27px;font-size:10px;}
+#prisma-tour-layer .pt-complete-seal {display:grid;place-items:center;width:52px;height:52px;margin:16px auto 12px;border-radius:50%;background:#e2e9da;color:#42664c;font-size:30px;font-weight:600;line-height:1;}
+#prisma-tour-layer .pt-complete h2 {margin:0 0 8px;font-size:23px;line-height:1.2;}
+#prisma-tour-layer .pt-complete-course {font-size:14px;font-weight:650;color:var(--pt-ink);}
+#prisma-tour-layer .pt-complete-message {font-size:14px;line-height:1.5;margin:12px 0 17px;color:var(--pt-muted);}
+#prisma-tour-layer .pt-complete-count {font-size:11px;color:var(--pt-muted);margin:5px 0 14px;}
+#prisma-tour-layer .pt-complete-actions {display:grid;gap:7px;margin-top:12px;}
+#prisma-tour-layer .pt-complete-actions button {width:100%;min-height:36px;white-space:normal;}
+#prisma-tour-layer .pt-complete-secondary {border:1px solid var(--pt-line);color:var(--pt-action);}
+#prisma-tour-layer .pt-complete-repeat {font-size:12px;color:var(--pt-muted);}
+#prisma-tour-layer .pt-help-completion {margin:0 0 10px;}
+#prisma-tour-layer .pt-help-completion p {font-size:12px;margin:0 0 6px;color:var(--pt-muted);}
+#prisma-tour-layer .pt-help-meter {height:3px;background:var(--pt-line);border-radius:6px;overflow:hidden;}
+#prisma-tour-layer .pt-help-meter span {height:100%;display:block;background:#52745c;border-radius:6px;}
+#prisma-tour-layer .pt-help-body .pt-help-done > span:last-child:not([hidden]) {color:#e0edcf;font-size:17px;font-weight:700;}
+@media(prefers-reduced-motion:reduce){#prisma-tour-layer .pt-panel.pt-complete{animation:none!important;}}

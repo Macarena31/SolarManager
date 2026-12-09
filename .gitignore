@@ -16,7 +16,14 @@ __pycache__/
 .jupyter_cache/
 *_cache/
 *_files/
+# Documentos HTML generados
 ingenieria_datos/*.html
+
+# Documentacion academica incluida en la entrega
+!ingenieria_datos/01_analisis_exploratorio.html
+!ingenieria_datos/02_caracterizacion_tecnica.html
+!ingenieria_datos/03_generacion_instalaciones.html
+!ingenieria_datos/optimizacion_agenda.html
 
 # Configuracion local del editor y del sistema
 .positron/
@@ -53,9 +60,6 @@ desktop.ini
 
 # Datos sinteticos, scripts y archivos QMD
 # Se incluyen en Git.
-
-# Recursos web descargados localmente
-/recursos_web/
 
 # Archivos temporales de geocodificacion
 /ingenieria_datos/datos_sinteticos/cache_calles.tmp

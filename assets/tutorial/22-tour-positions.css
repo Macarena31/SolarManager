@@ -1,0 +1,249 @@
+/* Prisma Solar — ajustes aprobados del editor, incluidos scroll y flechas.
+   Los ajustes locales tienen prioridad. */
+
+@media (min-width: 1200px) and (max-width: 1599px) {
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="2"] {
+    --pt-edit-x: 100;
+    --pt-edit-y: 100;
+    --pt-edit-width: 24.64;
+    --pt-edit-height: 47.64;
+    --pt-edit-fixed-height: 1;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="3"] {
+    --pt-edit-x: 40.29;
+    --pt-edit-y: 97.07;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="4"] {
+    --pt-edit-x: 33.18;
+    --pt-edit-y: 85.97;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-arrow: off;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="5"] {
+    --pt-edit-x: 97.68;
+    --pt-edit-y: 87.09;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="6"] {
+    --pt-edit-x: 99.85;
+    --pt-edit-y: 98.72;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="7"] {
+    --pt-edit-x: 100;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-arrow: auto;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="8"] {
+    --pt-edit-x: 87.8;
+    --pt-edit-y: 24.9;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="step"][data-tour-step="9"] {
+    --pt-edit-x: 10.25;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="jornada"][data-tour-step="1"] {
+    --pt-edit-arrow: off;
+  }
+  #prisma-tour-layer[data-tour-route="jornada"][data-tour-step="2"] {
+    --pt-edit-x: 9.95;
+    --pt-edit-y: 21.96;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-arrow: off;
+  }
+  #prisma-tour-layer[data-tour-route="jornada"][data-tour-step="3"] {
+    --pt-edit-x: 76.69;
+    --pt-edit-y: 100;
+    --pt-edit-width: 53.13;
+    --pt-edit-height: 31;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-arrow: off;
+  }
+  #prisma-tour-layer[data-tour-route="registro"][data-tour-step="4"] {
+    --pt-edit-x: 96.74;
+    --pt-edit-y: 100;
+    --pt-edit-width: 39.01;
+    --pt-edit-height: 41.91;
+    --pt-edit-fixed-height: 1;
+  }
+  #prisma-tour-layer[data-tour-route="coordinar"][data-tour-step="1"] {
+    --pt-edit-x: 52.08;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="coordinar"][data-tour-step="4"] {
+    --pt-edit-x: 52.98;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="avisos"][data-tour-step="1"] {
+    --pt-edit-x: 99.78;
+    --pt-edit-y: 28.32;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="avisos"][data-tour-step="3"] {
+    --pt-edit-x: 49.98;
+    --pt-edit-y: 58.7;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="avisos"][data-tour-step="4"] {
+    --pt-edit-x: 49.76;
+    --pt-edit-y: 58.41;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="avisos"][data-tour-step="5"] {
+    --pt-edit-x: 49.72;
+    --pt-edit-y: 53.33;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="avisos"][data-tour-step="6"] {
+    --pt-edit-x: 79.91;
+    --pt-edit-y: 60.52;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="2"] {
+    --pt-edit-x: 32.59;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-scroll-page: 48.48;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="4"] {
+    --pt-edit-x: 91.27;
+    --pt-edit-y: 0;
+    --pt-edit-width: 53.13;
+    --pt-edit-height: 34.3;
+    --pt-edit-fixed-height: 1;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="5"] {
+    --pt-edit-x: 98.99;
+    --pt-edit-y: 100;
+    --pt-edit-width: 24.53;
+    --pt-edit-height: 49.02;
+    --pt-edit-fixed-height: 1;
+    --pt-edit-scroll-page: 0;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="6"] {
+    --pt-edit-x: 42.48;
+    --pt-edit-y: 35.03;
+    --pt-edit-width: 40.88;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="7"] {
+    --pt-edit-x: 95.99;
+    --pt-edit-y: 0;
+    --pt-edit-width: 40.42;
+    --pt-edit-height: 39.4;
+    --pt-edit-fixed-height: 1;
+    --pt-edit-scroll-page: 39.12;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="energia"][data-tour-step="8"] {
+    --pt-edit-x: 60.04;
+    --pt-edit-y: 0;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-scroll-page: 100;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="detector"][data-tour-step="1"] {
+    --pt-edit-scroll-page: 0;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="detector"][data-tour-step="2"] {
+    --pt-edit-x: 98.32;
+    --pt-edit-y: 100;
+    --pt-edit-width: 27.34;
+    --pt-edit-height: 65;
+    --pt-edit-fixed-height: 0;
+    --pt-edit-scroll-page: 0;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="detector"][data-tour-step="3"] {
+    --pt-edit-scroll-page: 0;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="detector"][data-tour-step="4"] {
+    --pt-edit-scroll-page: 41.03;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+  #prisma-tour-layer[data-tour-route="detector"][data-tour-step="6"] {
+    --pt-edit-scroll-page: 69.21;
+    --pt-edit-scroll-main: initial;
+    --pt-edit-scroll-modal: initial;
+    --pt-edit-scroll-agenda: initial;
+    --pt-edit-scroll-avisos: initial;
+    --pt-edit-scroll-trabajo: initial;
+  }
+}

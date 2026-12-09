@@ -1,0 +1,79 @@
+/* Editor de posiciones: solo visible con tourdebug=1. */
+#prisma-tour-layer .pt-layout-editor {width:min(310px,calc(100% - 16px));}
+#prisma-tour-layer .pt-layout-editor.pt-editor-right {left:auto;right:8px;}
+#prisma-tour-layer .pt-layout-editor .pt-dev-body {max-height:min(64vh,520px);}
+#prisma-tour-layer .pt-editor-status {white-space:pre-line;font-size:11px;line-height:1.45;color:#f4d697;margin-bottom:8px;}
+#prisma-tour-layer .pt-editor-field {display:block;margin:5px 0;color:#eef5fb;font-size:12px;}
+#prisma-tour-layer .pt-editor-field-line {display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center;gap:8px;}
+#prisma-tour-layer .pt-editor-field input {width:100%;min-width:0;accent-color:#e7b247;}
+#prisma-tour-layer .pt-editor-field output {text-align:right;font-variant-numeric:tabular-nums;}
+#prisma-tour-layer .pt-editor-hint {font-size:11px;color:#c9d8e3;margin:8px 0;}
+#prisma-tour-layer .pt-editor-check {display:flex;align-items:center;gap:6px;font-size:11px;margin:7px 0;}
+#prisma-tour-layer .pt-editor-check input {accent-color:#e7b247;}
+#prisma-tour-layer .pt-editor-actions {display:flex;flex-wrap:wrap;gap:3px;}
+#prisma-tour-layer .pt-layout-editor .pt-editor-actions button {margin:0;}
+#prisma-tour-layer[data-tour-editing] .pt-step:not(.pt-loading) .pt-step-header {cursor:grab;touch-action:none;}
+#prisma-tour-layer .pt-panel.pt-editor-dragging {transition:none!important;cursor:grabbing;user-select:none;}
+#prisma-tour-layer .pt-panel.pt-editor-dragging .pt-step-header {cursor:grabbing;}
+
+#prisma-tour-layer .pt-editor-arrow-field {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;}
+#prisma-tour-layer .pt-editor-arrow-field select {font:inherit;color:#eef5fb;background:#253b50;border:1px solid #7891aa;border-radius:6px;padding:5px 8px;max-width:150px;}
+
+/* Editor visual ampliado. Solo afecta la capa del tutorial. */
+#prisma-tour-layer .pt-author-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0;}
+#prisma-tour-layer .pt-author-tabs button{margin:0;white-space:nowrap;}
+#prisma-tour-layer .pt-author-tabs button[aria-pressed=true]{background:#efd199;color:#192c40;border-color:#efd199;font-weight:700;}
+#prisma-tour-layer .pt-author-pane[hidden]{display:none!important;}
+#prisma-tour-layer .pt-author-focus-list{display:grid;gap:5px;max-height:32vh;overflow:auto;padding-right:2px;}
+#prisma-tour-layer .pt-author-focus-row{border:1px solid #526885;border-radius:6px;padding:6px 8px;}
+#prisma-tour-layer .pt-author-focus-head{display:flex;align-items:center;justify-content:space-between;gap:5px;overflow-wrap:anywhere;}
+#prisma-tour-layer .pt-author-focus-head button{margin:0;min-height:24px;padding:0 7px;flex:none;font-size:16px;}
+#prisma-tour-layer .pt-author-focus-row select,#prisma-tour-layer .pt-author-text-label input,#prisma-tour-layer .pt-author-text-label textarea{font:inherit;width:100%;color:#eef5fb;background:#253b50;border:1px solid #7891aa;border-radius:5px;padding:6px;margin-top:5px;}
+#prisma-tour-layer .pt-author-text-label{display:block;margin:8px 0;}
+#prisma-tour-layer .pt-author-text-label textarea{resize:vertical;min-height:64px;max-height:35vh;}
+#prisma-tour-layer .pt-author-footer{display:flex;flex-wrap:wrap;gap:3px;border-top:1px solid #526885;padding-top:6px;margin-top:8px;}
+#prisma-tour-layer .pt-author-footer button{margin:0;}
+#prisma-tour-layer .pt-author-footer button:disabled{opacity:.45;cursor:default;}
+#prisma-tour-layer .pt-author-pick{position:absolute;inset:0;z-index:20;cursor:crosshair;touch-action:none;pointer-events:auto;outline:none;}
+#prisma-tour-layer .pt-author-pick-message{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);width:max-content;background:#192c40;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;pointer-events:none;text-align:center;}
+#prisma-tour-layer .pt-author-pick-outline{position:absolute;border:2px dashed #d99a2b;background:#f4d69726;box-shadow:0 0 0 1px #fff;pointer-events:none;}
+#prisma-tour-layer.pt-author-picking .pt-panel,#prisma-tour-layer.pt-author-picking .pt-context-arrow,#prisma-tour-layer.pt-author-picking .pt-dev-controls,#prisma-tour-layer.pt-author-picking .pt-debug-report{visibility:hidden;pointer-events:none;}
+
+/* Edición directa de los focos existentes. Los tiradores solo aparecen en modo edición. */
+#prisma-tour-layer .pt-author-focus-head .pt-author-focus-name{flex:1;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:3px 5px;color:#f4d697;cursor:pointer;}
+#prisma-tour-layer .pt-author-focus-name:hover{text-decoration:underline;}
+#prisma-tour-layer .pt-author-edit{cursor:default;}
+#prisma-tour-layer .pt-author-edit-toolbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);width:max-content;border-radius:8px;background:#192c40;color:#fff;padding:8px 12px;font:12px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px #0003;}
+#prisma-tour-layer .pt-author-edit-toolbar button{background:#efd199;color:#192c40;border:1px solid #efd199;border-radius:6px;padding:5px 9px;font:600 12px system-ui,sans-serif;white-space:nowrap;cursor:pointer;}
+#prisma-tour-layer .pt-author-edit-canvas{position:absolute;inset:0;pointer-events:none;}
+#prisma-tour-layer .pt-author-edit-box{position:absolute;border:1px dashed #d99a2b;cursor:move;pointer-events:auto;box-sizing:border-box;}
+#prisma-tour-layer .pt-author-edit-box[data-role=protected]{border-color:#00a8d2;}
+#prisma-tour-layer .pt-author-edit-box:hover{outline:2px solid #dc287e;}
+#prisma-tour-layer .pt-author-edit-number{position:absolute;top:3px;left:3px;padding:1px 5px;background:#192c40;color:#fff;border-radius:4px;font:600 11px/1.4 system-ui,sans-serif;pointer-events:none;}
+#prisma-tour-layer .pt-author-edit-selected{position:absolute;z-index:3;border:2px solid #dc287e;box-sizing:border-box;cursor:move;touch-action:none;}
+#prisma-tour-layer .pt-author-edit-selected[hidden]{display:none!important;}
+#prisma-tour-layer .pt-author-handle{position:absolute;width:12px;height:12px;border:2px solid #dc287e;border-radius:2px;background:#fff;transform:translate(-50%,-50%);touch-action:none;}
+#prisma-tour-layer .pt-author-handle[data-handle=nw]{left:0;top:0;cursor:nwse-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=n]{left:50%;top:0;cursor:ns-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=ne]{left:100%;top:0;cursor:nesw-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=e]{left:100%;top:50%;cursor:ew-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=se]{left:100%;top:100%;cursor:nwse-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=s]{left:50%;top:100%;cursor:ns-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=sw]{left:0;top:100%;cursor:nesw-resize;}
+#prisma-tour-layer .pt-author-handle[data-handle=w]{left:0;top:50%;cursor:ew-resize;}
+#prisma-tour-layer.pt-author-editing-foci .pt-debug-report,#prisma-tour-layer.pt-author-editing-foci .pt-debug-geometry{visibility:hidden;}
+#prisma-tour-layer.pt-author-focus-dragging .pt-hole,#prisma-tour-layer.pt-author-focus-dragging .pt-outline{transition:none!important;}
+
+/* Manipulación directa de la tarjeta. Tiradores externos, nunca visibles durante el tour normal. */
+#prisma-tour-layer .pt-card-resize-frame{position:absolute;z-index:7;pointer-events:none;box-sizing:border-box;}
+#prisma-tour-layer .pt-card-grip{position:absolute;display:block;pointer-events:auto;touch-action:none;background:#fff8eb;border:1.5px solid #34507f;border-radius:3px;box-shadow:0 1px 3px #192c4030;}
+#prisma-tour-layer .pt-card-grip[data-edge=e]{width:8px;height:32px;right:-4px;top:calc(50% - 16px);cursor:ew-resize;}
+#prisma-tour-layer .pt-card-grip[data-edge=s]{width:32px;height:8px;bottom:-4px;left:calc(50% - 16px);cursor:ns-resize;}
+#prisma-tour-layer .pt-card-grip[data-edge=se]{width:13px;height:13px;bottom:-5px;right:-5px;cursor:nwse-resize;}
+#prisma-tour-layer.pt-author-picking .pt-card-resize-frame,#prisma-tour-layer:not([data-tour-editing]) .pt-card-resize-frame{display:none!important;}
+#prisma-tour-layer.pt-card-dragging .pt-context-arrow{transition:none!important;}
+
+/* Ajuste de scroll: el árbol operativo sigue inerte. */
+#prisma-tour-layer .pt-editor-scroll{border-top:1px solid #526885;padding-top:8px;margin-top:7px;display:grid;gap:6px;}
+#prisma-tour-layer.pt-scroll-editing{cursor:ns-resize;}
+#prisma-tour-layer.pt-scroll-editing .pt-panel,#prisma-tour-layer.pt-scroll-editing .pt-dev-controls{cursor:auto;}

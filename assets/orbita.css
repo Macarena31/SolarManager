@@ -370,3 +370,37 @@
         display: none;
     }
 }
+
+/* PRISMA SOLAR · Desplazamiento discreto */
+
+/* Menú lateral: desplazamiento sin barra visible */
+.app-shell .sidebar {
+    scrollbar-width: none;
+}
+
+.app-shell .sidebar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Página principal: barra fina y discreta */
+html {
+    scrollbar-width: thin;
+    scrollbar-color: #82949d60 transparent;
+}
+
+html::-webkit-scrollbar {
+    width: 6px;
+}
+
+html::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+html::-webkit-scrollbar-thumb {
+    background: #82949d60;
+    border-radius: 10px;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+    background: #82949db0;
+}

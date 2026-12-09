@@ -1,0 +1,197 @@
+/* PRISMA SOLAR · Pulido visual 02 · Superficies y profundidad
+   Capa independiente y reversible. Compatible con Pulido visual 01.
+   No modifica tamaños, posiciones, colores de estado ni lógica. */
+:root {
+    --prisma-depth-card: 0 1px 2px rgb(36 58 84 / 5%), 0 5px 16px rgb(36 58 84 / 7%);
+    --prisma-depth-float: 0 2px 8px rgb(36 58 84 / 8%), 0 16px 44px rgb(36 58 84 / 17%);
+    --prisma-depth-edge: inset 0 1px 0 rgb(255 255 255 / 85%);
+    --prisma-glass-opacity: 96%;
+    --prisma-glass-blur: 12px;
+    --prisma-kpi-hover-shadow: 0 2px 5px rgb(36 58 84 / 7%), 0 8px 22px rgb(36 58 84 / 13%);
+}
+:root[data-solar-mode="dark"] {
+    --prisma-depth-card: 0 1px 2px rgb(0 0 0 / 15%), 0 5px 16px rgb(0 0 0 / 18%);
+    --prisma-depth-float: 0 2px 8px rgb(0 0 0 / 20%), 0 16px 44px rgb(0 0 0 / 38%);
+    --prisma-depth-edge: inset 0 1px 0 rgb(255 255 255 / 6%);
+    --prisma-kpi-hover-shadow: 0 2px 5px rgb(0 0 0 / 18%), 0 8px 22px rgb(0 0 0 / 30%);
+}
+
+/* Primer nivel: tarjetas de Inicio, sin alterar franjas de estado. */
+#page-body .home-page .panel {
+    box-shadow: var(--prisma-depth-card);
+    border-radius: 12px;
+}
+/* Conserva la microinteracción de la etapa anterior. */
+@media (prefers-reduced-motion: no-preference) {
+    #page-body .home-page .home-kpi:focus-within {
+        box-shadow: var(--prisma-kpi-hover-shadow);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        #page-body .home-page .home-kpi:has(:is(button, a):hover) {
+            box-shadow: var(--prisma-kpi-hover-shadow);
+        }
+    }
+}
+
+/* Segundo nivel: superficies flotantes, sin alterar posición o arrastre. */
+#mi-trabajo-panel, #notif-panel {
+    border-radius: 16px;
+    box-shadow: var(--prisma-depth-edge), var(--prisma-depth-float);
+}
+#notif-toast {
+    box-shadow: var(--prisma-depth-edge), var(--prisma-depth-float);
+}
+
+/* Cristal muy moderado, solo en Mi trabajo. Notificaciones conserva
+   su fondo opaco y uniforme, incluyendo los 25 px inferiores. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    #mi-trabajo-panel {
+        background-color: color-mix(in srgb, var(--solar-surface) var(--prisma-glass-opacity), transparent);
+        -webkit-backdrop-filter: blur(var(--prisma-glass-blur));
+        backdrop-filter: blur(var(--prisma-glass-blur));
+    }
+}
+/* Respeta las preferencias de accesibilidad. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    #mi-trabajo-panel {
+        background-color: var(--solar-surface);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+@media (forced-colors: active) {
+    #page-body .home-page .panel, #mi-trabajo-panel, #notif-panel, #notif-toast {
+        box-shadow: none;
+    }
+}
+
+/* PRISMA SOLAR · Pulido visual 02 ampliado
+   Estados de Clientes, calendario y tarjetas técnicas.
+   Solo CSS: mantiene textos, estados, dimensiones y acciones originales. */
+
+/* Clientes: etiqueta textual compacta, sin punto ni borde visible.
+   Cada estado conserva una línea independiente, incluso si hay varias alertas. */
+.client-directory .table .client-state-dot { display: none; }
+.client-directory .table .client-state {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    background-color: transparent;
+    background-color: color-mix(in srgb, currentColor 7%, transparent);
+}
+.client-directory .table .client-state + .client-state { margin-top: 3px; }
+:root[data-solar-mode="dark"] .client-directory .table .client-state {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Profundidad compartida: solo tarjetas existentes. Sin transformar ni
+   desplazar controles, sin sombras en filas de tablas o en alertas. */
+.prisma-vivo .prisma-vivo-card,
+.prisma-individual :is(.prisma-individual-kpi, .prisma-individual-grafico),
+.prisma-det :is(.prisma-det-control, .prisma-det-card),
+.prisma-availability .prisma-av-card,
+.prisma-day-detail:not(.solar-consulta-dia) .agenda-shift.prisma-day-shift {
+    border-radius: 12px;
+    box-shadow: var(--prisma-depth-card);
+}
+/* El resumen de diagnóstico individual ya tiene fondo semántico propio. */
+.prisma-individual .prisma-individual-estado {
+    border-radius: 10px;
+    box-shadow: var(--prisma-depth-card);
+}
+/* El gráfico del detector es un dcc.Graph independiente. No se cambia
+   su tamaño, configuración Plotly ni el área de dibujo. */
+.prisma-det .prisma-det-grafico {
+    border-radius: 10px;
+    box-shadow: var(--prisma-depth-card);
+}
+/* Visitas internas de la jornada: menor profundidad que AM/PM. Se excluye
+   la consulta flotante compacta para no modificar su diseño aprobado. */
+.prisma-day-detail:not(.solar-consulta-dia) .agenda-visit-card {
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgb(36 58 84 / 4%);
+}
+:root[data-solar-mode="dark"] .prisma-day-detail:not(.solar-consulta-dia) .agenda-visit-card {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+}
+
+/* Calendario: terminaciones ligeras. Mantener el mes compacto y la
+   semana más espaciosa, sin aumentar padding, alturas ni número de visitas. */
+#calendar-content .calendar-grid .day-cell.agenda-day-cell {
+    border-radius: 10px;
+}
+#calendar-content .calendar-grid .agenda-day-target {
+    border-radius: inherit;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+@media (min-width: 901px) {
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .day-cell.agenda-day-cell {
+        border-radius: 8px;
+    }
+    #calendar-content:has(> .calendar-grid ~ .calendar-grid ~ .calendar-grid) .agenda-day-target {
+        border-radius: inherit;
+    }
+}
+#calendar-content .calendar-grid .agenda-event-button {
+    border-radius: 5px;
+    /* Borde interior sin ocupar espacio; mantiene la barra lateral de estado. */
+    box-shadow: inset 0 0 0 1px rgb(36 58 84 / 5%);
+}
+:root[data-solar-mode="dark"] #calendar-content .calendar-grid .agenda-event-button {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+}
+#calendar-content .calendar-grid .agenda-event-window {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+#calendar-content .calendar-grid .agenda-event-name { font-weight: 400; }
+#calendar-content .calendar-grid .agenda-event-button.cancelled {
+    text-decoration-thickness: 1px;
+}
+#calendar-content .calendar-grid .day-blocked { border-radius: 5px; }
+#calendar-content .calendar-grid .agenda-more {
+    color: var(--solar-muted);
+    font-weight: 500;
+}
+#calendar-content .calendar-grid .current-day .agenda-day-target { font-weight: 750; }
+/* El foco de teclado original permanece visible. El hover no altera
+   el color semántico de visitas, cancelaciones ni feriados. */
+@media (hover: hover) and (pointer: fine) {
+    #calendar-content .calendar-grid .day-cell.agenda-day-cell:not(.current-day):hover {
+        border-color: var(--solar-action);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--solar-action) 12%, transparent);
+    }
+    #calendar-content .calendar-grid .agenda-event-button:hover:not(:focus-visible) {
+        outline: 1px solid currentColor;
+        outline-offset: 0;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    #calendar-content .calendar-grid .day-cell.agenda-day-cell {
+        transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    #calendar-content .calendar-grid .agenda-event-button {
+        transition: box-shadow 140ms ease, outline-color 140ms ease;
+    }
+}
+@media (forced-colors: active) {
+    .client-directory .table .client-state {
+        background-color: Canvas;
+        outline: 1px solid currentColor;
+        outline-offset: -1px;
+    }
+    .prisma-vivo .prisma-vivo-card,
+    .prisma-individual :is(.prisma-individual-kpi, .prisma-individual-grafico, .prisma-individual-estado),
+    .prisma-det :is(.prisma-det-control, .prisma-det-card, .prisma-det-grafico),
+    .prisma-availability .prisma-av-card,
+    .prisma-day-detail:not(.solar-consulta-dia) :is(.agenda-shift.prisma-day-shift, .agenda-visit-card),
+    #calendar-content .calendar-grid :is(.day-cell.agenda-day-cell, .agenda-event-button) {
+        box-shadow: none;
+    }
+}

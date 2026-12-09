@@ -1,0 +1,66 @@
+/* PRISMA SOLAR · Disponibilidad semanal: bandas informativas, no botones. */
+.prisma-availability .prisma-av-week.prisma-av-bands {
+    grid-template-columns: 2.2rem repeat(7, minmax(0, 1fr));
+    gap: clamp(3px, .7vw, 9px);
+    align-items: start;
+}
+.prisma-availability .prisma-av-bands .prisma-av-week-column {
+    display: grid;
+    grid-template-rows: 1.4rem 1.55rem 1.55rem;
+    gap: 4px;
+    align-items: center;
+}
+.prisma-availability .prisma-av-band-label {
+    font-size: var(--prisma-font-secondary, .875rem);
+    font-weight: 600;
+    color: var(--solar-muted);
+    text-align: left;
+}
+.prisma-availability .prisma-av-bands .prisma-av-weekday,
+.prisma-availability .prisma-av-key-swatch {
+    display: block;
+    height: 8px;
+    width: 76%;
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--solar-line);
+    cursor: default;
+    box-shadow: none;
+}
+.prisma-availability .prisma-av-bands .prisma-av-weekday.is-working,
+.prisma-availability .prisma-av-key-swatch.is-working {
+    background: var(--solar-action);
+}
+.prisma-availability .prisma-av-band-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    color: var(--solar-muted);
+    font-size: var(--prisma-font-secondary, .875rem);
+}
+.prisma-availability .prisma-av-key-item {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+.prisma-availability .prisma-av-key-swatch {
+    width: 20px;
+    flex: 0 0 20px;
+    margin: 0;
+}
+@media (forced-colors: active) {
+    .prisma-availability .prisma-av-bands .prisma-av-weekday,
+    .prisma-availability .prisma-av-key-swatch {
+        forced-color-adjust: none;
+        background: Canvas;
+        border: 1px solid GrayText;
+    }
+    .prisma-availability .prisma-av-bands .prisma-av-weekday.is-working,
+    .prisma-availability .prisma-av-key-swatch.is-working {
+        background: CanvasText;
+        border-color: CanvasText;
+    }
+}

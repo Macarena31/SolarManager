@@ -1,0 +1,29 @@
+/* PRISMA SOLAR · Tipografía oficial Geist */
+
+@font-face {
+    font-family: 'Prisma Geist';
+    src: url('fonts/prisma-test/geist.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --solar-font: 'Prisma Geist', 'Segoe UI', Arial, sans-serif;
+    --bs-body-font-family: var(--solar-font);
+}
+
+/* Controles, formularios y ventanas */
+
+:root :is(button, input, select, textarea,
+    .Select, .Select-control, .Select-menu-outer,
+    .dash-dropdown, .dropdown-menu,
+    .modal, .popover, .tooltip) {
+    font-family: var(--solar-font);
+}
+
+/* Gráficos Plotly */
+
+:root .js-plotly-plot svg text {
+    font-family: var(--solar-font) !important;
+}

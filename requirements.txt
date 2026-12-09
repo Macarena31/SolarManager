@@ -1,29 +1,35 @@
+
+# Solar Manager
+# Python 3.12.0
+
 # Aplicacion Dash
-dash>=4.0  # Selectores de fecha con localización oficial
-dash-bootstrap-components
-plotly
-pandas
+dash==4.5.2
+dash-bootstrap-components==2.0.4
+plotly==7.2.0
+pandas==3.1.2
 
 # Analisis y generacion de datos
-numpy
-matplotlib
-seaborn
-scipy
+numpy==2.5.5
+matplotlib==3.11.2
+seaborn==0.13.2
+scipy==1.18.1
 
-# Ejecucion de documentos Quarto con Python
-jupyter
-ipykernel
-PyYAML
+# Documentacion Quarto
+jupyter==1.1.1
+ipykernel==7.4.0
+PyYAML==6.0.4
 
-requests
-shapely
+# Comunicaciones
+requests==2.34.2
 
-# Mapas
-geopandas
-pyarrow
-folium
-# Zona horaria de Chile también en Windows
-tzdata
+# Geometria y mapas
+shapely==2.2.0
+geopandas==1.2.0
+pyarrow==26.0.1
+folium==1.0.0
 
-# Pautas técnicas imprimibles
-reportlab>=4
+# Zona horaria de Chile
+tzdata==2026.6
+
+# Generacion de documentos PDF
+reportlab==5.1.3

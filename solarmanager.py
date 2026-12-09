@@ -7,6 +7,7 @@ SQLite local: solarmanager_integrado.db (se inicializa una sola vez).
 
 import sqlite3
 import sys
+from pathlib import Path
 
 from config import DB
 from database import read, init_db
@@ -84,7 +85,10 @@ from components.analisis_energetico import (
 from components.mapas import page_map
 from components.mapas import registrar_callbacks_pagina as registrar_mapas
 from components.calendario import registrar_callbacks_pagina as registrar_calendario
-from components.agenda_jornadas import page_agenda, registrar_callbacks_pagina as registrar_solicitudes
+from components.agenda_jornadas import (
+    page_agenda,
+    registrar_callbacks_pagina as registrar_solicitudes,
+)
 from components.recomendaciones import (
     registrar_callbacks_pagina as registrar_recomendaciones,
 )
@@ -92,7 +96,11 @@ from components.cartera_clientes import (
     registrar_callbacks_pagina as registrar_cartera_clientes,
 )
 from components.modales import registrar_callbacks_pagina as registrar_modales
-from components.mi_trabajo import acceso_mi_trabajo, panel_mi_trabajo, registrar_mi_trabajo
+from components.mi_trabajo import (
+    acceso_mi_trabajo,
+    panel_mi_trabajo,
+    registrar_mi_trabajo,
+)
 
 PAGES = {
     "Inicio": page_home,
@@ -120,6 +128,18 @@ registrar_cartera_clientes(app)
 registrar_modales(app)
 registrar_mi_trabajo(app)
 
+# Centro de ayuda opcional: su carpeta es independiente del funcionamiento operativo.
+_TUTORIAL_DIR = Path(__file__).resolve().parent / "assets" / "tutorial"
+_TUTORIAL_ENABLED = all(
+    (_TUTORIAL_DIR / name).is_file()
+    for name in (
+        "10-tour-colors.css",
+        "20-tour-layout.css",
+        "10-tour-config.js",
+        "30-tour-engine.js",
+    )
+)
+
 app.layout = html.Div(
     [
         dcc.Store(id="revision", data=0),
@@ -134,15 +154,39 @@ app.layout = html.Div(
                 dbc.Col(
                     html.Div(
                         [
-                            html.Button([html.Span(className="orbita-toggle-icon", **{"aria-hidden": "true"}), html.Span("Plegar menú", className="orbita-nav-text", id="orbita-menu-label")], id="orbita-menu-toggle", type="button", title="Plegar o desplegar menú", **{"aria-label": "Plegar o desplegar menú", "aria-expanded": "false", "aria-controls": "page"}),
+                            html.Button(
+                                [
+                                    html.Span(
+                                        className="orbita-toggle-icon",
+                                        **{"aria-hidden": "true"},
+                                    ),
+                                    html.Span(
+                                        "Plegar menú",
+                                        className="orbita-nav-text",
+                                        id="orbita-menu-label",
+                                    ),
+                                ],
+                                id="orbita-menu-toggle",
+                                type="button",
+                                title="Plegar o desplegar menú",
+                                **{
+                                    "aria-label": "Plegar o desplegar menú",
+                                    "aria-expanded": "false",
+                                    "aria-controls": "page",
+                                },
+                            ),
                             dcc.RadioItems(
                                 id="page",
                                 options=[
                                     {
                                         "label": html.Span(
                                             [
-                                                html.Span(className=f"nav-symbol orbita-icon-{ICONS[k]}"),
-                                                html.Span(k, className="orbita-nav-text"),
+                                                html.Span(
+                                                    className=f"nav-symbol orbita-icon-{ICONS[k]}"
+                                                ),
+                                                html.Span(
+                                                    k, className="orbita-nav-text"
+                                                ),
                                             ]
                                         ),
                                         "value": k,
@@ -156,7 +200,59 @@ app.layout = html.Div(
                             ),
                             acceso_mi_trabajo(),
                             html.Div(
-                                [html.Button([html.Span("?", className="prisma-help-icon", **{"aria-hidden": "true"}), html.Span("Centro de ayuda", className="orbita-nav-text")], id="prisma-help-toggle", type="button", title="Centro de ayuda", **{"aria-label": "Centro de ayuda", "aria-haspopup": "dialog"}), html.Button([html.Span(className="solar-mode-icon", **{"aria-hidden": "true"}), html.Span("Modo oscuro", id="solar-mode-label", className="orbita-nav-text")], id="solar-mode-toggle", type="button", title="Activar modo oscuro", **{"aria-label": "Activar modo oscuro", "aria-pressed": "false"}), html.Small("Proyecto académico · UV", className="solar-scenario")], className="sidebar-foot"
+                                [
+                                    *(
+                                        [
+                                            html.Button(
+                                                [
+                                                    html.Span(
+                                                        "?",
+                                                        className="prisma-help-icon",
+                                                        **{"aria-hidden": "true"},
+                                                    ),
+                                                    html.Span(
+                                                        "Centro de ayuda",
+                                                        className="orbita-nav-text",
+                                                    ),
+                                                ],
+                                                id="prisma-help-toggle",
+                                                type="button",
+                                                title="Centro de ayuda",
+                                                **{
+                                                    "aria-label": "Centro de ayuda",
+                                                    "aria-haspopup": "dialog",
+                                                },
+                                            )
+                                        ]
+                                        if _TUTORIAL_ENABLED
+                                        else []
+                                    ),
+                                    html.Button(
+                                        [
+                                            html.Span(
+                                                className="solar-mode-icon",
+                                                **{"aria-hidden": "true"},
+                                            ),
+                                            html.Span(
+                                                "Modo oscuro",
+                                                id="solar-mode-label",
+                                                className="orbita-nav-text",
+                                            ),
+                                        ],
+                                        id="solar-mode-toggle",
+                                        type="button",
+                                        title="Activar modo oscuro",
+                                        **{
+                                            "aria-label": "Activar modo oscuro",
+                                            "aria-pressed": "false",
+                                        },
+                                    ),
+                                    html.Small(
+                                        "Proyecto académico · UV",
+                                        className="solar-scenario",
+                                    ),
+                                ],
+                                className="sidebar-foot",
                             ),
                         ],
                         className="sidebar",
@@ -171,20 +267,46 @@ app.layout = html.Div(
                         [
                             html.Div(
                                 [
-                                    html.Div([
-                                        html.Span(className="solar-logo", **{"aria-hidden": "true"}),
-                                        html.Div([
-                                            html.Div("Solar Manager", className="solar-brand-name"),
-                                            html.Div("Gestión fotovoltaica", className="solar-brand-sub"),
-                                            html.Div(id="solar-cartera", className="solar-cartera"),
-                                        ]),
-                                    ], className="orbita-top-left"),
+                                    html.Div(
+                                        [
+                                            html.Span(
+                                                className="solar-logo",
+                                                **{"aria-hidden": "true"},
+                                            ),
+                                            html.Div(
+                                                [
+                                                    html.Div(
+                                                        "Solar Manager",
+                                                        className="solar-brand-name",
+                                                    ),
+                                                    html.Div(
+                                                        "Gestión fotovoltaica",
+                                                        className="solar-brand-sub",
+                                                    ),
+                                                    html.Div(
+                                                        id="solar-cartera",
+                                                        className="solar-cartera",
+                                                    ),
+                                                ]
+                                            ),
+                                        ],
+                                        className="orbita-top-left",
+                                    ),
                                     html.Div(
                                         [
                                             html.Div(
                                                 [
                                                     html.Span(
-                                                        [html.Span("Gmail", className="gmail-marca"), html.Span("comprobando", className="gmail-texto-estado")],
+                                                        [
+                                                            html.Span(
+                                                                "Gmail",
+                                                                className="gmail-marca",
+                                                            ),
+                                                            html.Span(
+                                                                "comprobando",
+                                                                className="gmail-texto-estado",
+                                                            ),
+                                                        ],
                                                         id="gmail-estado",
                                                         className="gmail-estado gmail-conectando",
                                                         role="status",
@@ -204,7 +326,10 @@ app.layout = html.Div(
                                                 ],
                                                 className="gmail-estado-grupo",
                                             ),
-                                            html.Div(id="fecha-operativa-etiqueta", className="solar-clock"),
+                                            html.Div(
+                                                id="fecha-operativa-etiqueta",
+                                                className="solar-clock",
+                                            ),
                                             widget_notificaciones(),
                                         ],
                                         className="topbar-estados",
@@ -280,13 +405,31 @@ def actualizar_cierre_operativo(n, anterior):
 
     momento = ahora()
     dias = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
-    meses = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
-    fecha = f"{dias[momento.weekday()]}, {momento.day} de {meses[momento.month-1]} de {momento.year}"
+    meses = (
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    )
+    fecha = f"{dias[momento.weekday()]}, {momento.day} de {meses[momento.month - 1]} de {momento.year}"
     real = modo_reloj() == "real"
-    etiqueta = [html.Div(momento.strftime("%H:%M") if real else "Demo", className="solar-clock-time"), html.Div(fecha, className="solar-clock-date"), html.Small("Chile" if real else "Fecha simulada", className="solar-clock-zone")]
+    etiqueta = [
+        html.Div(
+            momento.strftime("%H:%M") if real else "Demo", className="solar-clock-time"
+        ),
+        html.Div(fecha, className="solar-clock-date"),
+        html.Small("Chile" if real else "Fecha simulada", className="solar-clock-zone"),
+    ]
     cartera = f"{int(read('clientes').estado_cliente.ne('Inactivo').sum())} instalaciones activas"
     return (estado if estado != anterior else no_update), etiqueta, cartera
-
 
 
 @app.callback(
@@ -320,7 +463,10 @@ def actualizar_gmail(n, clicks, version_anterior):
     except sqlite3.Error:
         version = version_anterior  # Reintentar en el siguiente pulso.
     return (
-        [html.Span("Gmail", className="gmail-marca"), html.Span(texto, className="gmail-texto-estado")],
+        [
+            html.Span("Gmail", className="gmail-marca"),
+            html.Span(texto, className="gmail-texto-estado"),
+        ],
         "gmail-estado gmail-" + estado,
         detalle,
         version if version != version_anterior else no_update,
@@ -333,7 +479,10 @@ def menu_activo(page):
     return [
         {
             "label": html.Span(
-                [html.Span(className=f"nav-symbol orbita-icon-{ICONS[k]}"), html.Span(k, className="orbita-nav-text")],
+                [
+                    html.Span(className=f"nav-symbol orbita-icon-{ICONS[k]}"),
+                    html.Span(k, className="orbita-nav-text"),
+                ],
                 className="nav-selected" if k == page else "nav-unselected",
             ),
             "value": k,
@@ -379,7 +528,11 @@ def render_page(
         )
         return page_clients(seleccion)
     if page == "Recomendaciones":
-        return page_recommendations(destination.get("filter", "todas"), destination.get("rec_status", "cola-pendientes"), destination.get("rec_active_only", False))
+        return page_recommendations(
+            destination.get("filter", "todas"),
+            destination.get("rec_status", "cola-pendientes"),
+            destination.get("rec_active_only", False),
+        )
     if page == "Análisis energético":
         # Una revisión de datos no debe devolver el selector al primer cliente.
         # La navegación explícita (Inicio, avisos, caso) conserva su prioridad.
@@ -406,8 +559,18 @@ def render_page(
         )
     if page == "Agenda":
         cambios = set(ctx.triggered_prop_ids)
-        if agenda_nav and cambios and cambios <= {"revision.data", "cierre-monitoreo.data", "gmail-version.data"}:
-            return page_agenda(agenda_nav["section"], agenda_nav["fecha"], agenda_nav["clave"], agenda_nav["modo"])
+        if (
+            agenda_nav
+            and cambios
+            and cambios
+            <= {"revision.data", "cierre-monitoreo.data", "gmail-version.data"}
+        ):
+            return page_agenda(
+                agenda_nav["section"],
+                agenda_nav["fecha"],
+                agenda_nav["clave"],
+                agenda_nav["modo"],
+            )
         # Un acceso directo no debe reutilizar un destino anterior de Inicio.
         destino = destination if "home-destination.data" in cambios else {}
         return page_agenda(
@@ -444,7 +607,10 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
         return no_update, no_update
     if trigger.get("kind") == "regresar-caso":
         from services.prioridad_operativa import destino_recomendaciones
-        return "Recomendaciones", destino_recomendaciones(trigger["key"].split("|", 2)[1])
+
+        return "Recomendaciones", destino_recomendaciones(
+            trigger["key"].split("|", 2)[1]
+        )
     if trigger.get("kind") == "analisis-caso":
         cid, category, ids = trigger["key"].split("|", 2)
         if category == "vivo-ficha":
@@ -459,22 +625,37 @@ def open_general_map(clicks, home_clicks, analisis_clicks, return_clicks):
         if key.startswith("agenda-dia|"):
             from uuid import uuid4
             from services.fechas import to_date
+
             fecha = to_date(key.split("|", 2)[1])
             if fecha is None:
                 return no_update, no_update
-            return "Agenda", {"agenda_fecha": str(fecha), "agenda_clave": str(uuid4()), "agenda_modo": "Día"}
+            return "Agenda", {
+                "agenda_fecha": str(fecha),
+                "agenda_clave": str(uuid4()),
+                "agenda_modo": "Día",
+            }
         if key.startswith("vivo-notif|"):
             return "Análisis energético", {"cid": key.split("|", 2)[1], "vivo": True}
         if key.startswith("volver-rec|"):
             from services.prioridad_operativa import destino_recomendaciones
+
             return "Recomendaciones", destino_recomendaciones(key.split("|", 1)[1])
         if key.startswith("rec|"):
             _, categoria, estado = key.split("|", 2)
-            return "Recomendaciones", {"filter": categoria, "rec_status": estado, "rec_active_only": True}
+            return "Recomendaciones", {
+                "filter": categoria,
+                "rec_status": estado,
+                "rec_active_only": True,
+            }
         if key == "visitas":
             from uuid import uuid4
             from services.fechas import hoy
-            return "Agenda", {"agenda_fecha": str(hoy()), "agenda_clave": str(uuid4()), "agenda_modo": "Mes"}
+
+            return "Agenda", {
+                "agenda_fecha": str(hoy()),
+                "agenda_clave": str(uuid4()),
+                "agenda_modo": "Mes",
+            }
         return ("Agenda" if key == "visitas" else "Recomendaciones"), {"filter": key}
     return "Mapa", None
 
@@ -493,7 +674,7 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=8050,
-        debug=True,
+        debug=False,
         dev_tools_ui=True,
         dev_tools_props_check=True,
         dev_tools_hot_reload=False,

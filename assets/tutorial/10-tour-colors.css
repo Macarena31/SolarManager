@@ -1,0 +1,53 @@
+/* Prisma Solar · A4 Arena suave. Editar este archivo para ajustar apariencia.
+   Variables compartidas y diferencias de modo oscuro al final. */
+#prisma-tour-layer,
+#prisma-tour-toast,
+#prisma-help-toggle {
+  --pt-gold: #d99a2b;
+  --pt-ink: #2a3550;
+  --pt-muted: #5c6479;
+  --pt-line: #e2d6bb;
+  --pt-action: #34507f;
+  --pt-track: #e2d6bb;
+  --pt-progress-gold: #d99a2b;
+  --pt-surface: #F4ECDC;
+  --pt-button-ink: #ffffff;
+  --pt-panel-shadow: 0 10px 30px #13203836;
+  --pt-panel-strong-shadow: 0 16px 42px #13203845;
+  --pt-shade-fill: #173d49;
+  --pt-shade-opacity: .34;
+  --pt-soft-hover: #2a35500e;
+  --pt-help-bg: #2a355009;
+  --pt-help-hover: #2a355018;
+  --pt-toast-bg: var(--pt-surface);
+  --pt-accent-text: #8a5c11;
+  --pt-marker-ink: #2a3550;
+  --pt-secondary-outline: #b79f75;
+  --pt-primary-outline: var(--pt-gold);
+  --pt-pulse: #d99a2b;
+  --pt-pulse-glow: #d99a2b66;
+  --pt-toast-shadow: 0 6px 22px #0003;
+  /* Ajustes visuales compartidos. 0px y 1 desactivan filtros. */
+  --pt-blur: 0px;
+  --pt-saturation: 1;
+  --pt-glow: 0;
+  --pt-pulsing: 0;
+  --pt-arrow: 1;
+  --pt-card-duration: 400ms;
+  --pt-focus-duration: 450ms;
+  --pt-card-width: 350px;
+  --pt-card-min-height: 188px;
+  --pt-card-max-height: 65vh;
+}
+
+/* APP EN MODO OSCURO — arena luminosa */
+:root[data-solar-mode=dark] #prisma-tour-layer,
+:root[data-solar-mode=dark] #prisma-tour-toast,
+:root[data-solar-mode=dark] #prisma-help-toggle {
+  --pt-surface: #FFF8EB;
+  --pt-line: #eadcc3;
+  --pt-shade-fill: #10313d;
+  --pt-shade-opacity: .38;
+  --pt-panel-shadow: 0 12px 34px #09152155;
+  --pt-panel-strong-shadow: 0 16px 42px #09152166;
+}

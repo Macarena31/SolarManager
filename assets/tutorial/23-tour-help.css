@@ -1,0 +1,41 @@
+/* Prisma Solar · Centro de ayuda directo. Botones de recorridos en azul. */
+#prisma-tour-layer .pt-panel.pt-help { gap: 0; width: min(410px, 100%); }
+#prisma-tour-layer .pt-help-head { padding: 18px 20px 14px; }
+#prisma-tour-layer .pt-help-head h2 { font-size: 24px; line-height: 1.22; margin: 6px 0 13px; }
+#prisma-tour-layer .pt-help-search { background: transparent; min-height: 35px; }
+#prisma-tour-layer .pt-help-body { padding: 12px 20px 16px; }
+#prisma-tour-layer .pt-help-body .pt-help-link:not(.pt-help-feature):not(.pt-help-course) {
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+  margin: 0; min-height: 48px; padding: 8px 8px; box-shadow: none;
+}
+#prisma-tour-layer .pt-help-body .pt-help-link:not(.pt-help-feature):not(.pt-help-course):hover,
+#prisma-tour-layer .pt-help-body .pt-help-link:not(.pt-help-feature):not(.pt-help-course):focus-visible {
+  background: var(--pt-help-hover); border-color: var(--pt-line);
+}
+#prisma-tour-layer .pt-help-body .pt-help-feature { min-height: 52px; margin: 0 0 14px; padding: 10px 12px; }
+#prisma-tour-layer .pt-help-label { margin: 16px 0 5px; letter-spacing: .65px; }
+#prisma-tour-layer .pt-help-heading { font-size: 20px; margin: 8px 0 14px; }
+/* Los recorridos de las categorías y del buscador comparten el azul del recorrido general. */
+#prisma-tour-layer .pt-help-body .pt-help-link.pt-help-course {
+  background: var(--pt-action); border: 1px solid var(--pt-action);
+  color: var(--pt-button-ink); border-radius: 8px;
+  min-height: 52px; padding: 10px 12px; margin: 0 0 8px; box-shadow: none;
+}
+#prisma-tour-layer .pt-help-body .pt-help-link.pt-help-course:not(:disabled):hover {
+  filter: brightness(1.05);
+}
+#prisma-tour-layer .pt-help-body .pt-help-link.pt-help-course:focus-visible {
+  outline: 2px solid var(--pt-gold); outline-offset: 2px;
+}
+#prisma-tour-layer .pt-help-course svg,
+#prisma-tour-layer .pt-help-course .pt-help-sub { color: var(--pt-button-ink); }
+#prisma-tour-layer .pt-help-course svg { width: 20px; height: 20px; }
+#prisma-tour-layer .pt-help-course > span[hidden] { display: none !important; }
+#prisma-tour-layer .pt-help-course:disabled { opacity: .55; cursor: default; }
+#prisma-tour-layer .pt-help-consult-note { font-size: 11px; line-height: 1.5; color: var(--pt-muted); margin: 14px 8px 0; }
+#prisma-tour-layer .pt-help-footer { padding: 7px 20px 12px; }
+#prisma-tour-layer .pt-help-credit { font-size: 10px; }
+@media(max-width:650px) {
+  #prisma-tour-layer .pt-panel.pt-help { width: 100%; }
+  #prisma-tour-layer .pt-help-head, #prisma-tour-layer .pt-help-body, #prisma-tour-layer .pt-help-footer { padding-left: 16px; padding-right: 16px; }
+}

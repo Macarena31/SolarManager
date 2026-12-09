@@ -428,9 +428,23 @@ def disponibilidad():
 
     base = tarjeta("Disponibilidad habitual", [
         html.Div("Disponibilidad semanal efectiva", className="prisma-av-label"),
-        html.Div([html.Div([html.Strong(d[:3]), *[
-            html.Span("AM" if j=="Mañana" else "PM", title=f"{d} · {jornada_visible(j)} · " + ("Habilitada" if semana[i,j][0] else "No habilitada"), className="prisma-av-weekday" + (" is-working" if semana[i,j][0] else "")) for j in VENTANAS]], className="prisma-av-week-column") for i,d in enumerate(dias)], className="prisma-av-week"),
-        html.Small("Color destacado: jornada habilitada. Los bloqueos de fechas y feriados se aplican por separado.", className="prisma-av-note"),
+        html.Div([
+            html.Div([html.Span(className="prisma-av-band-spacer"),
+                      html.Span("AM", className="prisma-av-band-label"),
+                      html.Span("PM", className="prisma-av-band-label")],
+                     className="prisma-av-week-column"),
+            *[html.Div([html.Strong(d[:3]), *[
+                html.Span(
+                    title=f"{d} · {jornada_visible(j)} · " + ("Habilitada" if semana[i,j][0] else "No habilitada"),
+                    role="img", **{"aria-label": f"{d} · {jornada_visible(j)} · " + ("Habilitada" if semana[i,j][0] else "No habilitada")},
+                    className="prisma-av-weekday" + (" is-working" if semana[i,j][0] else ""))
+                for j in VENTANAS]], className="prisma-av-week-column") for i,d in enumerate(dias)],
+        ], className="prisma-av-week prisma-av-bands"),
+        html.Div([
+            html.Span([html.Span(className="prisma-av-key-swatch is-working", **{"aria-hidden": "true"}), "Habilitada"], className="prisma-av-key-item"),
+            html.Span([html.Span(className="prisma-av-key-swatch", **{"aria-hidden": "true"}), "No habilitada"], className="prisma-av-key-item"),
+        ], className="prisma-av-band-key"),
+        html.Small("Los bloqueos y feriados se gestionan por separado.", className="prisma-av-note"),
         html.Div("Configuración por defecto", className="prisma-av-label"),
         html.Small("Lunes a viernes · sábado y domingo no laborables por defecto", className="prisma-av-note"),
         html.Div([jornada_base(j, a, b) for j, (a, b) in VENTANAS.items()], className="prisma-av-shifts"),

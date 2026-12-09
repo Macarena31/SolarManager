@@ -1,0 +1,74 @@
+/* PRISMA SOLAR · Pulido visual 01
+   Capa opcional: eliminar este archivo para volver al diseño anterior.
+   No cambia geometría, estados, colores semánticos ni lógica operativa. */
+:root {
+    --prisma-motion-fast: 130ms;
+    --prisma-motion-normal: 190ms;
+    --prisma-motion-ease: cubic-bezier(.2,.75,.25,1);
+    --prisma-kpi-hover-shadow: 0 5px 15px rgba(36,58,84,.10);
+}
+:root[data-solar-mode="dark"] {
+    --prisma-kpi-hover-shadow: 0 5px 15px rgba(0,0,0,.25);
+}
+
+/* Solo controles existentes; no se animan tamaños ni posiciones del layout. */
+@media (prefers-reduced-motion: no-preference) {
+    :is(#page-body, #mi-trabajo-panel) .btn:not(.btn-link),
+    .app-shell .nav-label,
+    .app-shell .nav-label > span,
+    #orbita-menu-toggle,
+    #solar-mode-toggle,
+    #mi-trabajo-toggle,
+    #mi-trabajo-cerrar,
+    #notif-cerrar,
+    .mi-trabajo-reciente,
+    .home-page .home-visit-date,
+    #page-body > .tab-parent > .tab-container > .tab,
+    #page-body > #rec-status .form-check-label,
+    #monitor-tabs .nav-link,
+    .client-executive-tabs .nav-link,
+    .solar-form-tabs .nav-link {
+        transition: background-color var(--prisma-motion-fast) ease,
+                    border-color var(--prisma-motion-fast) ease,
+                    color var(--prisma-motion-fast) ease,
+                    box-shadow var(--prisma-motion-normal) var(--prisma-motion-ease),
+                    scale var(--prisma-motion-fast) var(--prisma-motion-ease);
+    }
+
+    /* Respuesta al clic, sin modificar el flujo ni las dimensiones del botón.
+       Excluye enlaces, formularios modales, controles de arrastre y tutorial. */
+    :is(#page-body, #mi-trabajo-panel) .btn:not(.btn-link):not(:disabled):not(.disabled):not([aria-disabled="true"]):active {
+        scale: .98;
+    }
+
+    /* Hipervínculos: se conserva el color específico de las direcciones. */
+    :is(#page-body, #mi-trabajo-panel, .modal) .context-link,
+    #mi-trabajo-panel .mi-trabajo-limpiar {
+        transition: color var(--prisma-motion-fast) ease;
+        text-underline-offset: 3px;
+    }
+
+    /* Profundidad en Inicio solo al interactuar con los accesos de la tarjeta. */
+    .home-page .home-kpi {
+        transition: box-shadow var(--prisma-motion-normal) var(--prisma-motion-ease);
+    }
+    .home-page .home-kpi:focus-within {
+        box-shadow: var(--prisma-kpi-hover-shadow);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .home-page .home-kpi:has(:is(button, a):hover) {
+            box-shadow: var(--prisma-kpi-hover-shadow);
+        }
+    }
+
+    /* Entrada breve, sin desplazar paneles ni interferir con su posición fija.
+       Al cerrar, se mantiene la ocultación original e inmediata. */
+    #mi-trabajo-panel:not([hidden]),
+    #notif-panel:not([hidden]) {
+        animation: prisma-panel-entrada var(--prisma-motion-normal) ease-out;
+    }
+}
+@keyframes prisma-panel-entrada {
+    from { opacity: .65; }
+    to { opacity: 1; }
+}

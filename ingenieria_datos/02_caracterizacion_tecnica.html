@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Caracterización técnica de instalaciones fotovoltaicas</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="02_caracterizacion_tecnica_files/libs/clipboard/clipboard.min.js"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/popper.min.js"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="02_caracterizacion_tecnica_files/libs/quarto-html/anchor.min.js"></script>
+<link href="02_caracterizacion_tecnica_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="02_caracterizacion_tecnica_files/libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="02_caracterizacion_tecnica_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="02_caracterizacion_tecnica_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="02_caracterizacion_tecnica_files/libs/bootstrap/bootstrap-943e08653f4bd8ac7ab9292bfc489267.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Caracterización técnica de instalaciones fotovoltaicas</h1>
+<p class="subtitle lead">Solar Manager</p>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="introducción" class="level2">
+<h2 class="anchored" data-anchor-id="introducción">1. Introducción</h2>
+<p>El presente documento tiene como objetivo establecer las características técnicas necesarias para generar instalaciones fotovoltaicas residenciales sintéticas.</p>
+<p>Se utilizarán fuentes oficiales y especificaciones de equipos comerciales para definir parámetros realistas y coherentes con el análisis exploratorio realizado previamente.</p>
+</section>
+<section id="características-de-una-instalación-fotovoltaica" class="level2">
+<h2 class="anchored" data-anchor-id="características-de-una-instalación-fotovoltaica">2. Características de una instalación fotovoltaica</h2>
+<section id="potencia-fotovoltaica" class="level3">
+<h3 class="anchored" data-anchor-id="potencia-fotovoltaica">2.1. Potencia fotovoltaica</h3>
+<p>Una instalación fotovoltaica está compuesta por módulos solares que convierten la radiación solar en electricidad y un inversor que transforma la corriente continua en corriente alterna.</p>
+<p>La potencia nominal total de los módulos se calcula mediante:</p>
+<p><span class="math display">\[
+P_{DC} = \frac{N \cdot P_{modulo}}{1000}
+\]</span></p>
+<p>Donde:</p>
+<ul>
+<li><span class="math inline">\(N\)</span>: cantidad de módulos fotovoltaicos.</li>
+<li><span class="math inline">\(P_{modulo}\)</span>: potencia nominal unitaria en Wp.</li>
+<li><span class="math inline">\(P_{DC}\)</span>: potencia nominal total en kWp.</li>
+</ul>
+<p>La potencia de los módulos debe distinguirse de la potencia nominal del inversor y de la energía producida durante un período determinado.</p>
+<p><strong>Fuente:</strong> Superintendencia de Electricidad y Combustibles (2023). Manual de usuario del trámite TE4 digital.</p>
+</section>
+<section id="selección-y-caracterización-de-los-módulos-fotovoltaicos" class="level3">
+<h3 class="anchored" data-anchor-id="selección-y-caracterización-de-los-módulos-fotovoltaicos">2.2. Selección y caracterización de los módulos fotovoltaicos</h3>
+<p>Para la generación de instalaciones fotovoltaicas sintéticas se seleccionan tres modelos comerciales de módulos monocristalinos de distintos fabricantes, presentes en el mercado chileno.</p>
+<p>La selección se fundamenta en los siguientes criterios:</p>
+<ul>
+<li>Presencia comercial en Chile.</li>
+<li>Disponibilidad de fichas técnicas del fabricante.</li>
+<li>Disponibilidad de documentación de mantenimiento.</li>
+<li>Diferencias en potencia nominal y comportamiento térmico.</li>
+</ul>
+<section id="modelos-seleccionados" class="level4">
+<h4 class="anchored" data-anchor-id="modelos-seleccionados">Modelos seleccionados</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Fabricante</th>
+<th>Modelo</th>
+<th style="text-align: right;">Potencia nominal (Wp)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Canadian Solar</td>
+<td>CS6W-550MS</td>
+<td style="text-align: right;">550</td>
+</tr>
+<tr class="even">
+<td>Trina Solar</td>
+<td>TSM-500DE18M(II)</td>
+<td style="text-align: right;">500</td>
+</tr>
+<tr class="odd">
+<td>Jinko Solar</td>
+<td>JKM585N-72HL4-BDV</td>
+<td style="text-align: right;">585</td>
+</tr>
+</tbody>
+</table>
+<p>La presencia comercial de estos modelos en Chile se fundamenta en la documentación técnica publicada por RUUF, empresa dedicada a instalaciones fotovoltaicas residenciales.</p>
+</section>
+<section id="especificaciones-técnicas" class="level4">
+<h4 class="anchored" data-anchor-id="especificaciones-técnicas">Especificaciones técnicas</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Característica</th>
+<th style="text-align: right;">Canadian Solar</th>
+<th style="text-align: right;">Trina Solar</th>
+<th style="text-align: right;">Jinko Solar</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Potencia nominal (Wp)</td>
+<td style="text-align: right;">550</td>
+<td style="text-align: right;">500</td>
+<td style="text-align: right;">585</td>
+</tr>
+<tr class="even">
+<td>Eficiencia (%)</td>
+<td style="text-align: right;">21,5</td>
+<td style="text-align: right;">20,9</td>
+<td style="text-align: right;">22,65</td>
+</tr>
+<tr class="odd">
+<td>Voltaje de operación (V)</td>
+<td style="text-align: right;">41,7</td>
+<td style="text-align: right;">42,8</td>
+<td style="text-align: right;">44,02</td>
+</tr>
+<tr class="even">
+<td>Corriente de operación (A)</td>
+<td style="text-align: right;">13,20</td>
+<td style="text-align: right;">11,69</td>
+<td style="text-align: right;">13,29</td>
+</tr>
+<tr class="odd">
+<td>Voltaje de circuito abierto (V)</td>
+<td style="text-align: right;">49,6</td>
+<td style="text-align: right;">51,7</td>
+<td style="text-align: right;">52,70</td>
+</tr>
+<tr class="even">
+<td>Corriente de cortocircuito (A)</td>
+<td style="text-align: right;">14,00</td>
+<td style="text-align: right;">12,28</td>
+<td style="text-align: right;">14,01</td>
+</tr>
+<tr class="odd">
+<td>Coeficiente térmico de potencia (%/°C)</td>
+<td style="text-align: right;">-0,34</td>
+<td style="text-align: right;">-0,36</td>
+<td style="text-align: right;">-0,29</td>
+</tr>
+</tbody>
+</table>
+<p>Las potencias nominales corresponden a condiciones estándar de ensayo (STC), que consideran una irradiancia de 1000 W/m², una temperatura de celda de 25 °C y un espectro solar AM 1,5.</p>
+</section>
+<section id="justificación-de-la-selección" class="level4">
+<h4 class="anchored" data-anchor-id="justificación-de-la-selección">Justificación de la selección</h4>
+<p>La incorporación de tres modelos permite representar la heterogeneidad tecnológica de una cartera de clientes residenciales.</p>
+<p>Las diferencias en potencia nominal unitaria influyen en la cantidad de módulos necesarios por instalación, mientras que los coeficientes térmicos permiten representar diferencias en el comportamiento energético ante variaciones de temperatura.</p>
+<p>Se considera un único modelo de módulo por instalación, como supuesto de simplificación.</p>
+<p>No se dispone de información sobre la participación de mercado de cada modelo en la Región de Valparaíso. Por lo tanto, su distribución en la cartera sintética constituirá un supuesto de simulación.</p>
+<p>Para el modelo bifacial de Jinko Solar no se considerará la ganancia energética posterior, como simplificación del montaje sobre techumbre.</p>
+</section>
+<section id="fuentes" class="level4">
+<h4 class="anchored" data-anchor-id="fuentes">Fuentes</h4>
+<ul>
+<li><p><a href="https://ruuf.cl/garantias-y-soporte/productos-paneles-ficha-tecnica">RUUF. Documentación técnica de paneles solares.</a></p></li>
+<li><p><a href="https://soty.ams3.digitaloceanspaces.com/publico/copy67305_hiku6-cs6w-ms-525-550w-pdf_ezuspsckzpdaxqk.pdf">Canadian Solar. Ficha técnica HiKu6 CS6W-MS, página 2.</a></p></li>
+<li><p><a href="https://framerusercontent.com/assets/GmVaNFZaqjVtPSWUoIEPmQw6r8.pdf">Trina Solar. Ficha técnica Vertex TSM-DE18M(II), página 2.</a></p></li>
+<li><p><a href="https://framerusercontent.com/assets/0A7x0aD2W9d2ZScxm7ZwtLJaxI.pdf">Jinko Solar. Ficha técnica Tiger Neo JKM585N-72HL4-BDV, página 2.</a></p></li>
+</ul>
+</section>
+</section>
+<section id="operación-y-mantenimiento-de-los-módulos-fotovoltaicos" class="level3">
+<h3 class="anchored" data-anchor-id="operación-y-mantenimiento-de-los-módulos-fotovoltaicos">2.3. Operación y mantenimiento de los módulos fotovoltaicos</h3>
+<p>El rendimiento de los módulos fotovoltaicos puede verse afectado por condiciones ambientales, ensuciamiento, sombreado y deterioro de sus componentes.</p>
+<p>A partir de los manuales de los fabricantes y la guía de operación y mantenimiento del Ministerio de Energía de Chile, se identifican las siguientes actividades.</p>
+<section id="actividades-de-mantenimiento" class="level4">
+<h4 class="anchored" data-anchor-id="actividades-de-mantenimiento">Actividades de mantenimiento</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Actividad</th>
+<th>Objetivo</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Limpieza de módulos</td>
+<td>Eliminar polvo y otros residuos acumulados.</td>
+</tr>
+<tr class="even">
+<td>Inspección visual</td>
+<td>Identificar daños físicos y deterioro.</td>
+</tr>
+<tr class="odd">
+<td>Revisión del cableado</td>
+<td>Detectar daños y problemas de conexión.</td>
+</tr>
+<tr class="even">
+<td>Revisión de fijaciones</td>
+<td>Comprobar la estabilidad de los módulos.</td>
+</tr>
+<tr class="odd">
+<td>Revisión del entorno</td>
+<td>Identificar obstáculos que produzcan sombras.</td>
+</tr>
+<tr class="even">
+<td>Evaluación del rendimiento</td>
+<td>Detectar disminuciones anormales de producción.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="efecto-del-ensuciamiento" class="level4">
+<h4 class="anchored" data-anchor-id="efecto-del-ensuciamiento">Efecto del ensuciamiento</h4>
+<p>Urrejola et al.&nbsp;(2016) estudiaron el comportamiento de diferentes tecnologías fotovoltaicas durante 24 meses en Santiago de Chile.</p>
+<p>Para los módulos monocristalinos se reportaron las siguientes magnitudes de disminución diaria del índice de rendimiento (PR) por ensuciamiento.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Estación</th>
+<th style="text-align: right;">2014 (%/día)</th>
+<th style="text-align: right;">2015 (%/día)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Verano</td>
+<td style="text-align: right;">0,20</td>
+<td style="text-align: right;">0,13</td>
+</tr>
+<tr class="even">
+<td>Otoño</td>
+<td style="text-align: right;">0,15</td>
+<td style="text-align: right;">0,43</td>
+</tr>
+<tr class="odd">
+<td>Invierno</td>
+<td style="text-align: right;">No reportado</td>
+<td style="text-align: right;">0,31</td>
+</tr>
+<tr class="even">
+<td>Primavera</td>
+<td style="text-align: right;">0,28</td>
+<td style="text-align: right;">0,15</td>
+</tr>
+</tbody>
+</table>
+<p>Fuente: Urrejola et al.&nbsp;(2016), tabla 2, página 344.</p>
+<p>Los autores también observaron recuperaciones del rendimiento asociadas a eventos de limpieza y precipitaciones.</p>
+</section>
+<section id="implicancias-para-solar-manager" class="level4">
+<h4 class="anchored" data-anchor-id="implicancias-para-solar-manager">Implicancias para Solar Manager</h4>
+<p>Se considerarán tres categorías de mantenimiento:</p>
+<ul>
+<li>Preventivo: inspecciones periódicas de la instalación.</li>
+<li>Limpieza: intervención según las condiciones de ensuciamiento y rendimiento.</li>
+<li>Correctivo: intervención ante fallas o daños detectados.</li>
+</ul>
+<p>Como supuesto inicial de simulación, se establece una periodicidad preventiva de seis meses, configurable por el técnico.</p>
+<p>Los resultados experimentales sobre ensuciamiento se utilizarán como referencia para simular pérdidas progresivas de rendimiento y recuperaciones posteriores a las intervenciones.</p>
+<p>Se reconoce que el estudio fue realizado en Santiago y no corresponde a los modelos comerciales seleccionados ni a las condiciones ambientales específicas de la Región de Valparaíso.</p>
+</section>
+<section id="fuentes-1" class="level4">
+<h4 class="anchored" data-anchor-id="fuentes-1">Fuentes</h4>
+<ul>
+<li><p><a href="https://energia.gob.cl/documentos/guia-de-operacion-y-mantenimiento-de-sistemas-fotovoltaicos">Ministerio de Energía de Chile. Guía de operación y mantenimiento de sistemas fotovoltaicos.</a></p></li>
+<li><p><a href="https://doi.org/10.1016/j.enconman.2016.02.016">Urrejola et al.&nbsp;(2016). Effect of soiling and sunlight exposure on the performance ratio of photovoltaic technologies in Santiago, Chile. Energy Conversion and Management, 114, 338-347.</a></p></li>
+</ul>
+</section>
+</section>
+<section id="selección-y-caracterización-de-los-inversores" class="level3">
+<h3 class="anchored" data-anchor-id="selección-y-caracterización-de-los-inversores">2.4. Selección y caracterización de los inversores</h3>
+<p>Para las instalaciones fotovoltaicas sintéticas se seleccionan inversores monofásicos conectados a la red del fabricante Solis.</p>
+<p>La selección se fundamenta en la disponibilidad de equipos residenciales en el catálogo chileno del fabricante, sus especificaciones técnicas y sus capacidades de monitoreo energético.</p>
+<section id="familias-seleccionadas" class="level4">
+<h4 class="anchored" data-anchor-id="familias-seleccionadas">Familias seleccionadas</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Familia</th>
+<th>Potencias nominales AC (kW)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>S6-GR1P-M</td>
+<td>0,7; 1; 1,5; 2; 2,5; 3; 3,6</td>
+</tr>
+<tr class="even">
+<td>S6-GR1P-S</td>
+<td>2,5; 3; 3,6; 4; 4,6; 5; 6</td>
+</tr>
+<tr class="odd">
+<td>S5-GR1P</td>
+<td>7; 8; 9; 10</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="especificaciones-técnicas-1" class="level4">
+<h4 class="anchored" data-anchor-id="especificaciones-técnicas-1">Especificaciones técnicas</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Característica</th>
+<th style="text-align: right;">S6 Mini</th>
+<th style="text-align: right;">S6-S</th>
+<th style="text-align: right;">S5</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Eficiencia europea (%)</td>
+<td style="text-align: right;">95,3–96,8</td>
+<td style="text-align: right;">96,5–97,1</td>
+<td style="text-align: right;">97,1</td>
+</tr>
+<tr class="even">
+<td>Voltaje máximo DC (V)</td>
+<td style="text-align: right;">550</td>
+<td style="text-align: right;">550</td>
+<td style="text-align: right;">600</td>
+</tr>
+<tr class="odd">
+<td>Número de MPPT</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr class="even">
+<td>Protección</td>
+<td style="text-align: right;">IP66</td>
+<td style="text-align: right;">IP66</td>
+<td style="text-align: right;">IP66</td>
+</tr>
+<tr class="odd">
+<td>Frecuencia de red (Hz)</td>
+<td style="text-align: right;">50/60</td>
+<td style="text-align: right;">50/60</td>
+<td style="text-align: right;">50/60</td>
+</tr>
+<tr class="even">
+<td>Monitoreo Wi-Fi</td>
+<td style="text-align: right;">Opcional</td>
+<td style="text-align: right;">Opcional</td>
+<td style="text-align: right;">Opcional</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="justificación-de-la-selección-1" class="level4">
+<h4 class="anchored" data-anchor-id="justificación-de-la-selección-1">Justificación de la selección</h4>
+<p>La incorporación de distintas capacidades de inversores permite representar la variabilidad de las potencias identificadas en el análisis exploratorio.</p>
+<p>La eficiencia del inversor se utilizará como referencia para modelar la conversión de corriente continua a corriente alterna.</p>
+<p>Se supone que las instalaciones sintéticas disponen de sistemas de monitoreo remoto, permitiendo registrar su producción energética.</p>
+<p>La asignación definitiva de los inversores deberá considerar la compatibilidad eléctrica con los módulos fotovoltaicos seleccionados.</p>
+</section>
+<section id="fuentes-2" class="level4">
+<h4 class="anchored" data-anchor-id="fuentes-2">Fuentes</h4>
+<ul>
+<li><p><a href="https://www.solisinverters.com/cl/residential-grid-tied-inverter.html">Solis Chile. Catálogo de inversores residenciales.</a></p></li>
+<li><p><a href="https://www.solisinverters.com/uploads/file/S6-GR1P%280%2C7-3%2C6%29K-CL-Flyer-V2%2C0.pdf">Solis. Ficha técnica S6-GR1P(0.7-3.6)K-M, versión 2.0, página 2.</a></p></li>
+<li><p><a href="https://www.solisinverters.com/uploads/file/S6-GR1P%282.5-6%29K-ND-CL-Flyer-V2%2C0.pdf">Solis. Ficha técnica S6-GR1P(2.5-6)K-S, versión 2.0, página 2.</a></p></li>
+<li><p><a href="https://www.solisinverters.com/uploads/file/S5-GR1P%287-10%29K-CL-Flyer-V2%2C0.pdf">Solis. Ficha técnica S5-GR1P(7-10)K, versión 2.0, página 2.</a></p></li>
+</ul>
+</section>
+</section>
+<section id="operación-y-mantenimiento-de-los-inversores-fotovoltaicos" class="level3">
+<h3 class="anchored" data-anchor-id="operación-y-mantenimiento-de-los-inversores-fotovoltaicos">2.5. Operación y mantenimiento de los inversores fotovoltaicos</h3>
+<p>De acuerdo con el manual del fabricante Solis, los inversores de la serie S6 no requieren mantenimiento regular específico. Sin embargo, la limpieza del disipador térmico contribuye a una adecuada disipación del calor.</p>
+<section id="actividades-de-mantenimiento-1" class="level4">
+<h4 class="anchored" data-anchor-id="actividades-de-mantenimiento-1">Actividades de mantenimiento</h4>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Actividad</th>
+<th>Objetivo</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Inspección visual</td>
+<td>Identificar daños externos.</td>
+</tr>
+<tr class="even">
+<td>Limpieza del disipador</td>
+<td>Favorecer la disipación térmica.</td>
+</tr>
+<tr class="odd">
+<td>Revisión de ventilación</td>
+<td>Prevenir sobretemperaturas.</td>
+</tr>
+<tr class="even">
+<td>Inspección eléctrica</td>
+<td>Identificar problemas de conexión.</td>
+</tr>
+<tr class="odd">
+<td>Revisión de alarmas</td>
+<td>Diagnosticar incidentes operacionales.</td>
+</tr>
+<tr class="even">
+<td>Revisión de comunicación</td>
+<td>Comprobar la disponibilidad del monitoreo.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="incidentes-operacionales" class="level4">
+<h4 class="anchored" data-anchor-id="incidentes-operacionales">Incidentes operacionales</h4>
+<p>A partir de la documentación técnica del fabricante se seleccionan los siguientes incidentes como referencia para la simulación.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Código</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>OV-TEM</td>
+<td>Sobretemperatura del inversor.</td>
+</tr>
+<tr class="even">
+<td>OV-G-V</td>
+<td>Sobretensión de red.</td>
+</tr>
+<tr class="odd">
+<td>UN-G-V</td>
+<td>Tensión de red insuficiente.</td>
+</tr>
+<tr class="even">
+<td>NO-Grid</td>
+<td>Ausencia de red eléctrica.</td>
+</tr>
+<tr class="odd">
+<td>OV-DC</td>
+<td>Sobretensión de entrada DC.</td>
+</tr>
+</tbody>
+</table>
+<p>Adicionalmente, se consideran interrupciones en la comunicación con el sistema de monitoreo.</p>
+</section>
+<section id="implicancias-para-solar-manager-1" class="level4">
+<h4 class="anchored" data-anchor-id="implicancias-para-solar-manager-1">Implicancias para Solar Manager</h4>
+<p>Los incidentes operacionales permitirán generar escenarios sintéticos de reducción o interrupción de la producción energética.</p>
+<p>Las pérdidas de comunicación se representarán mediante datos faltantes y no mediante valores de producción iguales a cero.</p>
+<p>No se dispone de estadísticas sobre la frecuencia de ocurrencia de estos incidentes en instalaciones residenciales de la región. Por lo tanto, sus probabilidades y duraciones constituirán parámetros de simulación debidamente documentados.</p>
+</section>
+<section id="fuentes-3" class="level4">
+<h4 class="anchored" data-anchor-id="fuentes-3">Fuentes</h4>
+<ul>
+<li><p><a href="https://sinsolar.net/wp-content/uploads/2024/10/Solis_Manual_S6-GR1P25-6K-S_FN_EUR_V1120240429.pdf">Solis (2024). User Manual S6-GR1P-S, versión 1.1, secciones 7 y 8, páginas 40-45.</a></p></li>
+<li><p><a href="https://solislatam.freshdesk.com/en/support/solutions/articles/151000216429-gu%C3%ADa-de-alarmas-en-inversores-interconectados-a-la-red">Solis Latinoamérica (2025). Guía de alarmas en inversores interconectados a la red.</a></p></li>
+<li><p><a href="https://solislatam.freshdesk.com/en/support/solutions/articles/151000217590-gu%C3%ADa-de-resoluci%C3%B3n-de-problemas-del-solis-datalogger">Solis Latinoamérica (2025). Guía de resolución de problemas del datalogger.</a></p></li>
+</ul>
+</section>
+</section>
+<section id="configuración-de-las-instalaciones-sintéticas" class="level3">
+<h3 class="anchored" data-anchor-id="configuración-de-las-instalaciones-sintéticas">2.6. Configuración de las instalaciones sintéticas</h3>
+<p>De acuerdo con la Instrucción Técnica RGR N.º 02/2024 de la SEC, la potencia de una instalación fotovoltaica conectada a la red se determina como la menor entre la potencia nominal de los módulos y la potencia nominal de los inversores a 30 °C.</p>
+<p><span class="math display">\[
+P_{instalacion} = \min(P_{DC}, P_{AC})
+\]</span></p>
+<section id="potencia-de-referencia" class="level4">
+<h4 class="anchored" data-anchor-id="potencia-de-referencia">Potencia de referencia</h4>
+<p>Se utilizará la distribución empírica obtenida en el análisis exploratorio, correspondiente a 2246 registros de instalaciones residenciales ubicadas en las nueve comunas seleccionadas.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Estadístico</th>
+<th style="text-align: right;">Potencia (kW)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mínimo</td>
+<td style="text-align: right;">0,46</td>
+</tr>
+<tr class="even">
+<td>Primer cuartil</td>
+<td style="text-align: right;">2,67</td>
+</tr>
+<tr class="odd">
+<td>Mediana</td>
+<td style="text-align: right;">4,16</td>
+</tr>
+<tr class="even">
+<td>Media</td>
+<td style="text-align: right;">4,29</td>
+</tr>
+<tr class="odd">
+<td>Tercer cuartil</td>
+<td style="text-align: right;">5,50</td>
+</tr>
+<tr class="even">
+<td>Máximo</td>
+<td style="text-align: right;">10,53</td>
+</tr>
+</tbody>
+</table>
+<p>La potencia registrada en la base original se utilizará como referencia para generar configuraciones fotovoltaicas sintéticas.</p>
+</section>
+<section id="procedimiento-de-generación" class="level4">
+<h4 class="anchored" data-anchor-id="procedimiento-de-generación">Procedimiento de generación</h4>
+<ol type="1">
+<li><p>Seleccionar conjuntamente una comuna y una potencia desde la distribución empírica.</p></li>
+<li><p>Seleccionar un modelo de módulo fotovoltaico.</p></li>
+<li><p>Evaluar diferentes cantidades enteras de módulos.</p></li>
+<li><p>Evaluar los modelos de inversores disponibles.</p></li>
+<li><p>Seleccionar una configuración eléctricamente compatible cuya potencia se aproxime a la potencia de referencia.</p></li>
+<li><p>Registrar la diferencia entre la potencia de referencia y la potencia sintética.</p></li>
+</ol>
+</section>
+<section id="supuestos-y-limitaciones" class="level4">
+<h4 class="anchored" data-anchor-id="supuestos-y-limitaciones">Supuestos y limitaciones</h4>
+<ul>
+<li>Instalaciones residenciales conectadas a la red.</li>
+<li>Un único modelo de módulo por instalación.</li>
+<li>Un inversor por instalación.</li>
+<li>Ausencia de sistemas de almacenamiento.</li>
+<li>Disponibilidad de monitoreo remoto.</li>
+<li>Selección simulada de marcas y modelos.</li>
+</ul>
+<p>No se ha confirmado mediante un diccionario de datos que la variable potencia_kw de la base original corresponda exactamente a la definición normativa presentada.</p>
+<p>Por lo tanto, su utilización como potencia objetivo constituye un supuesto metodológico.</p>
+<p>Las configuraciones corresponden a simulaciones académicas y no a diseños eléctricos certificados.</p>
+</section>
+<section id="fuente" class="level4">
+<h4 class="anchored" data-anchor-id="fuente">Fuente</h4>
+<ul>
+<li><a href="https://www.sec.cl/sitio-web/wp-content/uploads/2025/07/RGR_N_02-2024_V11_destacada_REX_33038-1.pdf">SEC. Instrucción Técnica RGR N.º 02/2024, página 11.</a></li>
+</ul>
+</section>
+</section>
+<section id="orientación-e-inclinación-de-los-módulos-fotovoltaicos" class="level3">
+<h3 class="anchored" data-anchor-id="orientación-e-inclinación-de-los-módulos-fotovoltaicos">2.7. Orientación e inclinación de los módulos fotovoltaicos</h3>
+<p>La orientación e inclinación de los módulos fotovoltaicos influyen en la radiación solar recibida y, por consiguiente, en la producción energética de la instalación.</p>
+<p>Como referencia técnica se utiliza el itemizado del Ministerio de Vivienda y Urbanismo para proyectos fotovoltaicos residenciales y la guía de evaluación de sistemas fotovoltaicos del Ministerio de Energía.</p>
+<p>Para la generación de instalaciones sintéticas se consideran las siguientes configuraciones.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Variable</th>
+<th>Valores posibles</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Orientación</td>
+<td>Noroeste, norte, noreste</td>
+</tr>
+<tr class="even">
+<td>Azimut (°)</td>
+<td>315, 0, 45</td>
+</tr>
+<tr class="odd">
+<td>Inclinación (°)</td>
+<td>20, 30, 40</td>
+</tr>
+<tr class="even">
+<td>Estructura</td>
+<td>Fija sobre techumbre</td>
+</tr>
+</tbody>
+</table>
+<p>El azimut se mide desde el norte geográfico en sentido horario.</p>
+<section id="pérdidas-asociadas-a-la-configuración" class="level4">
+<h4 class="anchored" data-anchor-id="pérdidas-asociadas-a-la-configuración">Pérdidas asociadas a la configuración</h4>
+<p>La tabla 7 de la guía del Ministerio de Energía presenta estimaciones de pérdidas de generación respecto de una configuración de referencia orientada al norte con una inclinación de 30°.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Inclinación</th>
+<th style="text-align: right;">Noroeste (%)</th>
+<th style="text-align: right;">Norte (%)</th>
+<th style="text-align: right;">Noreste (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>20°</td>
+<td style="text-align: right;">3,3</td>
+<td style="text-align: right;">0,7</td>
+<td style="text-align: right;">4,5</td>
+</tr>
+<tr class="even">
+<td>30°</td>
+<td style="text-align: right;">3,3</td>
+<td style="text-align: right;">0,0</td>
+<td style="text-align: right;">5,0</td>
+</tr>
+<tr class="odd">
+<td>40°</td>
+<td style="text-align: right;">5,2</td>
+<td style="text-align: right;">1,7</td>
+<td style="text-align: right;">7,3</td>
+</tr>
+</tbody>
+</table>
+<p>Estas estimaciones se presentan como referencia para las regiones de Coquimbo, Valparaíso y Metropolitana, aunque las simulaciones originales fueron realizadas utilizando datos de Santiago.</p>
+<p>Los valores seleccionados constituyen escenarios de simulación y no representan una distribución empírica de las características de las techumbres residenciales de la Región de Valparaíso.</p>
+<p>Las pérdidas indicadas corresponden a diferencias de generación anual y no necesariamente diaria.</p>
+<p>Si el modelo energético incorpora directamente la orientación e inclinación en el cálculo de la radiación incidente, estas pérdidas no se aplicarán nuevamente.</p>
+</section>
+<section id="fuentes-4" class="level4">
+<h4 class="anchored" data-anchor-id="fuentes-4">Fuentes</h4>
+<ul>
+<li><p><a href="https://www.minvu.gob.cl/wp-content/uploads/2025/08/IT_SFV_ON-GRID_V2_ENE-2019_MINVU.pdf">MINVU. Itemizado técnico para proyectos de sistemas solares fotovoltaicos. Versión V.2_2018, apartado D.3, página 6.</a></p></li>
+<li><p><a href="https://www.sec.cl/sitio-web/wp-content/uploads/2019/07/GUIA_EVALUACION_SISTEMA_FV.pdf">Ministerio de Energía. Guía de evaluación de edificios para la instalación de sistemas fotovoltaicos. Páginas 30-31, tabla 7.</a></p></li>
+</ul>
+</section>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

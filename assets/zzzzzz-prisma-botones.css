@@ -1,0 +1,38 @@
+/* PRISMA SOLAR · Colores de interacción de botones Bootstrap.
+   Complementa style.css sin alterar estados semánticos ni avisos. */
+
+:root .btn-success,
+:root .btn-outline-success {
+    --bs-btn-active-color: var(--solar-on-action);
+    --bs-btn-active-bg: var(--solar-hover);
+    --bs-btn-active-border-color: var(--solar-hover);
+    --bs-btn-focus-box-shadow: 0 0 0 .20rem color-mix(in srgb, var(--solar-action) 32%, transparent);
+}
+
+:root .btn-success {
+    --bs-btn-disabled-color: var(--solar-on-action);
+    --bs-btn-disabled-bg: var(--solar-action);
+    --bs-btn-disabled-border-color: var(--solar-action);
+}
+
+:root .btn-outline-success {
+    --bs-btn-disabled-color: var(--solar-action);
+    --bs-btn-disabled-border-color: var(--solar-action);
+}
+
+/* Anillos de foco de los botones principales de visita. */
+
+:root .visit-executive .btn.visit-primary {
+    --bs-btn-focus-box-shadow: 0 0 0 .20rem color-mix(in srgb, var(--solar-action) 32%, transparent);
+}
+
+/* Accesibilidad con colores forzados del sistema. */
+
+@media (forced-colors: active) {
+
+    :root :is(.btn-success, .btn-outline-success, .btn-outline-secondary, .btn.visit-primary):focus-visible,
+    :root .btn-check:focus-visible+ :is(.btn-success, .btn-outline-success, .btn-outline-secondary) {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+}

@@ -63,7 +63,9 @@ Las frecuencias de mantenimiento, probabilidades de
 incidentes y comportamientos de clientes corresponden
 a supuestos de simulación.
 
-La agenda no incorpora feriados ni tiempos de traslado.
+La agenda incorpora feriados, restricciones de disponibilidad
+y tiempos de traslado estimados. Estos últimos son aproximaciones
+y no consideran las condiciones reales del tránsito.
 
 Los datos no representan instalaciones reales
 en funcionamiento.
